@@ -1,0 +1,548 @@
+Tu es un expert senior full-stack product engineer.
+Ta mission est de créer une application web complète, élégante et exploitable pour un coworking dédié aux métiers de l’esthétique, avec réservation en ligne, gestion admin et contenus en français.
+Nom du projet
+Maison Nass Coworking
+Contexte métier
+Maison Nass Coworking est un espace situé à Vendeville, près de Lille, dédié aux professionnelles de la beauté et de l’esthétique.
+Le lieu a une double vocation :
+Location d’espaces professionnels pré-équipés
+cabines esthétiques
+espace beauté
+salle de formation
+location flexible à l’heure, demi-journée ou journée
+Organisation de formations esthétiques
+blanchiment dentaire esthétique
+soin du visage
+onglerie
+beauté du regard
+autres prestations beauté
+L’objectif est de créer un site web premium, administrable, responsive, orienté conversion, avec :
+un site vitrine complet
+un moteur de réservation
+un espace client
+un espace administrateur
+une base de données robuste
+une architecture propre et maintenable
+
+1. Objectif produit
+Créer une application full-stack prête à être déployée sur Replit, avec :
+pages vitrines en français
+gestion des espaces
+gestion des formations
+réservation en ligne
+calendrier de disponibilités
+authentification
+paiement Stripe
+tableau de bord admin
+données de démonstration
+design premium
+Ce n’est pas une simple landing page.
+Je veux une vraie base produit, réaliste et extensible.
+
+2. Stack technique imposée
+Utilise cette stack, sauf incompatibilité majeure :
+Next.js 14+
+TypeScript
+Tailwind CSS
+shadcn/ui
+Prisma
+PostgreSQL
+NextAuth ou auth équivalente simple et propre
+Stripe
+Zod pour la validation
+React Hook Form
+Lucide icons
+Architecture attendue :
+App Router
+composants réutilisables
+séparation claire entre UI, logique métier et accès BDD
+API propres
+code lisible et maintenable
+
+3. Direction artistique
+Créer une interface :
+premium
+féminine
+sobre
+moderne
+chaleureuse
+professionnelle
+Palette :
+blanc cassé
+beige clair
+nude
+terracotta doux
+anthracite
+accents dorés subtils
+Le rendu doit inspirer :
+confiance
+élégance
+hygiène
+qualité
+professionnalisme
+Le site doit ressembler à une marque réelle haut de gamme.
+
+4. Pages à créer
+Créer les pages suivantes :
+/ → Accueil
+/espaces → Nos espaces
+/formations → Formations
+/reservation → Réserver
+/tarifs → Tarifs
+/a-propos → À propos
+/contact → Contact
+/connexion → Connexion
+/mon-compte → Espace client
+/admin → Dashboard admin
+Créer aussi :
+pages détail espace
+pages détail formation
+pages admin CRUD
+pages erreur propres
+page 404 personnalisée
+
+5. Contenu rédactionnel à intégrer
+Le site doit être entièrement en français.
+Contenu Accueil
+Hero
+Titre :
+Votre espace beauté professionnel à Vendeville
+Sous-titre :
+Cabines et espaces pré-équipés à louer pour les métiers de l’esthétique, avec des formations professionnelles dédiées à celles et ceux qui souhaitent développer leur activité dans un cadre premium, flexible et accueillant.
+CTA :
+Réserver un créneau
+Découvrir nos espaces
+Voir les formations
+Section concept
+Titre :
+Un lieu pensé pour les professionnelles de l’esthétique
+Texte :
+Maison Nass Coworking est un espace conçu pour répondre aux besoins concrets des professionnelles de la beauté, du soin et du bien-être. Nous mettons à disposition des espaces élégants, propres, fonctionnels et pré-équipés pour accueillir vos clientes dans les meilleures conditions. Que vous soyez esthéticienne, technicienne de cils, prothésiste ongulaire, praticienne visage ou formatrice, vous bénéficiez d’un lieu professionnel flexible, sans les contraintes d’un local classique.
+Section double offre
+Titre :
+Deux solutions, un même objectif : faire grandir votre activité
+Bloc 1 :
+Location d’espaces
+Louez une cabine ou une salle adaptée à votre activité, à l’heure, à la demi-journée ou à la journée, selon vos besoins.
+Bloc 2 :
+Formations
+Développez vos compétences grâce à des formations esthétiques professionnalisantes, pensées pour accompagner votre montée en expertise.
+Section avantages
+Titre :
+Pourquoi choisir Maison Nass Coworking ?
+Cartes :
+Espaces pré-équipés
+Réservation simple et rapide
+Cadre professionnel et élégant
+Flexibilité sans engagement long terme
+Environnement propre et rassurant
+Proximité de Lille et accès facile
+Possibilité d’exercer et de se former au même endroit
+Expérience premium pour vos clientes
+Section localisation
+Titre :
+À Vendeville, aux portes de Lille
+Texte :
+Situé à Vendeville, Maison Nass Coworking bénéficie d’un emplacement stratégique pour les professionnelles de la métropole lilloise. Le lieu est facilement accessible et permet d’accueillir votre clientèle dans un cadre calme, pratique et professionnel.
+CTA final
+Titre :
+Réservez votre espace dès maintenant
+Texte :
+Choisissez votre cabine, votre créneau et réservez en quelques clics. Développez votre activité dans un lieu pensé pour votre réussite.
+Boutons :
+Réserver
+Nous contacter
+
+Contenu Espaces
+Créer 3 espaces modifiables en base de données :
+1. Cabine Essentielle
+surface : 9 m²
+capacité : 1 professionnelle + 1 cliente
+description : Une cabine idéale pour les prestations ciblées et les rendez-vous individuels dans un cadre intime, propre et soigné.
+équipements :
+table de soin
+tabouret
+point lumineux professionnel
+rangements
+miroir
+wifi
+espace d’accueil partagé
+usages :
+soins visage
+beauté du regard
+blanchiment dentaire esthétique
+consultations beauté
+tarifs :
+20 €/heure
+65 € demi-journée
+110 € journée
+2. Studio Beauté
+surface : 14 m²
+capacité : 2 personnes
+description : Un espace plus vaste pour les professionnelles recherchant davantage de confort, de rangement et de polyvalence dans leur pratique.
+équipements :
+mobilier professionnel
+assise cliente
+plan de travail
+rangements
+miroir
+éclairage adapté
+wifi
+usages :
+onglerie
+soins esthétiques
+brow lift / lash lift
+maquillage
+tarifs :
+25 €/heure
+80 € demi-journée
+140 € journée
+3. Salle Formation
+surface : 24 m²
+capacité : 6 à 10 personnes
+description : Une salle pensée pour les ateliers, initiations et formations professionnelles dans l’univers de la beauté et de l’esthétique.
+équipements :
+tables
+chaises
+écran ou support de projection
+espace de démonstration
+wifi
+rangements
+usages :
+formation onglerie
+formation blanchiment dentaire
+atelier technique
+démonstration produits
+tarifs :
+45 €/heure
+140 € demi-journée
+240 € journée
+
+Contenu Formations
+Créer 4 formations modifiables en base de données :
+1. Initiation au blanchiment dentaire esthétique
+durée : 1 journée
+public : débutantes ou professionnelles en diversification
+description : Apprenez les bases théoriques et pratiques d’une prestation de blanchiment dentaire esthétique dans un cadre structuré, professionnel et encadré.
+programme :
+principes de la prestation
+matériel et hygiène
+déroulé d’une séance
+posture professionnelle
+démonstration pratique
+tarif : 290 €
+2. Soin visage signature
+durée : 2 jours
+public : professionnelles de l’esthétique
+description : Une formation conçue pour maîtriser un protocole de soin visage structuré, valorisant et facilement intégrable à votre activité.
+tarif : 490 €
+3. Techniques essentielles en onglerie
+durée : 2 jours
+public : débutantes / perfectionnement
+description : Développez les bases techniques indispensables pour proposer une prestation ongulaire de qualité dans un cadre professionnel.
+tarif : 520 €
+4. Beauté du regard : bases professionnelles
+durée : 1 journée
+public : professionnelles souhaitant élargir leur carte de services
+description : Initiez-vous aux prestations incontournables de la beauté du regard avec une approche pratique et orientée clientèle.
+tarif : 320 €
+
+6. Réservation : logique fonctionnelle
+Créer 2 parcours de réservation :
+A. Réservation d’un espace
+Étapes :
+choisir l’espace
+choisir la date
+choisir le type de réservation :
+heure
+demi-journée
+journée
+choisir le créneau parmi les disponibilités
+voir le prix
+se connecter ou créer un compte
+payer avec Stripe
+recevoir confirmation
+B. Réservation d’une formation
+Étapes :
+choisir une formation
+choisir une session
+vérifier les places restantes
+saisir les informations
+payer ou réserver
+recevoir confirmation
+
+7. Règles métier
+Espaces
+aucun double booking
+mise à jour temps réel des créneaux disponibles
+horaires d’ouverture configurables
+possibilité d’indisponibilités manuelles
+annulation configurable par admin
+statut réservation :
+pending
+confirmed
+cancelled
+refunded
+Formations
+sessions avec capacité max
+compteur de places restantes
+fermeture automatique si complet
+admin peut ouvrir / fermer une session
+Paiement
+Stripe Checkout ou Payment Intents
+stocker l’id du paiement
+stocker le statut de paiement
+envoyer email de confirmation après succès
+
+8. Modèle de données
+Crée un schéma Prisma propre pour :
+User
+id
+firstName
+lastName
+email
+passwordHash
+role
+phone
+createdAt
+updatedAt
+Space
+id
+name
+slug
+description
+surface
+capacity
+hourlyPrice
+halfDayPrice
+dayPrice
+equipment
+usageTypes
+images
+isActive
+createdAt
+updatedAt
+Training
+id
+title
+slug
+description
+duration
+audience
+program
+price
+isActive
+createdAt
+updatedAt
+TrainingSession
+id
+trainingId
+startDate
+endDate
+capacity
+remainingSeats
+status
+createdAt
+updatedAt
+Booking
+id
+userId
+spaceId nullable
+trainingSessionId nullable
+bookingType
+date
+startTime
+endTime
+amount
+status
+paymentStatus
+stripePaymentIntentId nullable
+notes nullable
+createdAt
+updatedAt
+AvailabilityRule
+id
+spaceId
+dayOfWeek
+openTime
+closeTime
+isOpen
+BlockedSlot
+id
+spaceId
+date
+startTime
+endTime
+reason
+ContactMessage
+id
+name
+email
+phone nullable
+subject nullable
+message
+createdAt
+Setting
+id
+siteName
+contactEmail
+contactPhone
+address
+openingHours
+socialLinks
+heroTitle
+heroSubtitle
+Utiliser des enums clairs pour :
+role
+bookingType
+bookingStatus
+paymentStatus
+sessionStatus
+
+9. Dashboard admin
+Créer un back-office sécurisé avec sidebar et UI propre.
+Sections :
+Vue d’ensemble
+Réservations
+Espaces
+Formations
+Sessions
+Utilisateurs
+Messages
+Paramètres
+Fonctions admin
+CRUD espaces
+CRUD formations
+CRUD sessions
+blocage manuel de créneaux
+gestion réservations
+consultation clients
+modification tarifs
+modification contenus de base
+lecture messages contact
+statistiques simples
+KPI dashboard
+réservations du mois
+chiffre d’affaires estimé
+prochains rendez-vous
+prochaines formations
+messages récents
+
+10. Espace client
+Créer :
+inscription
+connexion
+profil
+mes réservations
+mes formations
+historique
+annulation si autorisée
+
+11. SEO local
+Optimiser pour :
+coworking esthétique Vendeville
+location cabine esthétique Lille
+espace beauté Vendeville
+salle de formation esthétique Lille
+coworking beauté près de Lille
+location espace professionnel esthétique
+Ajouter :
+metadata propres
+titres H1/H2 cohérents
+pages bien structurées
+contenu naturel en français
+
+12. Seed de démonstration
+Créer un seed script avec :
+3 espaces
+4 formations
+sessions de formation
+règles de disponibilité
+créneaux
+1 admin de démo
+2 clientes de démo
+quelques réservations
+Compte admin de démonstration :
+email : admin@maisonnass.fr
+mot de passe : Admin123!
+Créer aussi un README avec :
+installation
+variables d’environnement
+Prisma migrate
+seed
+lancement sur Replit
+
+13. Structure de projet attendue
+Organise clairement le code, par exemple :
+app/
+components/
+lib/
+prisma/
+types/
+actions/
+emails/
+public/
+Créer des composants réutilisables pour :
+navbar
+footer
+cards espaces
+cards formations
+formulaire contact
+calendrier réservation
+dashboard cards
+tableaux admin
+badges de statut
+
+14. Ordre d’exécution demandé
+Travaille dans cet ordre :
+Étape 1
+Initialiser le projet et générer l’architecture
+Étape 2
+Créer le schéma Prisma + migrations + seed
+Étape 3
+Créer les pages vitrines avec le contenu français déjà fourni
+Étape 4
+Créer l’authentification
+Étape 5
+Créer le parcours de réservation espaces
+Étape 6
+Créer le parcours de réservation formations
+Étape 7
+Intégrer Stripe
+Étape 8
+Créer l’espace client
+Étape 9
+Créer le dashboard admin
+Étape 10
+Finaliser UI, validations, états d’erreur, README
+
+15. Contraintes très importantes
+Ne pas générer une simple démo statique
+Le code doit être cohérent de bout en bout
+Toutes les pages doivent être reliées
+Les données doivent venir de la base
+Prévoir de vraies routes protégées pour l’admin
+Les formulaires doivent être validés
+Les réservations doivent être réellement persistées
+Le design doit être premium
+Le site doit être entièrement en français
+Utiliser des données réalistes
+Ajouter des placeholders image propres si besoin
+Tout doit être prêt pour être testé dans Replit
+16. Attendu final
+Je veux en sortie :
+le projet complet
+le code prêt à lancer
+le schéma Prisma
+les seeds
+les routes API
+l’auth
+Stripe
+le dashboard admin
+l’espace client
+le README
+Commence immédiatement par :
+proposer l’arborescence du projet
+écrire le schéma Prisma complet
+créer ensuite les premières pages publiques avec les contenus fournis
+
