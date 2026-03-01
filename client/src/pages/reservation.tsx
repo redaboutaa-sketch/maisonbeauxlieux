@@ -1,0 +1,457 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Calendar } from "@/components/ui/calendar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ArrowRight, CalendarDays, Building2, GraduationCap, CheckCircle2, Clock } from "lucide-react";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import type { Space, Training, TrainingSession } from "@shared/schema";
+
+type BookingMode = "space" | "training";
+
+const timeSlots = [
+  "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"
+];
+
+export default function Reservation() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const [mode, setMode] = useState<BookingMode>("space");
+  const [step, setStep] = useState(1);
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string>("");
+  const [selectedTrainingId, setSelectedTrainingId] = useState<string>("");
+  const [selectedSessionId, setSelectedSessionId] = useState<string>("");
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+  const [bookingType, setBookingType] = useState<string>("");
+  const [startTime, setStartTime] = useState<string>("");
+  const [notes, setNotes] = useState("");
+
+  const { data: spaces } = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
+  const { data: trainings } = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
+  const { data: sessions } = useQuery<TrainingSession[]>({
+    queryKey: ["/api/training-sessions"],
+  });
+
+  const selectedSpace = spaces?.find(s => s.id.toString() === selectedSpaceId);
+  const selectedTraining = trainings?.find(t => t.id.toString() === selectedTrainingId);
+  const filteredSessions = sessions?.filter(
+    s => s.trainingId.toString() === selectedTrainingId && s.status === "open" && s.remainingSeats > 0
+  );
+
+  function getPrice(): string {
+    if (mode === "space" && selectedSpace) {
+      if (bookingType === "hour") return selectedSpace.hourlyPrice;
+      if (bookingType === "half_day") return selectedSpace.halfDayPrice;
+      if (bookingType === "full_day") return selectedSpace.dayPrice;
+    }
+    if (mode === "training" && selectedTraining) {
+      return selectedTraining.price;
+    }
+    return "0";
+  }
+
+  function getEndTime(): string {
+    if (bookingType === "hour" && startTime) {
+      const h = parseInt(startTime.split(":")[0]) + 1;
+      return `${h.toString().padStart(2, "0")}:00`;
+    }
+    if (bookingType === "half_day") return startTime === "09:00" ? "13:00" : "19:00";
+    if (bookingType === "full_day") return "19:00";
+    return "";
+  }
+
+  const bookMutation = useMutation({
+    mutationFn: async () => {
+      const body: any = {
+        bookingType: mode === "training" ? "training" : bookingType,
+        amount: getPrice(),
+        status: "pending",
+        paymentStatus: "pending",
+        notes: notes || null,
+      };
+
+      if (mode === "space") {
+        body.spaceId = parseInt(selectedSpaceId);
+        body.date = selectedDate?.toISOString();
+        body.startTime = bookingType === "full_day" ? "09:00" : startTime;
+        body.endTime = getEndTime();
+      } else {
+        body.trainingSessionId = parseInt(selectedSessionId);
+        const session = sessions?.find(s => s.id.toString() === selectedSessionId);
+        body.date = session?.startDate;
+      }
+
+      await apiRequest("POST", "/api/bookings", body);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      setStep(5);
+    },
+    onError: (e: any) => {
+      toast({ title: "Erreur", description: e.message || "Impossible de créer la réservation", variant: "destructive" });
+    },
+  });
+
+  function canProceed(): boolean {
+    if (step === 1) return mode === "space" ? !!selectedSpaceId : !!selectedTrainingId;
+    if (step === 2) {
+      if (mode === "training") return !!selectedSessionId;
+      return !!selectedDate && !!bookingType;
+    }
+    if (step === 3) {
+      if (mode === "space" && bookingType !== "full_day") return !!startTime;
+      return true;
+    }
+    return true;
+  }
+
+  function handleNext() {
+    if (!user && step === 3) {
+      toast({ title: "Connexion requise", description: "Veuillez vous connecter pour finaliser votre réservation." });
+      setLocation("/connexion");
+      return;
+    }
+    if (step === 4) {
+      bookMutation.mutate();
+      return;
+    }
+    if (mode === "training" && step === 2) {
+      if (!user) {
+        toast({ title: "Connexion requise", description: "Veuillez vous connecter pour finaliser votre réservation." });
+        setLocation("/connexion");
+        return;
+      }
+      setStep(4);
+      return;
+    }
+    setStep(s => s + 1);
+  }
+
+  if (step === 5) {
+    return (
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-16">
+        <Card className="w-full max-w-md border-0 shadow-lg text-center">
+          <CardContent className="py-16">
+            <div className="mx-auto mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+              <CheckCircle2 className="h-8 w-8 text-primary" />
+            </div>
+            <h2 className="font-serif text-2xl font-bold text-foreground" data-testid="text-booking-success">
+              Réservation confirmée
+            </h2>
+            <p className="mt-2 text-muted-foreground">
+              Votre réservation a été enregistrée avec succès. Vous pouvez la consulter dans votre espace client.
+            </p>
+            <Button className="mt-6" onClick={() => setLocation("/mon-compte")} data-testid="button-go-account">
+              Mon espace client
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <section className="bg-gradient-to-br from-background via-accent/20 to-background py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-3xl text-center">
+            <h1 className="font-serif text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl" data-testid="text-reservation-title">
+              Réserver
+            </h1>
+            <p className="mt-4 text-lg text-muted-foreground">
+              Réservez un espace ou inscrivez-vous à une formation en quelques étapes.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mb-8 flex items-center justify-center gap-2">
+          {[1, 2, 3, 4].slice(0, mode === "training" ? 3 : 4).map(s => (
+            <div key={s} className="flex items-center gap-2">
+              <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium ${
+                step >= s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+              }`}>
+                {step > s ? <CheckCircle2 className="h-4 w-4" /> : s}
+              </div>
+              {s < (mode === "training" ? 3 : 4) && (
+                <div className={`h-0.5 w-8 ${step > s ? "bg-primary" : "bg-muted"}`} />
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="mb-6 flex justify-center gap-2">
+          <Button
+            variant={mode === "space" ? "default" : "outline"}
+            onClick={() => { setMode("space"); setStep(1); }}
+            data-testid="button-mode-space"
+          >
+            <Building2 className="mr-1.5 h-4 w-4" />
+            Espace
+          </Button>
+          <Button
+            variant={mode === "training" ? "default" : "outline"}
+            onClick={() => { setMode("training"); setStep(1); }}
+            data-testid="button-mode-training"
+          >
+            <GraduationCap className="mr-1.5 h-4 w-4" />
+            Formation
+          </Button>
+        </div>
+
+        <Card className="border-0 shadow-md">
+          <CardContent className="p-6 sm:p-8">
+            {step === 1 && mode === "space" && (
+              <div>
+                <h2 className="font-serif text-xl font-bold text-foreground mb-4">Choisir un espace</h2>
+                <div className="space-y-3">
+                  {spaces?.map(space => (
+                    <div
+                      key={space.id}
+                      className={`cursor-pointer rounded-lg border p-4 transition-colors ${
+                        selectedSpaceId === space.id.toString()
+                          ? "border-primary bg-primary/5"
+                          : "border-border"
+                      }`}
+                      onClick={() => setSelectedSpaceId(space.id.toString())}
+                      data-testid={`select-space-${space.id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-semibold text-foreground">{space.name}</h3>
+                          <p className="text-sm text-muted-foreground">{space.surface} m² — {space.capacity}</p>
+                        </div>
+                        <span className="text-sm font-medium text-primary">dès {space.hourlyPrice}€/h</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {step === 1 && mode === "training" && (
+              <div>
+                <h2 className="font-serif text-xl font-bold text-foreground mb-4">Choisir une formation</h2>
+                <div className="space-y-3">
+                  {trainings?.map(training => (
+                    <div
+                      key={training.id}
+                      className={`cursor-pointer rounded-lg border p-4 transition-colors ${
+                        selectedTrainingId === training.id.toString()
+                          ? "border-primary bg-primary/5"
+                          : "border-border"
+                      }`}
+                      onClick={() => setSelectedTrainingId(training.id.toString())}
+                      data-testid={`select-training-${training.id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-semibold text-foreground">{training.title}</h3>
+                          <p className="text-sm text-muted-foreground">{training.duration}</p>
+                        </div>
+                        <span className="text-lg font-bold text-primary">{training.price}€</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {step === 2 && mode === "space" && (
+              <div>
+                <h2 className="font-serif text-xl font-bold text-foreground mb-4">Date et formule</h2>
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div>
+                    <p className="text-sm font-medium text-foreground mb-2">Sélectionnez une date</p>
+                    <Calendar
+                      mode="single"
+                      selected={selectedDate}
+                      onSelect={setSelectedDate}
+                      disabled={(date) => date < new Date() || date.getDay() === 0}
+                      className="rounded-lg border"
+                    />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-foreground mb-2">Type de réservation</p>
+                    <div className="space-y-2">
+                      {[
+                        { value: "hour", label: "Heure", price: selectedSpace?.hourlyPrice },
+                        { value: "half_day", label: "Demi-journée", price: selectedSpace?.halfDayPrice },
+                        { value: "full_day", label: "Journée", price: selectedSpace?.dayPrice },
+                      ].map(opt => (
+                        <div
+                          key={opt.value}
+                          className={`cursor-pointer rounded-lg border p-3 transition-colors ${
+                            bookingType === opt.value
+                              ? "border-primary bg-primary/5"
+                              : "border-border"
+                          }`}
+                          onClick={() => setBookingType(opt.value)}
+                          data-testid={`select-type-${opt.value}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-foreground">{opt.label}</span>
+                            <span className="font-bold text-primary">{opt.price}€</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && mode === "training" && (
+              <div>
+                <h2 className="font-serif text-xl font-bold text-foreground mb-4">Choisir une session</h2>
+                {filteredSessions && filteredSessions.length > 0 ? (
+                  <div className="space-y-3">
+                    {filteredSessions.map(session => (
+                      <div
+                        key={session.id}
+                        className={`cursor-pointer rounded-lg border p-4 transition-colors ${
+                          selectedSessionId === session.id.toString()
+                            ? "border-primary bg-primary/5"
+                            : "border-border"
+                        }`}
+                        onClick={() => setSelectedSessionId(session.id.toString())}
+                        data-testid={`select-session-${session.id}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <CalendarDays className="h-4 w-4 text-primary" />
+                            <span className="font-medium text-foreground">
+                              {format(new Date(session.startDate), "d MMMM yyyy", { locale: fr })}
+                            </span>
+                          </div>
+                          <Badge variant="secondary">{session.remainingSeats} places</Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">Aucune session disponible pour cette formation.</p>
+                )}
+              </div>
+            )}
+
+            {step === 3 && mode === "space" && (
+              <div>
+                <h2 className="font-serif text-xl font-bold text-foreground mb-4">
+                  {bookingType === "full_day" ? "Notes" : "Choisir un créneau"}
+                </h2>
+                {bookingType !== "full_day" && (
+                  <div className="mb-6">
+                    <p className="text-sm font-medium text-foreground mb-2">Heure de début</p>
+                    <Select value={startTime} onValueChange={setStartTime}>
+                      <SelectTrigger data-testid="select-start-time">
+                        <SelectValue placeholder="Choisir une heure" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(bookingType === "half_day" ? ["09:00", "14:00"] : timeSlots).map(t => (
+                          <SelectItem key={t} value={t}>{t}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm font-medium text-foreground mb-2">Notes (optionnel)</p>
+                  <Textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Informations complémentaires..."
+                    rows={3}
+                    data-testid="input-booking-notes"
+                  />
+                </div>
+              </div>
+            )}
+
+            {step === 4 && (
+              <div>
+                <h2 className="font-serif text-xl font-bold text-foreground mb-4">Récapitulatif</h2>
+                <div className="space-y-3 rounded-lg bg-muted/30 p-4">
+                  {mode === "space" && selectedSpace && (
+                    <>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Espace</span>
+                        <span className="font-medium text-foreground">{selectedSpace.name}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Date</span>
+                        <span className="font-medium text-foreground">
+                          {selectedDate && format(selectedDate, "d MMMM yyyy", { locale: fr })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Formule</span>
+                        <span className="font-medium text-foreground">
+                          {bookingType === "hour" ? "Heure" : bookingType === "half_day" ? "Demi-journée" : "Journée"}
+                        </span>
+                      </div>
+                      {bookingType !== "full_day" && startTime && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Créneau</span>
+                          <span className="font-medium text-foreground">{startTime} - {getEndTime()}</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {mode === "training" && selectedTraining && (
+                    <>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Formation</span>
+                        <span className="font-medium text-foreground">{selectedTraining.title}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Session</span>
+                        <span className="font-medium text-foreground">
+                          {sessions?.find(s => s.id.toString() === selectedSessionId) &&
+                            format(new Date(sessions.find(s => s.id.toString() === selectedSessionId)!.startDate), "d MMMM yyyy", { locale: fr })
+                          }
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  <div className="border-t pt-3 flex justify-between">
+                    <span className="font-medium text-foreground">Total</span>
+                    <span className="text-xl font-bold text-primary">{getPrice()}€</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-6 flex items-center justify-between gap-2">
+              {step > 1 && (
+                <Button variant="outline" onClick={() => setStep(s => s - 1)} data-testid="button-prev-step">
+                  Retour
+                </Button>
+              )}
+              <div className="ml-auto">
+                <Button
+                  onClick={handleNext}
+                  disabled={!canProceed() || bookMutation.isPending}
+                  data-testid="button-next-step"
+                >
+                  {step === 4 ? (bookMutation.isPending ? "Réservation..." : "Confirmer la réservation") : "Suivant"}
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+  );
+}

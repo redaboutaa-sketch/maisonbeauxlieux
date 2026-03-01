@@ -1,16 +1,260 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import session from "express-session";
+import bcrypt from "bcryptjs";
 import { storage } from "./storage";
+import { insertContactMessageSchema, registerSchema, loginSchema } from "@shared/schema";
+import { z } from "zod";
+
+declare module "express-session" {
+  interface SessionData {
+    userId?: number;
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET || "maison-nass-dev-fallback",
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 24 * 60 * 60 * 1000,
+        sameSite: "lax",
+      },
+    })
+  );
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  function requireAuth(req: any, res: any, next: any) {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Non autorisé" });
+    }
+    next();
+  }
+
+  async function requireAdmin(req: any, res: any, next: any) {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Non autorisé" });
+    }
+    const user = await storage.getUser(req.session.userId);
+    if (!user || user.role !== "admin") {
+      return res.status(403).json({ message: "Accès interdit" });
+    }
+    next();
+  }
+
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const parsed = registerSchema.parse(req.body);
+      const existing = await storage.getUserByEmail(parsed.email);
+      if (existing) {
+        return res.status(400).json({ message: "Un compte existe déjà avec cet e-mail" });
+      }
+      const hashedPassword = await bcrypt.hash(parsed.password, 10);
+      const user = await storage.createUser({
+        firstName: parsed.firstName,
+        lastName: parsed.lastName,
+        email: parsed.email,
+        password: hashedPassword,
+        phone: parsed.phone || null,
+        role: "client",
+      });
+      req.session.userId = user.id;
+      res.json({ id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role });
+    } catch (e: any) {
+      if (e instanceof z.ZodError) {
+        return res.status(400).json({ message: "Données invalides" });
+      }
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const parsed = loginSchema.parse(req.body);
+      const user = await storage.getUserByEmail(parsed.email);
+      if (!user) {
+        return res.status(401).json({ message: "Identifiants invalides" });
+      }
+      const valid = await bcrypt.compare(parsed.password, user.password);
+      if (!valid) {
+        return res.status(401).json({ message: "Identifiants invalides" });
+      }
+      req.session.userId = user.id;
+      res.json({ id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role });
+    } catch (e: any) {
+      if (e instanceof z.ZodError) {
+        return res.status(400).json({ message: "Données invalides" });
+      }
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy(() => {});
+    res.json({ ok: true });
+  });
+
+  app.get("/api/auth/me", async (req, res) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Non authentifié" });
+    }
+    const user = await storage.getUser(req.session.userId);
+    if (!user) {
+      return res.status(401).json({ message: "Utilisateur introuvable" });
+    }
+    res.json({ id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, phone: user.phone, createdAt: user.createdAt });
+  });
+
+  app.get("/api/spaces", async (_req, res) => {
+    const result = await storage.getSpaces();
+    res.json(result);
+  });
+
+  app.get("/api/spaces/:slug", async (req, res) => {
+    const space = await storage.getSpaceBySlug(req.params.slug);
+    if (!space) return res.status(404).json({ message: "Espace non trouvé" });
+    res.json(space);
+  });
+
+  app.get("/api/trainings", async (_req, res) => {
+    const result = await storage.getTrainings();
+    res.json(result);
+  });
+
+  app.get("/api/trainings/:slug", async (req, res) => {
+    const training = await storage.getTrainingBySlug(req.params.slug);
+    if (!training) return res.status(404).json({ message: "Formation non trouvée" });
+    res.json(training);
+  });
+
+  app.get("/api/trainings/:slug/sessions", async (req, res) => {
+    const training = await storage.getTrainingBySlug(req.params.slug);
+    if (!training) return res.status(404).json({ message: "Formation non trouvée" });
+    const result = await storage.getSessionsByTrainingId(training.id);
+    res.json(result);
+  });
+
+  app.get("/api/training-sessions", async (_req, res) => {
+    const result = await storage.getTrainingSessions();
+    res.json(result);
+  });
+
+  app.post("/api/bookings", requireAuth, async (req, res) => {
+    try {
+      const { bookingType, spaceId, trainingSessionId, date, startTime, endTime, amount, notes } = req.body;
+
+      if (!bookingType || !date || !amount) {
+        return res.status(400).json({ message: "Données de réservation incomplètes" });
+      }
+
+      if (bookingType === "training" && !trainingSessionId) {
+        return res.status(400).json({ message: "Session de formation requise" });
+      }
+
+      if (bookingType !== "training" && !spaceId) {
+        return res.status(400).json({ message: "Espace requis" });
+      }
+
+      const booking = await storage.createBooking({
+        userId: req.session.userId!,
+        spaceId: spaceId || null,
+        trainingSessionId: trainingSessionId || null,
+        bookingType,
+        date: new Date(date),
+        startTime: startTime || null,
+        endTime: endTime || null,
+        amount,
+        status: "pending",
+        paymentStatus: "pending",
+        stripePaymentIntentId: null,
+        notes: notes || null,
+      });
+
+      if (trainingSessionId) {
+        const sessions = await storage.getTrainingSessions();
+        const session = sessions.find(s => s.id === trainingSessionId);
+        if (session && session.remainingSeats > 0) {
+          await storage.updateSessionSeats(session.id, session.remainingSeats - 1);
+        }
+      }
+
+      res.json(booking);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/bookings/my", requireAuth, async (req, res) => {
+    const userBookings = await storage.getBookingsByUserId(req.session.userId!);
+    const allSpaces = await storage.getSpaces();
+    const allTrainings = await storage.getTrainings();
+    const allSessions = await storage.getTrainingSessions();
+
+    const enriched = userBookings.map(b => {
+      let training = undefined;
+      if (b.trainingSessionId) {
+        const session = allSessions.find(s => s.id === b.trainingSessionId);
+        if (session) {
+          training = allTrainings.find(t => t.id === session.trainingId);
+        }
+      }
+      return {
+        ...b,
+        space: b.spaceId ? allSpaces.find(s => s.id === b.spaceId) : undefined,
+        training,
+      };
+    });
+
+    res.json(enriched);
+  });
+
+  app.patch("/api/bookings/:id/cancel", requireAuth, async (req, res) => {
+    try {
+      await storage.updateBookingStatus(parseInt(req.params.id), "cancelled");
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/contact", async (req, res) => {
+    try {
+      const parsed = insertContactMessageSchema.parse(req.body);
+      const message = await storage.createContactMessage(parsed);
+      res.json(message);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/admin/bookings", requireAdmin, async (_req, res) => {
+    const result = await storage.getBookings();
+    res.json(result);
+  });
+
+  app.patch("/api/admin/bookings/:id/confirm", requireAdmin, async (req, res) => {
+    try {
+      await storage.updateBookingStatus(parseInt(req.params.id), "confirmed");
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/admin/users", requireAdmin, async (_req, res) => {
+    const result = await storage.getAllUsers();
+    res.json(result);
+  });
+
+  app.get("/api/admin/messages", requireAdmin, async (_req, res) => {
+    const result = await storage.getContactMessages();
+    res.json(result);
+  });
 
   return httpServer;
 }
