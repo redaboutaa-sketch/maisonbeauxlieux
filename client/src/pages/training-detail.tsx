@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Clock, Users, CheckCircle2, GraduationCap, ArrowLeft, CalendarDays } from "lucide-react";
+import { ArrowRight, Clock, CheckCircle2, ArrowLeft, CalendarDays } from "lucide-react";
 import type { Training, TrainingSession } from "@shared/schema";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -23,112 +23,127 @@ export default function TrainingDetail() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
-        <Skeleton className="h-8 w-32 mb-8" />
-        <Skeleton className="h-10 w-64 mb-4" />
-        <Skeleton className="h-24 w-full" />
+      <div className="pt-20">
+        <Skeleton className="h-[50vh]" />
+        <div className="mx-auto max-w-5xl px-6 py-16">
+          <Skeleton className="h-10 w-64 mb-4" />
+          <Skeleton className="h-24 w-full" />
+        </div>
       </div>
     );
   }
 
   if (!training) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8 text-center">
-        <h1 className="font-serif text-2xl font-bold">Formation non trouvée</h1>
+      <div className="pt-32 pb-20 text-center">
+        <h1 className="font-serif text-2xl font-bold text-[#2c2c2c]">Formation non trouvée</h1>
         <Link href="/formations">
-          <Button variant="outline" className="mt-4">Retour aux formations</Button>
+          <Button variant="outline" className="mt-6 uppercase tracking-widest text-xs">Retour aux formations</Button>
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <Link href="/formations">
-        <Button variant="ghost" size="sm" className="mb-6" data-testid="button-back-trainings">
-          <ArrowLeft className="mr-1 h-4 w-4" />
-          Nos formations
-        </Button>
-      </Link>
-
-      <div className="grid gap-10 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-gradient-to-br from-primary/8 via-accent/15 to-primary/5">
-            <div className="absolute inset-0 flex items-center justify-center">
-              <GraduationCap className="h-24 w-24 text-primary/15" />
-            </div>
-          </div>
-
-          <h1 className="mt-8 font-serif text-3xl font-bold text-foreground sm:text-4xl" data-testid="text-training-detail-title">
-            {training.title}
-          </h1>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Badge variant="secondary">
-              <Clock className="mr-1 h-3 w-3" />
-              {training.duration}
-            </Badge>
-            <Badge variant="outline">{training.audience}</Badge>
-          </div>
-
-          <p className="mt-6 text-muted-foreground leading-relaxed" data-testid="text-training-detail-description">
-            {training.description}
-          </p>
-
-          {training.program && training.program.length > 0 && (
-            <div className="mt-8">
-              <h2 className="font-serif text-xl font-bold text-foreground">Programme</h2>
-              <ul className="mt-4 space-y-2">
-                {training.program.map((item, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+    <div>
+      <section className="relative h-[50vh] min-h-[350px] overflow-hidden">
+        <div className="absolute inset-0">
+          <img
+            src="/images/hero-formations.png"
+            alt={training.title}
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-black/40" />
         </div>
+        <div className="relative flex h-full items-end pb-12">
+          <div className="mx-auto max-w-5xl w-full px-6">
+            <Link href="/formations">
+              <Button variant="ghost" size="sm" className="mb-4 text-white/80 hover:text-white hover:bg-white/10 uppercase tracking-widest text-[10px]" data-testid="button-back-trainings">
+                <ArrowLeft className="mr-1 h-3 w-3" />
+                Nos formations
+              </Button>
+            </Link>
+            <h1 className="font-serif text-3xl font-bold text-white sm:text-4xl lg:text-5xl" data-testid="text-training-detail-title">
+              {training.title}
+            </h1>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
+                <Clock className="mr-1 h-3 w-3" />
+                {training.duration}
+              </Badge>
+              <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
+                {training.audience}
+              </Badge>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        <div className="lg:col-span-2">
-          <Card className="sticky top-24 border-0 shadow-lg">
-            <CardContent className="p-6">
-              <div className="flex items-baseline justify-between">
-                <h3 className="font-serif text-lg font-bold text-foreground">Tarif</h3>
-                <span className="text-2xl font-bold text-primary">{training.price}€</span>
-              </div>
+      <section className="py-20 bg-white">
+        <div className="mx-auto max-w-5xl px-6">
+          <div className="grid gap-12 lg:grid-cols-5">
+            <div className="lg:col-span-3">
+              <p className="text-[#666] leading-[1.9] text-base" data-testid="text-training-detail-description">
+                {training.description}
+              </p>
 
-              {sessions && sessions.length > 0 && (
-                <div className="mt-6">
-                  <h4 className="text-sm font-semibold text-foreground mb-3">Prochaines sessions</h4>
-                  <div className="space-y-2">
-                    {sessions.filter(s => s.status === "open").map((session) => (
-                      <div key={session.id} className="flex items-center justify-between rounded-lg bg-muted/50 p-3">
-                        <div className="flex items-center gap-2">
-                          <CalendarDays className="h-4 w-4 text-primary" />
-                          <span className="text-sm">
-                            {format(new Date(session.startDate), "d MMM yyyy", { locale: fr })}
-                          </span>
-                        </div>
-                        <Badge variant={session.remainingSeats > 0 ? "secondary" : "destructive"}>
-                          {session.remainingSeats > 0 ? `${session.remainingSeats} places` : "Complet"}
-                        </Badge>
-                      </div>
+              {training.program && training.program.length > 0 && (
+                <div className="mt-12">
+                  <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">Programme</h2>
+                  <div className="mt-2 h-px w-12 bg-primary mb-6" />
+                  <ul className="space-y-3">
+                    {training.program.map((item, i) => (
+                      <li key={i} className="flex items-start gap-3 text-sm text-[#666]">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        {item}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               )}
+            </div>
 
-              <Link href="/reservation">
-                <Button className="mt-6 w-full" size="lg" data-testid="button-reserve-training">
-                  S'inscrire à cette formation
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+            <div className="lg:col-span-2">
+              <Card className="sticky top-28 border border-[#eee] shadow-none">
+                <CardContent className="p-8">
+                  <div className="flex items-baseline justify-between">
+                    <h3 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarif</h3>
+                    <span className="text-2xl font-bold text-primary">{training.price}€</span>
+                  </div>
+
+                  {sessions && sessions.length > 0 && (
+                    <div className="mt-8">
+                      <h4 className="text-xs font-semibold uppercase tracking-[0.15em] text-[#888] mb-4">Prochaines sessions</h4>
+                      <div className="space-y-3">
+                        {sessions.filter(s => s.status === "open").map((session) => (
+                          <div key={session.id} className="flex items-center justify-between border border-[#eee] rounded-sm p-3">
+                            <div className="flex items-center gap-2">
+                              <CalendarDays className="h-4 w-4 text-primary" />
+                              <span className="text-sm text-[#666]">
+                                {format(new Date(session.startDate), "d MMM yyyy", { locale: fr })}
+                              </span>
+                            </div>
+                            <Badge variant={session.remainingSeats > 0 ? "secondary" : "destructive"} className="text-xs">
+                              {session.remainingSeats > 0 ? `${session.remainingSeats} places` : "Complet"}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <Link href="/reservation">
+                    <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-training">
+                      S'inscrire à cette formation
+                      <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

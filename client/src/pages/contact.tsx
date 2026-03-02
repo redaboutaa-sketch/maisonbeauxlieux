@@ -5,7 +5,6 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -46,49 +45,61 @@ export default function Contact() {
 
   return (
     <div>
-      <section className="bg-gradient-to-br from-background via-accent/20 to-background py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <h1 className="font-serif text-3xl font-bold text-foreground sm:text-4xl lg:text-5xl" data-testid="text-contact-title">
+      <section className="relative h-[60vh] min-h-[400px] overflow-hidden">
+        <div className="absolute inset-0">
+          <img
+            src="/images/section-beauty-products.png"
+            alt="Contact"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-black/40" />
+        </div>
+        <div className="relative flex h-full items-center justify-center text-center">
+          <div className="max-w-3xl px-6">
+            <h1 className="font-serif text-4xl font-bold tracking-wide text-white uppercase sm:text-5xl lg:text-6xl" data-testid="text-contact-title">
               Contactez-nous
             </h1>
-            <p className="mt-4 text-lg text-muted-foreground">
+            <p className="mt-6 text-lg text-white/80">
               Une question, un projet ? N'hésitez pas à nous écrire.
             </p>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid gap-12 lg:grid-cols-5">
-          <div className="lg:col-span-3">
-            {submitted ? (
-              <Card className="border-0 shadow-md">
-                <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                  <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-                    <CheckCircle2 className="h-8 w-8 text-primary" />
+      <section className="py-24 bg-white">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="grid gap-16 lg:grid-cols-5">
+            <div className="lg:col-span-3">
+              {submitted ? (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <div className="mb-6 inline-flex h-20 w-20 items-center justify-center rounded-full bg-[#f9f6f2]">
+                    <CheckCircle2 className="h-10 w-10 text-primary" />
                   </div>
-                  <h2 className="font-serif text-2xl font-bold text-foreground">Message envoyé</h2>
-                  <p className="mt-2 text-muted-foreground">Nous reviendrons vers vous dans les meilleurs délais.</p>
-                  <Button variant="outline" className="mt-6" onClick={() => setSubmitted(false)} data-testid="button-new-message">
+                  <h2 className="font-serif text-2xl font-bold text-[#2c2c2c]">Message envoyé</h2>
+                  <p className="mt-3 text-[#888]">Nos équipes vous reviennent au plus vite !</p>
+                  <Button
+                    variant="outline"
+                    className="mt-8 uppercase tracking-widest text-xs"
+                    onClick={() => setSubmitted(false)}
+                    data-testid="button-new-message"
+                  >
                     Envoyer un autre message
                   </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="border-0 shadow-md">
-                <CardContent className="p-6 sm:p-8">
+                </div>
+              ) : (
+                <div>
+                  <h2 className="font-serif text-2xl font-bold text-[#2c2c2c] mb-8">Envoyez-nous un message</h2>
                   <Form {...form}>
-                    <form onSubmit={form.handleSubmit((data) => mutation.mutate(data))} className="space-y-5">
-                      <div className="grid gap-5 sm:grid-cols-2">
+                    <form onSubmit={form.handleSubmit((data) => mutation.mutate(data))} className="space-y-6">
+                      <div className="grid gap-6 sm:grid-cols-2">
                         <FormField
                           control={form.control}
                           name="name"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Nom complet</FormLabel>
+                              <FormLabel className="text-xs uppercase tracking-widest text-[#888]">Nom complet</FormLabel>
                               <FormControl>
-                                <Input placeholder="Votre nom" {...field} data-testid="input-contact-name" />
+                                <Input placeholder="Votre nom" className="border-[#ddd] bg-transparent" {...field} data-testid="input-contact-name" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -99,24 +110,24 @@ export default function Contact() {
                           name="email"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>E-mail</FormLabel>
+                              <FormLabel className="text-xs uppercase tracking-widest text-[#888]">E-mail</FormLabel>
                               <FormControl>
-                                <Input type="email" placeholder="votre@email.com" {...field} data-testid="input-contact-email" />
+                                <Input type="email" placeholder="votre@email.com" className="border-[#ddd] bg-transparent" {...field} data-testid="input-contact-email" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
                         />
                       </div>
-                      <div className="grid gap-5 sm:grid-cols-2">
+                      <div className="grid gap-6 sm:grid-cols-2">
                         <FormField
                           control={form.control}
                           name="phone"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Téléphone (optionnel)</FormLabel>
+                              <FormLabel className="text-xs uppercase tracking-widest text-[#888]">Téléphone (optionnel)</FormLabel>
                               <FormControl>
-                                <Input placeholder="06 00 00 00 00" {...field} data-testid="input-contact-phone" />
+                                <Input placeholder="06 00 00 00 00" className="border-[#ddd] bg-transparent" {...field} data-testid="input-contact-phone" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -127,9 +138,9 @@ export default function Contact() {
                           name="subject"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Sujet (optionnel)</FormLabel>
+                              <FormLabel className="text-xs uppercase tracking-widest text-[#888]">Sujet (optionnel)</FormLabel>
                               <FormControl>
-                                <Input placeholder="Objet de votre message" {...field} data-testid="input-contact-subject" />
+                                <Input placeholder="Objet de votre message" className="border-[#ddd] bg-transparent" {...field} data-testid="input-contact-subject" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -141,67 +152,68 @@ export default function Contact() {
                         name="message"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Message</FormLabel>
+                            <FormLabel className="text-xs uppercase tracking-widest text-[#888]">Message</FormLabel>
                             <FormControl>
-                              <Textarea rows={5} placeholder="Votre message..." {...field} data-testid="input-contact-message" />
+                              <Textarea rows={6} placeholder="Votre message..." className="border-[#ddd] bg-transparent" {...field} data-testid="input-contact-message" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
-                      <Button type="submit" disabled={mutation.isPending} className="w-full sm:w-auto" data-testid="button-send-contact">
-                        {mutation.isPending ? "Envoi..." : "Envoyer le message"}
-                        <Send className="ml-2 h-4 w-4" />
+                      <Button
+                        type="submit"
+                        disabled={mutation.isPending}
+                        className="uppercase tracking-widest text-xs px-8"
+                        data-testid="button-send-contact"
+                      >
+                        {mutation.isPending ? "Envoi..." : "Envoyer"}
+                        <Send className="ml-2 h-3.5 w-3.5" />
                       </Button>
                     </form>
                   </Form>
-                </CardContent>
-              </Card>
-            )}
-          </div>
+                </div>
+              )}
+            </div>
 
-          <div className="lg:col-span-2">
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-serif text-lg font-bold text-foreground mb-4">Informations</h3>
-                <div className="space-y-4">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                      <MapPin className="h-4 w-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">Adresse</p>
-                      <p className="text-sm text-muted-foreground">Vendeville, près de Lille</p>
-                    </div>
+            <div className="lg:col-span-2">
+              <h2 className="font-serif text-2xl font-bold text-[#2c2c2c] mb-8">Informations</h2>
+              <div className="space-y-6">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f9f6f2]">
+                    <MapPin className="h-4 w-4 text-primary" />
                   </div>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                      <Phone className="h-4 w-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">Téléphone</p>
-                      <p className="text-sm text-muted-foreground">06 00 00 00 00</p>
-                    </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Adresse</p>
+                    <p className="mt-1 text-sm text-[#888]">Vendeville, près de Lille</p>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                      <Mail className="h-4 w-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">E-mail</p>
-                      <p className="text-sm text-muted-foreground">contact@maisonnass.fr</p>
-                    </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f9f6f2]">
+                    <Phone className="h-4 w-4 text-primary" />
                   </div>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                      <Clock className="h-4 w-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">Horaires</p>
-                      <p className="text-sm text-muted-foreground">Lun - Ven : 9h - 19h</p>
-                      <p className="text-sm text-muted-foreground">Sam : 9h - 17h</p>
-                      <p className="text-sm text-muted-foreground">Dim : Fermé</p>
-                    </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Téléphone</p>
+                    <p className="mt-1 text-sm text-[#888]">06 00 00 00 00</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f9f6f2]">
+                    <Mail className="h-4 w-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">E-mail</p>
+                    <p className="mt-1 text-sm text-[#888]">contact@maisonnass.fr</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f9f6f2]">
+                    <Clock className="h-4 w-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Horaires</p>
+                    <p className="mt-1 text-sm text-[#888]">Lun - Ven : 9h - 19h</p>
+                    <p className="text-sm text-[#888]">Sam : 9h - 17h</p>
+                    <p className="text-sm text-[#888]">Dim : Fermé</p>
                   </div>
                 </div>
               </div>

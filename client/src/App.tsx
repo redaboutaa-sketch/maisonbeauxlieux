@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -20,6 +20,8 @@ import MonCompte from "@/pages/mon-compte";
 import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 
+const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact"];
+
 function Router() {
   return (
     <Switch>
@@ -40,18 +42,27 @@ function Router() {
   );
 }
 
+function AppContent() {
+  const [location] = useLocation();
+  const hasHero = pagesWithHero.includes(location) || location.startsWith("/espaces/") || location.startsWith("/formations/");
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Navbar />
+      <main className={`flex-1 ${hasHero ? "" : "pt-20"}`}>
+        <Router />
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
-          <div className="flex min-h-screen flex-col">
-            <Navbar />
-            <main className="flex-1">
-              <Router />
-            </main>
-            <Footer />
-          </div>
+          <AppContent />
           <Toaster />
         </AuthProvider>
       </TooltipProvider>

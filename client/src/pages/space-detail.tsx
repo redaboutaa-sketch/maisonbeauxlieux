@@ -4,8 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Users, Maximize, CheckCircle2, Sparkles, ArrowLeft } from "lucide-react";
+import { ArrowRight, Users, Maximize, CheckCircle2, ArrowLeft } from "lucide-react";
 import type { Space } from "@shared/schema";
+
+const spaceImages: Record<string, string> = {
+  "cabine-essentielle": "/images/section-cabin.png",
+  "studio-beaute": "/images/section-studio.png",
+  "salle-formation": "/images/section-formation.png",
+};
 
 export default function SpaceDetail() {
   const [, params] = useRoute("/espaces/:slug");
@@ -16,112 +22,127 @@ export default function SpaceDetail() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
-        <Skeleton className="h-8 w-32 mb-8" />
-        <Skeleton className="aspect-video rounded-lg mb-8" />
-        <Skeleton className="h-10 w-64 mb-4" />
-        <Skeleton className="h-24 w-full" />
+      <div className="pt-20">
+        <Skeleton className="h-[50vh]" />
+        <div className="mx-auto max-w-5xl px-6 py-16">
+          <Skeleton className="h-10 w-64 mb-4" />
+          <Skeleton className="h-24 w-full" />
+        </div>
       </div>
     );
   }
 
   if (!space) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8 text-center">
-        <h1 className="font-serif text-2xl font-bold">Espace non trouvé</h1>
+      <div className="pt-32 pb-20 text-center">
+        <h1 className="font-serif text-2xl font-bold text-[#2c2c2c]">Espace non trouvé</h1>
         <Link href="/espaces">
-          <Button variant="outline" className="mt-4">Retour aux espaces</Button>
+          <Button variant="outline" className="mt-6 uppercase tracking-widest text-xs">Retour aux espaces</Button>
         </Link>
       </div>
     );
   }
 
+  const imgSrc = spaceImages[space.slug] || "/images/section-cabin.png";
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <Link href="/espaces">
-        <Button variant="ghost" size="sm" className="mb-6" data-testid="button-back-spaces">
-          <ArrowLeft className="mr-1 h-4 w-4" />
-          Nos espaces
-        </Button>
-      </Link>
-
-      <div className="grid gap-10 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-gradient-to-br from-primary/10 to-accent/20">
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Sparkles className="h-24 w-24 text-primary/15" />
-            </div>
-          </div>
-
-          <h1 className="mt-8 font-serif text-3xl font-bold text-foreground sm:text-4xl" data-testid="text-space-detail-name">
-            {space.name}
-          </h1>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Badge variant="secondary">
-              <Maximize className="mr-1 h-3 w-3" />
-              {space.surface} m²
-            </Badge>
-            <Badge variant="secondary">
-              <Users className="mr-1 h-3 w-3" />
-              {space.capacity}
-            </Badge>
-          </div>
-
-          <p className="mt-6 text-muted-foreground leading-relaxed" data-testid="text-space-detail-description">
-            {space.description}
-          </p>
-
-          <div className="mt-8">
-            <h2 className="font-serif text-xl font-bold text-foreground">Équipements</h2>
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-              {space.equipment.map((eq, i) => (
-                <li key={i} className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
-                  {eq}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="mt-8">
-            <h2 className="font-serif text-xl font-bold text-foreground">Usages</h2>
+    <div>
+      <section className="relative h-[50vh] min-h-[350px] overflow-hidden">
+        <div className="absolute inset-0">
+          <img
+            src={imgSrc}
+            alt={space.name}
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-black/40" />
+        </div>
+        <div className="relative flex h-full items-end pb-12">
+          <div className="mx-auto max-w-5xl w-full px-6">
+            <Link href="/espaces">
+              <Button variant="ghost" size="sm" className="mb-4 text-white/80 hover:text-white hover:bg-white/10 uppercase tracking-widest text-[10px]" data-testid="button-back-spaces">
+                <ArrowLeft className="mr-1 h-3 w-3" />
+                Nos espaces
+              </Button>
+            </Link>
+            <h1 className="font-serif text-3xl font-bold text-white sm:text-4xl lg:text-5xl" data-testid="text-space-detail-name">
+              {space.name}
+            </h1>
             <div className="mt-4 flex flex-wrap gap-2">
-              {space.usageTypes.map((usage, i) => (
-                <Badge key={i} variant="outline">{usage}</Badge>
-              ))}
+              <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
+                <Maximize className="mr-1 h-3 w-3" />
+                {space.surface} m²
+              </Badge>
+              <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
+                <Users className="mr-1 h-3 w-3" />
+                {space.capacity}
+              </Badge>
             </div>
           </div>
         </div>
+      </section>
 
-        <div className="lg:col-span-2">
-          <Card className="sticky top-24 border-0 shadow-lg">
-            <CardContent className="p-6">
-              <h3 className="font-serif text-lg font-bold text-foreground">Tarifs</h3>
-              <div className="mt-4 space-y-3">
-                <div className="flex items-baseline justify-between rounded-lg bg-muted/50 p-3">
-                  <span className="text-sm text-muted-foreground">Heure</span>
-                  <span className="text-lg font-bold text-foreground">{space.hourlyPrice}€</span>
-                </div>
-                <div className="flex items-baseline justify-between rounded-lg bg-muted/50 p-3">
-                  <span className="text-sm text-muted-foreground">Demi-journée</span>
-                  <span className="text-lg font-bold text-foreground">{space.halfDayPrice}€</span>
-                </div>
-                <div className="flex items-baseline justify-between rounded-lg bg-primary/5 p-3">
-                  <span className="text-sm font-medium text-primary">Journée</span>
-                  <span className="text-lg font-bold text-primary">{space.dayPrice}€</span>
+      <section className="py-20 bg-white">
+        <div className="mx-auto max-w-5xl px-6">
+          <div className="grid gap-12 lg:grid-cols-5">
+            <div className="lg:col-span-3">
+              <p className="text-[#666] leading-[1.9] text-base" data-testid="text-space-detail-description">
+                {space.description}
+              </p>
+
+              <div className="mt-12">
+                <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">Équipements</h2>
+                <div className="mx-auto mt-2 h-px w-12 bg-primary mb-6" style={{ marginLeft: 0 }} />
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {space.equipment.map((eq, i) => (
+                    <li key={i} className="flex items-center gap-3 text-sm text-[#666]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                      {eq}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-12">
+                <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">Usages</h2>
+                <div className="mt-2 h-px w-12 bg-primary mb-6" />
+                <div className="flex flex-wrap gap-2">
+                  {space.usageTypes.map((usage, i) => (
+                    <Badge key={i} variant="outline" className="text-xs uppercase tracking-wider border-[#ddd] text-[#666]">{usage}</Badge>
+                  ))}
                 </div>
               </div>
-              <Link href="/reservation">
-                <Button className="mt-6 w-full" size="lg" data-testid="button-reserve-space">
-                  Réserver cet espace
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+            </div>
+
+            <div className="lg:col-span-2">
+              <Card className="sticky top-28 border border-[#eee] shadow-none">
+                <CardContent className="p-8">
+                  <h3 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarifs</h3>
+                  <div className="mt-6 space-y-4">
+                    <div className="flex items-baseline justify-between border-b border-[#eee] pb-4">
+                      <span className="text-sm text-[#888]">Heure</span>
+                      <span className="text-lg font-bold text-[#2c2c2c]">{space.hourlyPrice}€</span>
+                    </div>
+                    <div className="flex items-baseline justify-between border-b border-[#eee] pb-4">
+                      <span className="text-sm text-[#888]">Demi-journée</span>
+                      <span className="text-lg font-bold text-[#2c2c2c]">{space.halfDayPrice}€</span>
+                    </div>
+                    <div className="flex items-baseline justify-between bg-[#f9f6f2] rounded-sm p-3 -mx-1">
+                      <span className="text-sm font-medium text-primary">Journée</span>
+                      <span className="text-lg font-bold text-primary">{space.dayPrice}€</span>
+                    </div>
+                  </div>
+                  <Link href="/reservation">
+                    <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-space">
+                      Réserver cet espace
+                      <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

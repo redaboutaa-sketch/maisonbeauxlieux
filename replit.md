@@ -17,6 +17,7 @@ A premium web application for Maison Nass Coworking — a beauty/aesthetics cowo
 - `client/src/lib/` — Auth context, query client utilities
 - `server/` — Express server, routes, storage layer, database connection, seed
 - `shared/schema.ts` — Drizzle schema + Zod validation types
+- `client/public/images/` — Generated beauty/spa images for hero sections and backgrounds
 
 ## Key Features
 - **Public pages**: Home, Spaces listing/detail, Trainings listing/detail, Pricing, About, Contact form
@@ -38,5 +39,15 @@ A premium web application for Maison Nass Coworking — a beauty/aesthetics cowo
 - **Client 1**: sophie@example.com / Client123!
 - **Client 2**: lea@example.com / Client123!
 
-## Design
-Premium aesthetic with warm beige/terracotta palette. Playfair Display for headings, Plus Jakarta Sans for body text. French language throughout.
+## Design (Maison Lecomte-style template)
+- **Template**: Inspired by maison-lecomte.com — luxury, immersive, photography-driven design
+- **Navbar**: Fixed position, transparent over hero images on homepage, transitions to solid white on scroll. Uses `no-default-hover-elevate` for custom hover styles in transparent mode.
+- **Hero sections**: Full-width/full-height background images with dark overlay and centered white text on all major pages
+- **Typography**: Playfair Display (serif) for headings, Plus Jakarta Sans for body. Uppercase tracking-wide for section headers and button labels.
+- **Color scheme**: White backgrounds for content sections, `#f9f6f2` warm off-white for alternating sections, `#2c2c2c` dark charcoal for footer. Primary color (terracotta) for accents.
+- **Text colors**: `#2c2c2c` for headings, `#666` for body text, `#888` for secondary text
+- **Images**: Generated beauty/spa images stored in `client/public/images/` — used for hero sections, section backgrounds, and space cards
+- **Layout**: Alternating full-width image sections between white content sections, creating an immersive scrolling experience
+- **Language**: French throughout
+- **Pages with hero images**: /, /espaces, /espaces/:slug, /formations, /formations/:slug, /tarifs, /a-propos, /contact (no pt-20 padding)
+- **Pages without hero images**: /connexion, /reservation, /mon-compte, /admin (get pt-20 padding for fixed navbar clearance)
