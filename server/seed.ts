@@ -5,7 +5,20 @@ import bcrypt from "bcryptjs";
 
 export async function seed() {
   const existingSpaces = await db.select().from(spaces);
-  if (existingSpaces.length > 0) return;
+  const existingTrainings = await db.select().from(trainings);
+
+  const needsReseed = existingSpaces.length !== 6 || existingTrainings.length !== 13;
+
+  if (!needsReseed) return;
+
+  if (existingSpaces.length > 0 || existingTrainings.length > 0) {
+    console.log("Stale data detected — clearing and reseeding...");
+    await db.delete(bookings);
+    await db.delete(trainingSessions);
+    await db.delete(trainings);
+    await db.delete(spaces);
+    await db.delete(users);
+  }
 
   console.log("Seeding database...");
 
