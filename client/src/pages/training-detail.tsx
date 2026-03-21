@@ -106,9 +106,23 @@ export default function TrainingDetail() {
             <div className="lg:col-span-2">
               <Card className="sticky top-28 border border-[#eee] shadow-none">
                 <CardContent className="p-8">
-                  <div className="flex items-baseline justify-between">
-                    <h3 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarif</h3>
-                    <span className="text-2xl font-bold text-primary">{training.price}€</span>
+                  <h3 className="font-serif text-lg font-bold text-[#2c2c2c] mb-5">Tarifs</h3>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between border border-[#eee] rounded-sm p-3">
+                      <div>
+                        <p className="text-xs uppercase tracking-wider text-[#888] font-medium">Fonds propres</p>
+                      </div>
+                      <span className="text-xl font-bold text-[#2c2c2c]">{Number(training.price).toLocaleString("fr-FR")} €</span>
+                    </div>
+                    {training.cpfPrice && (
+                      <div className="flex items-center justify-between bg-primary/5 border border-primary/20 rounded-sm p-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-wider text-primary font-medium">CPF</p>
+                          <p className="text-[10px] text-[#aaa] mt-0.5">Compte Personnel de Formation</p>
+                        </div>
+                        <span className="text-xl font-bold text-primary">{Number(training.cpfPrice).toLocaleString("fr-FR")} €</span>
+                      </div>
+                    )}
                   </div>
 
                   {sessions && sessions.length > 0 && (

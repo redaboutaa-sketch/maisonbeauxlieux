@@ -43,13 +43,13 @@ export default function APropos() {
           </div>
           <div className="mt-10 space-y-6 text-[#666] leading-[1.9] text-base text-center">
             <p>
-              Maison Nass Coworking est née d'un constat simple : les professionnelles de l'esthétique méritent un lieu à la hauteur de leur savoir-faire. Un espace qui allie élégance, fonctionnalité et flexibilité pour leur permettre de se concentrer sur l'essentiel — leur métier et leurs clientes.
+              Maison Beauxlieux est née d'un constat simple : les professionnelles de l'esthétique méritent un lieu à la hauteur de leur savoir-faire. Un espace qui allie élégance, fonctionnalité et flexibilité pour leur permettre de se concentrer sur l'essentiel — leur métier et leurs clientes.
             </p>
             <p>
-              Situé à Vendeville, aux portes de Lille, notre espace a été conçu pour répondre aux besoins spécifiques des métiers de la beauté et du bien-être. Chaque détail a été pensé pour offrir un cadre professionnel premium, de l'aménagement des cabines à la qualité de l'éclairage.
+              Situé au 21 Rue de Faches, 59175 Vendeville, aux portes de Lille, notre espace a été conçu pour répondre aux besoins spécifiques des métiers de la beauté et du bien-être. Chaque détail a été pensé pour offrir un cadre professionnel premium, de l'aménagement des cabines à la qualité de l'éclairage.
             </p>
             <p>
-              Au-delà de la location d'espaces, Maison Nass propose également des formations professionnelles pour accompagner les esthéticiennes dans le développement de leurs compétences et de leur activité.
+              Au-delà de la location d'espaces, Maison Beauxlieux propose également des formations professionnelles pour accompagner les esthéticiennes dans le développement de leurs compétences et de leur activité.
             </p>
           </div>
         </div>

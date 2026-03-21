@@ -46,6 +46,7 @@ export const trainings = pgTable("trainings", {
   audience: text("audience").notNull(),
   program: text("program").array(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  cpfPrice: decimal("cpf_price", { precision: 10, scale: 2 }),
   imageUrl: text("image_url"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),

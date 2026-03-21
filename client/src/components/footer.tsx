@@ -8,7 +8,7 @@ export function Footer() {
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <h3 className="font-serif text-2xl font-bold tracking-wide uppercase">
-              Maison <span className="text-primary">Nass</span>
+              Maison <span className="text-primary">Beauxlieux</span>
             </h3>
             <p className="mt-4 text-sm text-white/60 leading-relaxed">
               Votre espace beauté professionnel à Vendeville, près de Lille. Location de cabines et formations esthétiques.
@@ -42,15 +42,15 @@ export function Footer() {
             <ul className="mt-5 space-y-4">
               <li className="flex items-start gap-3 text-sm text-white/50">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>Vendeville, près de Lille</span>
+                <span>21 Rue de Faches, 59175 Vendeville</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Phone className="h-4 w-4 shrink-0 text-primary" />
-                <span>06 00 00 00 00</span>
+                <span>03.20.16.09.15</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Mail className="h-4 w-4 shrink-0 text-primary" />
-                <span>contact@maisonnass.fr</span>
+                <span>maison.beauxlieux@gmail.com</span>
               </li>
             </ul>
           </div>
@@ -70,7 +70,7 @@ export function Footer() {
 
         <div className="mt-16 border-t border-white/10 pt-8 text-center">
           <p className="text-xs text-white/40" data-testid="text-copyright">
-            &copy; {new Date().getFullYear()} Maison Nass Coworking. Tous droits réservés.
+            &copy; {new Date().getFullYear()} Maison Beauxlieux. Tous droits réservés.
           </p>
         </div>
       </div>

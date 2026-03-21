@@ -15,7 +15,7 @@ export default function Home() {
         <div className="absolute inset-0">
           <img
             src="/images/hero-main.png"
-            alt="Maison Nass Coworking"
+            alt="Maison Beauxlieux Coworking"
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-black/40" />
@@ -63,16 +63,16 @@ export default function Home() {
             Qui sommes nous ?
           </h3>
           <p className="mt-8 text-[#666] leading-[1.9] text-base">
-            Bienvenue chez Maison Nass, votre havre de paix dédié à la beauté et au bien-être, à Vendeville, près de Lille.
+            Bienvenue chez Maison Beauxlieux, votre havre de paix dédié à la beauté et au bien-être, situé au 21 Rue de Faches à Vendeville, près de Lille.
           </p>
           <p className="mt-4 text-[#666] leading-[1.9] text-base">
             Découvrez nos espaces professionnels, conçus pour inspirer tranquillité et créativité. Nos cabines et salles répondent parfaitement aux exigences des professionnelles de la beauté et du bien-être.
           </p>
           <p className="mt-4 text-[#666] leading-[1.9] text-base">
-            Optez pour une location flexible à l'heure, la demi-journée ou la journée. Chez Maison Nass, chaque détail est soigneusement étudié pour enrichir votre expérience professionnelle.
+            Optez pour une location flexible à la demi-journée, à la journée ou en forfait d'heures. Chez Maison Beauxlieux, chaque détail est soigneusement étudié pour enrichir votre expérience professionnelle.
           </p>
           <p className="mt-4 text-[#666] leading-[1.9] text-base">
-            Rejoignez la communauté Maison Nass et redéfinissez votre pratique professionnelle dans un espace où chaque détail est pensé pour votre succès.
+            Rejoignez la communauté Maison Beauxlieux et redéfinissez votre pratique professionnelle dans un espace où chaque détail est pensé pour votre succès.
           </p>
           <Link href="/a-propos">
             <Button variant="outline" className="mt-8 uppercase tracking-widest text-xs px-8" data-testid="button-read-more">
@@ -98,7 +98,7 @@ export default function Home() {
               Un espace qui vous ressemble
             </h2>
             <p className="mt-6 text-white/80 text-base leading-relaxed">
-              Maison Nass a été créé par des professionnelles de la beauté et du bien-être qui connaissent vos besoins.
+              Maison Beauxlieux a été créé par des professionnelles de la beauté et du bien-être qui connaissent vos besoins.
             </p>
           </div>
         </div>
@@ -176,7 +176,7 @@ export default function Home() {
               <div className="aspect-[3/4] overflow-hidden rounded-sm">
                 <img
                   src="/images/section-beauty-products.png"
-                  alt="Fondatrice Maison Nass"
+                  alt="Fondatrice Maison Beauxlieux"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -186,7 +186,7 @@ export default function Home() {
                 La fondatrice
               </h2>
               <h3 className="mt-4 font-serif text-2xl font-bold text-[#2c2c2c] sm:text-3xl">
-                Maison Nass
+                Maison Beauxlieux
               </h3>
               <div className="mt-6 space-y-4 text-[#666] leading-[1.9] text-base">
                 <p>
@@ -196,7 +196,7 @@ export default function Home() {
                   "Aucun lieu ne répondait à mes besoins ni aux exigences de qualité que je souhaitais offrir. J'ai donc décidé de le créer !"
                 </p>
                 <p>
-                  "Maison Nass s'adresse à toutes celles qui souhaitent pratiquer leur activité sereinement, bénéficiant de l'aide et du soutien d'une communauté bienveillante."
+                  "Maison Beauxlieux s'adresse à toutes celles qui souhaitent pratiquer leur activité sereinement, bénéficiant de l'aide et du soutien d'une communauté bienveillante."
                 </p>
               </div>
             </div>
@@ -215,15 +215,15 @@ export default function Home() {
           <div className="mt-8 flex flex-col items-center gap-4">
             <div className="flex items-center gap-3 text-[#666]">
               <MapPin className="h-5 w-5 text-primary" />
-              <span>Vendeville, près de Lille, France</span>
+              <span>21 Rue de Faches, 59175 Vendeville (près de Lille)</span>
             </div>
             <div className="flex items-center gap-3 text-[#666]">
               <Mail className="h-5 w-5 text-primary" />
-              <span>contact@maisonnass.fr</span>
+              <span>maison.beauxlieux@gmail.com</span>
             </div>
             <div className="flex items-center gap-3 text-[#666]">
               <Phone className="h-5 w-5 text-primary" />
-              <span>06 00 00 00 00</span>
+              <span>03.20.16.09.15</span>
             </div>
           </div>
           <p className="mt-8 text-[#888] text-sm">

@@ -177,7 +177,7 @@ export default function Admin() {
           <h1 className="font-serif text-3xl font-bold text-foreground" data-testid="text-admin-title">
             Administration
           </h1>
-          <p className="mt-1 text-muted-foreground">Tableau de bord Maison Nass</p>
+          <p className="mt-1 text-muted-foreground">Tableau de bord Maison Beauxlieux</p>
         </div>
         <Button
           variant="outline"

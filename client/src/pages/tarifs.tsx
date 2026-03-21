@@ -2,13 +2,38 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Clock } from "lucide-react";
-import type { Space, Training } from "@shared/schema";
+import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
+import type { Training } from "@shared/schema";
+
+const prestationTarifs = [
+  { label: "½ journée", price: "35", unit: "" },
+  { label: "Journée", price: "60", unit: "" },
+  { label: "Forfait 10 heures", price: "180", unit: "" },
+  { label: "Forfait 30 heures", price: "450", unit: "" },
+  { label: "Forfait 60 heures", price: "780", unit: "" },
+  { label: "Forfait 90 heures", price: "1 080", unit: "" },
+];
+
+const formationTarifs = [
+  { label: "½ journée", price: "90", unit: "" },
+  { label: "Journée", price: "180", unit: "/ jour" },
+  { label: "2 jours", price: "170", unit: "/ jour" },
+  { label: "5 jours", price: "130", unit: "/ jour" },
+  { label: "7 jours", price: "120", unit: "/ jour" },
+];
+
+const included = [
+  "Connexion WiFi haut débit",
+  "Accès à la kitchenette partagée",
+  "Environnement propre et entretenu",
+];
+
+const options = [
+  { label: "Location de serviettes (lot de 3)", price: "3€ / jour" },
+  { label: "Location de casier sécurisé", price: "2€ / jour" },
+];
 
 export default function Tarifs() {
-  const { data: spaces, isLoading: spacesLoading } = useQuery<Space[]>({
-    queryKey: ["/api/spaces"],
-  });
   const { data: trainings, isLoading: trainingsLoading } = useQuery<Training[]>({
     queryKey: ["/api/trainings"],
   });
@@ -19,10 +44,10 @@ export default function Tarifs() {
         <div className="absolute inset-0">
           <img
             src="/images/section-studio.png"
-            alt="Tarifs"
+            alt="Tarifs Maison Beauxlieux"
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-black/40" />
+          <div className="absolute inset-0 bg-black/45" />
         </div>
         <div className="relative flex h-full items-center justify-center text-center">
           <div className="max-w-3xl px-6">
@@ -30,125 +55,199 @@ export default function Tarifs() {
               Nos tarifs
             </h1>
             <p className="mt-6 text-lg text-white/80">
-              Des prix transparents et adaptés à votre rythme d'activité.
+              Des prix clairs, sans surprise, adaptés à votre rythme d'activité.
             </p>
           </div>
         </div>
       </section>
 
       <section className="py-24 bg-white">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="text-center mb-16">
-            <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">
-              Location d'espaces
-            </h2>
-            <div className="mx-auto mt-3 h-px w-16 bg-primary" />
-            <p className="mt-6 text-[#888]">
-              Réservez à l'heure, la demi-journée ou la journée. Sans engagement.
-            </p>
-          </div>
-
-          {spacesLoading ? (
-            <div className="grid gap-8 md:grid-cols-3">
-              {[1, 2, 3].map(i => (
-                <Skeleton key={i} className="h-72" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid gap-8 md:grid-cols-3" data-testid="grid-tarifs-spaces">
-              {spaces?.map((space) => (
-                <div key={space.id} className="border border-[#eee] p-8 text-center" data-testid={`card-tarif-space-${space.id}`}>
-                  <h3 className="font-serif text-xl font-bold text-[#2c2c2c]">{space.name}</h3>
-                  <p className="mt-2 text-xs text-[#888] uppercase tracking-wider">{space.surface} m² — {space.capacity}</p>
-                  <div className="mt-8 space-y-4">
-                    <div className="flex items-center justify-between border-b border-[#eee] pb-4">
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-3.5 w-3.5 text-[#aaa]" />
-                        <span className="text-sm text-[#666]">Heure</span>
-                      </div>
-                      <span className="font-bold text-[#2c2c2c]">{space.hourlyPrice}€</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-[#eee] pb-4">
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-3.5 w-3.5 text-[#aaa]" />
-                        <span className="text-sm text-[#666]">Demi-journée</span>
-                      </div>
-                      <span className="font-bold text-[#2c2c2c]">{space.halfDayPrice}€</span>
-                    </div>
-                    <div className="flex items-center justify-between bg-[#f9f6f2] rounded-sm p-3 -mx-1">
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-3.5 w-3.5 text-primary" />
-                        <span className="text-sm font-medium text-primary">Journée</span>
-                      </div>
-                      <span className="font-bold text-primary">{space.dayPrice}€</span>
+        <div className="mx-auto max-w-5xl px-6">
+          <div className="grid gap-16 lg:grid-cols-2">
+            <div>
+              <div className="mb-8">
+                <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
+                <div className="mt-3 h-px w-16 bg-primary" />
+                <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Prestations</h2>
+                <p className="mt-3 text-sm text-[#888]">Pour les professionnelles utilisant nos cabines pour leurs prestations clients. Tarif unique, toutes cabines confondues.</p>
+              </div>
+              <div className="divide-y divide-[#f0ebe6]" data-testid="table-prestation-tarifs">
+                {prestationTarifs.map((t, i) => (
+                  <div key={i} className={`flex items-center justify-between py-4 ${i === 0 ? '' : ''}`} data-testid={`row-prestation-${i}`}>
+                    <span className="text-sm font-medium text-[#444]">{t.label}</span>
+                    <div className="text-right">
+                      <span className="text-lg font-bold text-[#2c2c2c]">{t.price} €</span>
+                      {t.unit && <span className="ml-1 text-xs text-[#999]">{t.unit}</span>}
                     </div>
                   </div>
-                  <Link href="/reservation">
-                    <Button className="mt-8 w-full uppercase tracking-widest text-[10px]" data-testid={`button-tarif-reserve-${space.id}`}>
-                      Réserver
-                      <ArrowRight className="ml-1 h-3 w-3" />
-                    </Button>
-                  </Link>
-                </div>
-              ))}
+                ))}
+              </div>
+              <Link href="/reservation">
+                <Button className="mt-8 uppercase tracking-widest text-xs" data-testid="button-prestation-reserve">
+                  Réserver un espace
+                  <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                </Button>
+              </Link>
             </div>
-          )}
+
+            <div>
+              <div className="mb-8">
+                <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
+                <div className="mt-3 h-px w-16 bg-primary" />
+                <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Formations</h2>
+                <p className="mt-3 text-sm text-[#888]">Pour les formateurs utilisant nos cabines pour dispenser des formations professionnelles.</p>
+              </div>
+              <div className="divide-y divide-[#f0ebe6]" data-testid="table-formation-tarifs">
+                {formationTarifs.map((t, i) => (
+                  <div key={i} className="flex items-center justify-between py-4" data-testid={`row-formation-${i}`}>
+                    <span className="text-sm font-medium text-[#444]">{t.label}</span>
+                    <div className="text-right">
+                      <span className="text-lg font-bold text-[#2c2c2c]">{t.price} €</span>
+                      {t.unit && <span className="ml-1 text-xs text-[#999]">{t.unit}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <Link href="/contact">
+                <Button variant="outline" className="mt-8 uppercase tracking-widest text-xs" data-testid="button-formation-contact">
+                  Nous contacter
+                  <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="relative h-[250px] overflow-hidden">
+      <section className="py-16 bg-[#f9f6f2]">
+        <div className="mx-auto max-w-5xl px-6">
+          <div className="grid gap-10 md:grid-cols-2">
+            <div>
+              <h3 className="font-serif text-xs font-medium uppercase tracking-[0.25em] text-primary mb-4">Inclus dans chaque réservation</h3>
+              <div className="space-y-3">
+                {included.map((item, i) => (
+                  <div key={i} className="flex items-center gap-3 text-sm text-[#555]" data-testid={`item-included-${i}`}>
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div>
+              <h3 className="font-serif text-xs font-medium uppercase tracking-[0.25em] text-[#888] mb-4">Options disponibles</h3>
+              <div className="space-y-3">
+                {options.map((opt, i) => (
+                  <div key={i} className="flex items-center justify-between text-sm" data-testid={`item-option-${i}`}>
+                    <div className="flex items-center gap-2.5 text-[#555]">
+                      <Info className="h-3.5 w-3.5 shrink-0 text-[#bbb]" />
+                      {opt.label}
+                    </div>
+                    <span className="text-[#888] font-medium">{opt.price}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="relative h-[220px] overflow-hidden">
         <div className="absolute inset-0">
           <img
             src="/images/section-cabin.png"
-            alt="Formations"
+            alt="Formations professionnelles"
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-black/50" />
         </div>
+        <div className="relative flex h-full items-center justify-center text-center">
+          <h2 className="font-serif text-2xl font-bold text-white sm:text-3xl uppercase tracking-wide">
+            Tarifs de formation
+          </h2>
+        </div>
       </section>
 
-      <section className="py-24 bg-[#f9f6f2]">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="text-center mb-16">
-            <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">
-              Formations
-            </h2>
+      <section className="py-24 bg-white">
+        <div className="mx-auto max-w-5xl px-6">
+          <div className="text-center mb-14">
+            <h2 className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">II. Prestations de formation</h2>
             <div className="mx-auto mt-3 h-px w-16 bg-primary" />
-            <p className="mt-6 text-[#888]">
-              Investissez dans vos compétences avec des formations professionnelles.
+            <p className="mt-5 text-[#888] max-w-xl mx-auto text-sm">
+              Chaque formation est proposée en deux modalités de financement : fonds propres ou via votre Compte Personnel de Formation (CPF).
             </p>
           </div>
 
           {trainingsLoading ? (
-            <div className="grid gap-8 md:grid-cols-2">
-              {[1, 2, 3, 4].map(i => (
-                <Skeleton key={i} className="h-32" />
+            <div className="space-y-4">
+              {[1, 2, 3, 4, 5].map(i => (
+                <Skeleton key={i} className="h-20" />
               ))}
             </div>
           ) : (
-            <div className="grid gap-6 md:grid-cols-2" data-testid="grid-tarifs-trainings">
+            <div className="divide-y divide-[#f0ebe6]" data-testid="table-trainings-tarifs">
+              <div className="hidden md:grid md:grid-cols-12 pb-3 mb-1">
+                <div className="col-span-6">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#bbb]">Formation</span>
+                </div>
+                <div className="col-span-2 text-center">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#bbb]">Durée</span>
+                </div>
+                <div className="col-span-2 text-right">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#bbb]">Fonds propres</span>
+                </div>
+                <div className="col-span-2 text-right">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary/60">CPF</span>
+                </div>
+              </div>
               {trainings?.map((training) => (
-                <div key={training.id} className="border border-[#e0dbd5] bg-white p-6 flex items-center justify-between gap-4" data-testid={`card-tarif-training-${training.id}`}>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-serif text-lg font-bold text-[#2c2c2c]">{training.title}</h3>
-                    <p className="mt-1 text-xs text-[#888] uppercase tracking-wider">
-                      {training.duration} — {training.audience}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-2xl font-bold text-primary">{training.price}€</span>
-                    <div className="mt-3">
-                      <Link href="/reservation">
-                        <Button size="sm" className="uppercase tracking-widest text-[10px]" data-testid={`button-tarif-training-reserve-${training.id}`}>
-                          S'inscrire
-                        </Button>
+                <div key={training.id} className="py-5" data-testid={`row-training-tarif-${training.id}`}>
+                  <div className="md:grid md:grid-cols-12 md:items-center gap-4">
+                    <div className="md:col-span-6">
+                      <Link href={`/formations/${training.slug}`}>
+                        <span className="font-medium text-[#2c2c2c] hover:text-primary transition-colors cursor-pointer text-sm leading-tight">
+                          {training.title}
+                        </span>
                       </Link>
+                    </div>
+                    <div className="md:col-span-2 md:text-center mt-1 md:mt-0">
+                      <div className="flex items-center gap-1 md:justify-center">
+                        <Clock className="h-3 w-3 text-[#bbb]" />
+                        <span className="text-xs text-[#999]">{training.duration}</span>
+                      </div>
+                    </div>
+                    <div className="md:col-span-2 md:text-right mt-2 md:mt-0 flex items-center gap-3 md:block">
+                      <span className="text-xs text-[#999] md:hidden">Fonds propres :</span>
+                      <span className="font-bold text-[#2c2c2c]">{Number(training.price).toLocaleString("fr-FR")} €</span>
+                    </div>
+                    <div className="md:col-span-2 md:text-right mt-1 md:mt-0 flex items-center gap-3 md:block">
+                      {training.cpfPrice ? (
+                        <>
+                          <span className="text-xs text-primary/60 md:hidden">CPF :</span>
+                          <span className="font-bold text-primary">{Number(training.cpfPrice).toLocaleString("fr-FR")} €</span>
+                        </>
+                      ) : (
+                        <span className="text-xs text-[#ccc]">—</span>
+                      )}
                     </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
+
+          <div className="mt-12 p-6 bg-[#f9f6f2] text-sm text-[#666] leading-relaxed">
+            <p className="font-medium text-[#2c2c2c] mb-2 uppercase tracking-wide text-xs">Financement CPF</p>
+            <p>Le Compte Personnel de Formation (CPF) permet de financer tout ou partie d'une formation certifiante. Les tarifs CPF correspondent aux montants pris en charge dans ce cadre. Pour en savoir plus, rapprochez-vous de votre opérateur de compétences ou contactez-nous.</p>
+          </div>
+
+          <div className="mt-10 text-center">
+            <Link href="/formations">
+              <Button className="uppercase tracking-widest text-xs px-8" data-testid="button-tarifs-formations">
+                Voir toutes les formations
+                <ArrowRight className="ml-2 h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
         </div>
       </section>
     </div>

@@ -43,7 +43,7 @@ export function Navbar() {
           <span className={`font-serif text-2xl font-bold tracking-wide uppercase transition-colors duration-500 ${
             showTransparent ? "text-white" : "text-[#2c2c2c]"
           }`}>
-            Maison <span className={showTransparent ? "text-white" : "text-primary"}>Nass</span>
+            Maison <span className={showTransparent ? "text-white" : "text-primary"}>Beauxlieux</span>
           </span>
         </Link>
 

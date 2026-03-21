@@ -1,7 +1,7 @@
-# Maison Nass Coworking
+# Maison Beauxlieux
 
 ## Project Overview
-A premium web application for Maison Nass Coworking — a beauty/aesthetics coworking space in Vendeville, near Lille, France. The platform supports space rental, professional training enrollment, and complete admin management.
+A premium web application for Maison Beauxlieux — a beauty/aesthetics coworking space at 21 Rue de Faches, 59175 Vendeville, near Lille, France. The platform supports space rental, professional training enrollment, and complete admin management.
 
 ## Tech Stack
 - **Frontend**: React 18 + TypeScript + Tailwind CSS + shadcn/ui + wouter (routing)
@@ -35,9 +35,21 @@ A premium web application for Maison Nass Coworking — a beauty/aesthetics cowo
 - `contact_messages` — name, email, phone, subject, message
 
 ## Demo Accounts
-- **Admin**: admin@maisonnass.fr / Admin123!
+- **Admin**: admin@maisonbeauxlieux.fr / Admin123!
 - **Client 1**: sophie@example.com / Client123!
 - **Client 2**: lea@example.com / Client123!
+
+## Contact (Real)
+- **Adresse**: 21 Rue de Faches, 59175 VENDEVILLE
+- **Téléphone**: 03.20.16.09.15
+- **Email**: maison.beauxlieux@gmail.com
+
+## Pricing (Real)
+### Espaces - Prestations
+- ½ journée: 35€ | Journée: 60€
+- Forfait 10h: 180€ | Forfait 30h: 450€ | Forfait 60h: 780€ | Forfait 90h: 1 080€
+### Espaces - Formations
+- ½ journée: 90€ | Journée: 180€/j | 2j: 170€/j | 5j: 130€/j | 7j: 120€/j
 
 ## Design (Maison Lecomte-style template)
 - **Template**: Inspired by maison-lecomte.com — luxury, immersive, photography-driven design

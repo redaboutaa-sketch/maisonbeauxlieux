@@ -184,7 +184,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Adresse</p>
-                    <p className="mt-1 text-sm text-[#888]">Vendeville, près de Lille</p>
+                    <p className="mt-1 text-sm text-[#888]">21 Rue de Faches<br />59175 Vendeville (près de Lille)</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
@@ -193,7 +193,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Téléphone</p>
-                    <p className="mt-1 text-sm text-[#888]">06 00 00 00 00</p>
+                    <p className="mt-1 text-sm text-[#888]">03.20.16.09.15</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
@@ -202,7 +202,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">E-mail</p>
-                    <p className="mt-1 text-sm text-[#888]">contact@maisonnass.fr</p>
+                    <p className="mt-1 text-sm text-[#888]">maison.beauxlieux@gmail.com</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
