@@ -324,7 +324,7 @@ export async function seed() {
     title: "Madérothérapie (groupe > 4 personnes)",
     slug: "maderotherapie-grand-groupe",
     description: "Formation à la madérothérapie en grand groupe (plus de 4 personnes). Même contenu complet que la version petit groupe, adaptée pour une dynamique de groupe favorisant les échanges et le partage de pratiques.",
-    duration: "7 heures",
+    duration: "14 heures",
     audience: "Esthéticiennes et praticiens du bien-être",
     program: [
       "Histoire et origines de la madérothérapie",
