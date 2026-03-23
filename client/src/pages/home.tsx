@@ -23,7 +23,7 @@ export default function Home() {
         <div className="relative flex h-full items-center justify-center text-center">
           <div className="max-w-4xl px-6">
             <h1 className="font-serif text-5xl font-bold leading-tight tracking-wide text-white uppercase sm:text-6xl lg:text-7xl" data-testid="text-hero-title">
-              Coworking
+              Coworking<br className="hidden sm:block" />{" "}& Formation
             </h1>
             <p className="mt-4 font-serif text-xl font-light tracking-[0.2em] text-white/90 uppercase sm:text-2xl">
               Beauté & Bien-être

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
+import { LaunchOfferModal } from "@/components/launch-offer-modal";
 import Home from "@/pages/home";
 import Espaces from "@/pages/espaces";
 import SpaceDetail from "@/pages/space-detail";
@@ -63,6 +64,7 @@ function App() {
       <TooltipProvider>
         <AuthProvider>
           <AppContent />
+          <LaunchOfferModal />
           <Toaster />
         </AuthProvider>
       </TooltipProvider>
