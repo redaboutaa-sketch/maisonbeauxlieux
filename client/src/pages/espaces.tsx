@@ -43,8 +43,9 @@ function SpaceCard({ space }: { space: Space }) {
           {space.description}
         </p>
         <div className="mt-4 flex items-baseline gap-1">
-          <span className="text-2xl font-bold text-primary">{space.hourlyPrice}€</span>
-          <span className="text-sm text-[#888]">/heure</span>
+          <span className="text-sm text-[#888]">À partir de</span>
+          <span className="text-2xl font-bold text-primary">35 €</span>
+          <span className="text-sm text-[#888]">la demi-journée</span>
         </div>
         <div className="mt-5 flex gap-3">
           <Link href={`/espaces/${space.slug}`}>
