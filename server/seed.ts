@@ -53,9 +53,9 @@ export async function seed() {
   }).returning();
 
   const [space1] = await db.insert(spaces).values({
-    name: "Cabine Équilibre",
-    slug: "cabine-equilibre",
-    description: "Conçue comme un véritable cocon de sérénité, la Cabine Équilibre est un espace intime et apaisant, pensé pour les rituels qui remettent le corps et l'esprit en harmonie. Dotée d'un point d'eau et équipée de fauteuils dédiés au head spa, elle offre un environnement idéal pour proposer des soins capillaires d'exception à votre clientèle.\n\nDans ce cadre intimiste, vous exercez en toute autonomie, loin des perturbations extérieures. La Cabine Équilibre est la solution parfaite pour les praticiens spécialisés en head spa, soins du cuir chevelu, massages capillaires ou rituels de détente profonde.",
+    name: "Espace Équilibre",
+    slug: "espace-equilibre",
+    description: "Conçu comme un véritable cocon de sérénité, l'Espace Équilibre est un lieu intime et apaisant, pensé pour les rituels qui remettent le corps et l'esprit en harmonie. Doté d'un point d'eau et équipé de fauteuils dédiés au head spa, il offre un environnement idéal pour proposer des soins capillaires d'exception à votre clientèle.\n\nDans ce cadre intimiste, vous exercez en toute autonomie, loin des perturbations extérieures. L'Espace Équilibre est la solution parfaite pour les praticiens spécialisés en head spa, soins du cuir chevelu, massages capillaires ou rituels de détente profonde.",
     surface: 7,
     capacity: "1 praticienne + 1 cliente",
     hourlyPrice: "18.00",
@@ -78,9 +78,9 @@ export async function seed() {
   }).returning();
 
   const [space2] = await db.insert(spaces).values({
-    name: "Cabine Essentielle",
-    slug: "cabine-essentielle",
-    description: "La Cabine Essentielle est l'espace de référence pour les professionnels de l'onglerie et des soins des mains. Équipée d'un point d'eau et de postes de manucure soigneusement aménagés, elle allie praticité et confort pour vous permettre de travailler dans les meilleures conditions, tout en offrant à vos clients une expérience de qualité.\n\nSa configuration optimisée garantit un poste de travail ergonomique et un espace agréable pour accueillir votre clientèle dans une atmosphère professionnelle et soignée.",
+    name: "Espace Essentielle",
+    slug: "espace-essentielle",
+    description: "L'Espace Essentielle est la référence pour les professionnels de l'onglerie et des soins des mains. Équipé d'un point d'eau et de postes de manucure soigneusement aménagés, il allie praticité et confort pour vous permettre de travailler dans les meilleures conditions, tout en offrant à vos clients une expérience de qualité.\n\nSa configuration optimisée garantit un poste de travail ergonomique et un espace agréable pour accueillir votre clientèle dans une atmosphère professionnelle et soignée.",
     surface: 8,
     capacity: "1 praticienne + 1 cliente",
     hourlyPrice: "18.00",
@@ -103,9 +103,9 @@ export async function seed() {
   }).returning();
 
   const [space3] = await db.insert(spaces).values({
-    name: "Cabine Éclat",
-    slug: "cabine-eclat",
-    description: "Spacieuse et lumineuse, la Cabine Éclat offre le confort nécessaire pour pratiquer des prestations nécessitant de l'espace et de la liberté de mouvement. Dotée d'un point d'eau et de fauteuils ergonomiques, elle a été pensée pour accueillir des techniques de modelage et de sculpture corporelle dans des conditions optimales.\n\nSon volume généreux vous permet de vous déplacer aisément autour de votre client(e) et d'installer votre matériel avec facilité.",
+    name: "Espace Éclat",
+    slug: "espace-eclat",
+    description: "Spacieux et lumineux, l'Espace Éclat offre le confort nécessaire pour pratiquer des prestations nécessitant de l'espace et de la liberté de mouvement. Doté d'un point d'eau et de fauteuils ergonomiques, il a été pensé pour accueillir des techniques de modelage et de sculpture corporelle dans des conditions optimales.\n\nSon volume généreux vous permet de vous déplacer aisément autour de votre client(e) et d'installer votre matériel avec facilité.",
     surface: 12,
     capacity: "1 praticienne + 1 cliente",
     hourlyPrice: "18.00",
@@ -128,9 +128,9 @@ export async function seed() {
   }).returning();
 
   const [space4] = await db.insert(spaces).values({
-    name: "Cabine Signature",
-    slug: "cabine-signature",
-    description: "La Cabine Signature incarne la polyvalence au service de l'excellence. Avec ses 18 m² bien conçus, son point d'eau et ses fauteuils confortables, elle est pensée pour les professionnels aux expertises multiples qui souhaitent exercer dans un cadre à la hauteur de leur savoir-faire.\n\nCet espace généreux convient parfaitement aux techniques de précision qui demandent concentration et confort : extensions de cils, brow lift, hydra face, maquillage permanent...",
+    name: "Espace Signature",
+    slug: "espace-signature",
+    description: "L'Espace Signature incarne la polyvalence au service de l'excellence. Avec ses 18 m² bien conçus, son point d'eau et ses fauteuils confortables, il est pensé pour les professionnels aux expertises multiples qui souhaitent exercer dans un cadre à la hauteur de leur savoir-faire.\n\nCet espace généreux convient parfaitement aux techniques de précision qui demandent concentration et confort : extensions de cils, brow lift, hydra face, maquillage permanent...",
     surface: 18,
     capacity: "1 praticienne + 2 clients",
     hourlyPrice: "18.00",
@@ -154,9 +154,9 @@ export async function seed() {
   }).returning();
 
   const [space5] = await db.insert(spaces).values({
-    name: "Cabine Élégance",
-    slug: "cabine-elegance",
-    description: "Généreuse et modulable, la Cabine Élégance est l'alliée des professionnels qui ne veulent pas choisir entre confort, style et performance. Ses 20 m² vous offrent une liberté totale pour organiser votre espace de travail à votre image et accueillir votre clientèle dans des conditions premium.\n\nÉquipée d'un point d'eau et de fauteuils, elle est parfaitement adaptée à une grande variété de prestations haut de gamme. Sa superficie généreuse en fait un espace de choix pour organiser des formations en petit groupe.",
+    name: "Espace Élégance",
+    slug: "espace-elegance",
+    description: "Généreux et modulable, l'Espace Élégance est l'allié des professionnels qui ne veulent pas choisir entre confort, style et performance. Ses 20 m² vous offrent une liberté totale pour organiser votre espace de travail à votre image et accueillir votre clientèle dans des conditions premium.\n\nÉquipé d'un point d'eau et de fauteuils, il est parfaitement adapté à une grande variété de prestations haut de gamme. Sa superficie généreuse en fait un espace de choix pour organiser des formations en petit groupe.",
     surface: 20,
     capacity: "1 praticienne + 3 clients",
     hourlyPrice: "18.00",
@@ -180,9 +180,9 @@ export async function seed() {
   }).returning();
 
   const [space6] = await db.insert(spaces).values({
-    name: "Cabine Prestige",
-    slug: "cabine-prestige",
-    description: "La Cabine Prestige est notre espace phare. 23 m² entièrement dédiés à votre activité, pour que vous puissiez exercer avec la sérénité et le confort d'un véritable studio privé. Point d'eau, fauteuils, luminosité... chaque détail a été pensé pour sublimer votre pratique et offrir à votre clientèle un moment d'exception.\n\nVéritable studio de formation, la Cabine Prestige est l'espace idéal pour animer des formations professionnelles en esthétique dans des conditions dignes des plus grands instituts.",
+    name: "Espace Prestige",
+    slug: "espace-prestige",
+    description: "L'Espace Prestige est notre espace phare. 23 m² entièrement dédiés à votre activité, pour que vous puissiez exercer avec la sérénité et le confort d'un véritable studio privé. Point d'eau, fauteuils, luminosité... chaque détail a été pensé pour sublimer votre pratique et offrir à votre clientèle un moment d'exception.\n\nVéritable studio de formation, l'Espace Prestige est l'espace idéal pour animer des formations professionnelles en esthétique dans des conditions dignes des plus grands instituts.",
     surface: 23,
     capacity: "1 praticienne + 4 clients",
     hourlyPrice: "18.00",

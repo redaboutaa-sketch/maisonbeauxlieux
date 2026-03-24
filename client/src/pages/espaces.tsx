@@ -7,7 +7,7 @@ import { ArrowRight, Users, Maximize } from "lucide-react";
 import type { Space } from "@shared/schema";
 
 const spaceImages: Record<string, string> = {
-  "cabine-essentielle": "/images/section-cabin.png",
+  "espace-essentielle": "/images/section-cabin.png",
   "studio-beaute": "/images/section-studio.png",
   "salle-formation": "/images/section-formation.png",
 };
