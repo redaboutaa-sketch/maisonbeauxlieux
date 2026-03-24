@@ -9,7 +9,31 @@ export async function seed() {
 
   const needsReseed = existingSpaces.length !== 6 || existingTrainings.length !== 13;
 
-  if (!needsReseed) return;
+  if (!needsReseed) {
+    // Patchs ciblés : corrections sans reseed complet
+
+    // 1. Renommer "Cabine X" → "Espace X" et corriger les slugs
+    const spacePatches = [
+      { oldSlug: "cabine-equilibre",  name: "Espace Équilibre",  newSlug: "espace-equilibre" },
+      { oldSlug: "cabine-essentielle",name: "Espace Essentielle", newSlug: "espace-essentielle" },
+      { oldSlug: "cabine-eclat",      name: "Espace Éclat",      newSlug: "espace-eclat" },
+      { oldSlug: "cabine-signature",  name: "Espace Signature",  newSlug: "espace-signature" },
+      { oldSlug: "cabine-elegance",   name: "Espace Élégance",   newSlug: "espace-elegance" },
+      { oldSlug: "cabine-prestige",   name: "Espace Prestige",   newSlug: "espace-prestige" },
+    ];
+    for (const p of spacePatches) {
+      await db.update(spaces).set({ name: p.name, slug: p.newSlug }).where(eq(spaces.slug, p.oldSlug));
+    }
+
+    // 2. Corriger la durée de Madérothérapie grand groupe : 7h → 14h
+    const maderoBig = existingTrainings.find(t => t.slug === "maderotherapie-grand-groupe");
+    if (maderoBig && maderoBig.duration === "7 heures") {
+      await db.update(trainings).set({ duration: "14 heures" }).where(eq(trainings.slug, "maderotherapie-grand-groupe"));
+      console.log("Patch applied: Madérothérapie grand groupe → 14 heures");
+    }
+
+    return;
+  }
 
   if (existingSpaces.length > 0 || existingTrainings.length > 0) {
     console.log("Stale data detected — clearing and reseeding...");
