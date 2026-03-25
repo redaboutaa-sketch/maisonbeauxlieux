@@ -1,9 +1,21 @@
 import { db } from "./db";
+import { sql } from "drizzle-orm";
 import { users, spaces, trainings, trainingSessions, bookings } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
+async function runMigrations() {
+  await db.execute(sql`
+    ALTER TABLE spaces
+      ADD COLUMN IF NOT EXISTS price_10h DECIMAL(10,2),
+      ADD COLUMN IF NOT EXISTS price_30h DECIMAL(10,2),
+      ADD COLUMN IF NOT EXISTS price_60h DECIMAL(10,2),
+      ADD COLUMN IF NOT EXISTS price_90h DECIMAL(10,2)
+  `);
+}
+
 export async function seed() {
+  await runMigrations();
   const existingSpaces = await db.select().from(spaces);
   const existingTrainings = await db.select().from(trainings);
 
