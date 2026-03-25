@@ -3,16 +3,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
-import type { Training } from "@shared/schema";
-
-const prestationTarifs = [
-  { label: "½ journée", price: "35", unit: "" },
-  { label: "Journée", price: "60", unit: "" },
-  { label: "Forfait 10 heures", price: "180", unit: "" },
-  { label: "Forfait 30 heures", price: "450", unit: "" },
-  { label: "Forfait 60 heures", price: "780", unit: "" },
-  { label: "Forfait 90 heures", price: "1 080", unit: "" },
-];
+import type { Training, Space } from "@shared/schema";
 
 const formationTarifs = [
   { label: "½ journée", price: "90", unit: "" },
@@ -21,6 +12,11 @@ const formationTarifs = [
   { label: "5 jours", price: "130", unit: "/ jour" },
   { label: "7 jours", price: "120", unit: "/ jour" },
 ];
+
+function fmt(val: string | null | undefined) {
+  if (!val) return "—";
+  return Number(val).toLocaleString("fr-FR") + " €";
+}
 
 const included = [
   "Connexion WiFi haut débit",
@@ -36,6 +32,9 @@ const options = [
 export default function Tarifs() {
   const { data: trainings, isLoading: trainingsLoading } = useQuery<Training[]>({
     queryKey: ["/api/trainings"],
+  });
+  const { data: spaces, isLoading: spacesLoading } = useQuery<Space[]>({
+    queryKey: ["/api/spaces"],
   });
 
   return (
@@ -62,40 +61,59 @@ export default function Tarifs() {
       </section>
 
       <section className="py-24 bg-white">
-        <div className="mx-auto max-w-5xl px-6">
-          <div className="grid gap-16 lg:grid-cols-2">
-            <div>
-              <div className="mb-8">
-                <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
-                <div className="mt-3 h-px w-16 bg-primary" />
-                <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Prestations</h2>
-                <p className="mt-3 text-sm text-[#888]">Pour les professionnelles utilisant nos cabines pour leurs prestations clients. Tarif unique, toutes cabines confondues.</p>
-              </div>
-              <div className="divide-y divide-[#f0ebe6]" data-testid="table-prestation-tarifs">
-                {prestationTarifs.map((t, i) => (
-                  <div key={i} className={`flex items-center justify-between py-4 ${i === 0 ? '' : ''}`} data-testid={`row-prestation-${i}`}>
-                    <span className="text-sm font-medium text-[#444]">{t.label}</span>
-                    <div className="text-right">
-                      <span className="text-lg font-bold text-[#2c2c2c]">{t.price} €</span>
-                      {t.unit && <span className="ml-1 text-xs text-[#999]">{t.unit}</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <Link href="/reservation">
-                <Button className="mt-8 uppercase tracking-widest text-xs" data-testid="button-prestation-reserve">
-                  Réserver un espace
-                  <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </div>
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="mb-10">
+            <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
+            <div className="mt-3 h-px w-16 bg-primary" />
+            <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Tarifs par espace</h2>
+            <p className="mt-3 text-sm text-[#888] max-w-xl">Chaque espace dispose de tarifs adaptés à sa superficie. Tous les forfaits en heures sont valables 12 mois.</p>
+          </div>
 
+          {spacesLoading ? (
+            <div className="space-y-3">{[1,2,3,4,5].map(i => <Skeleton key={i} className="h-14" />)}</div>
+          ) : (
+            <div className="overflow-x-auto" data-testid="table-prestation-tarifs">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[#e8e2dc]">
+                    <th className="text-left py-3 pr-4 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold w-44">Espace</th>
+                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">½ journée</th>
+                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">Journée</th>
+                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">10 h</th>
+                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">30 h</th>
+                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">60 h</th>
+                    <th className="text-right py-3 pl-3 text-[10px] uppercase tracking-[0.2em] text-primary/60 font-semibold">90 h</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f0ebe6]">
+                  {spaces?.map((space, i) => (
+                    <tr key={space.id} className={i % 2 === 0 ? "" : "bg-[#fdfaf7]"} data-testid={`row-prestation-${space.id}`}>
+                      <td className="py-4 pr-4">
+                        <Link href={`/espaces/${space.slug}`}>
+                          <span className="font-medium text-[#2c2c2c] hover:text-primary transition-colors cursor-pointer leading-tight">
+                            {space.name}
+                          </span>
+                        </Link>
+                        <span className="block text-[11px] text-[#bbb]">{space.surface} m²</span>
+                      </td>
+                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.halfDayPrice)}</td>
+                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.dayPrice)}</td>
+                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.price10h)}</td>
+                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.price30h)}</td>
+                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.price60h)}</td>
+                      <td className="py-4 pl-3 text-right font-bold text-primary">{fmt(space.price90h)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="mt-10 grid gap-16 lg:grid-cols-2">
             <div>
-              <div className="mb-8">
-                <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
-                <div className="mt-3 h-px w-16 bg-primary" />
-                <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Formations</h2>
-                <p className="mt-3 text-sm text-[#888]">Pour les formateurs utilisant nos cabines pour dispenser des formations professionnelles.</p>
+              <div className="mb-6">
+                <h3 className="font-serif text-xl font-bold text-[#2c2c2c]">Formations en espace</h3>
+                <p className="mt-2 text-sm text-[#888]">Pour les formateurs utilisant nos espaces pour dispenser des formations professionnelles.</p>
               </div>
               <div className="divide-y divide-[#f0ebe6]" data-testid="table-formation-tarifs">
                 {formationTarifs.map((t, i) => (
@@ -108,12 +126,19 @@ export default function Tarifs() {
                   </div>
                 ))}
               </div>
-              <Link href="/contact">
-                <Button variant="outline" className="mt-8 uppercase tracking-widest text-xs" data-testid="button-formation-contact">
-                  Nous contacter
-                  <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                </Button>
-              </Link>
+              <div className="mt-8 flex gap-3 flex-wrap">
+                <Link href="/reservation">
+                  <Button className="uppercase tracking-widest text-xs" data-testid="button-prestation-reserve">
+                    Réserver un espace
+                    <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+                <Link href="/contact">
+                  <Button variant="outline" className="uppercase tracking-widest text-xs" data-testid="button-formation-contact">
+                    Nous contacter
+                  </Button>
+                </Link>
+              </div>
             </div>
           </div>
         </div>

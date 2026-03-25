@@ -117,19 +117,39 @@ export default function SpaceDetail() {
               <Card className="sticky top-28 border border-[#eee] shadow-none">
                 <CardContent className="p-8">
                   <h3 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarifs</h3>
-                  <div className="mt-6 space-y-4">
-                    <div className="flex items-baseline justify-between border-b border-[#eee] pb-4">
-                      <span className="text-sm text-[#888]">Heure</span>
-                      <span className="text-lg font-bold text-[#2c2c2c]">{space.hourlyPrice}€</span>
+                  <div className="mt-6 space-y-2" data-testid="table-space-pricing">
+                    <div className="flex items-center justify-between py-3 border-b border-[#eee]">
+                      <span className="text-sm text-[#888]">½ journée</span>
+                      <span className="text-base font-bold text-[#2c2c2c]">{Number(space.halfDayPrice).toLocaleString("fr-FR")} €</span>
                     </div>
-                    <div className="flex items-baseline justify-between border-b border-[#eee] pb-4">
-                      <span className="text-sm text-[#888]">Demi-journée</span>
-                      <span className="text-lg font-bold text-[#2c2c2c]">{space.halfDayPrice}€</span>
+                    <div className="flex items-center justify-between py-3 border-b border-[#eee]">
+                      <span className="text-sm text-[#888]">Journée</span>
+                      <span className="text-base font-bold text-[#2c2c2c]">{Number(space.dayPrice).toLocaleString("fr-FR")} €</span>
                     </div>
-                    <div className="flex items-baseline justify-between bg-[#f9f6f2] rounded-sm p-3 -mx-1">
-                      <span className="text-sm font-medium text-primary">Journée</span>
-                      <span className="text-lg font-bold text-primary">{space.dayPrice}€</span>
-                    </div>
+                    {space.price10h && (
+                      <div className="flex items-center justify-between py-3 border-b border-[#eee]">
+                        <span className="text-sm text-[#888]">Forfait 10 h</span>
+                        <span className="text-base font-bold text-[#2c2c2c]">{Number(space.price10h).toLocaleString("fr-FR")} €</span>
+                      </div>
+                    )}
+                    {space.price30h && (
+                      <div className="flex items-center justify-between py-3 border-b border-[#eee]">
+                        <span className="text-sm text-[#888]">Forfait 30 h</span>
+                        <span className="text-base font-bold text-[#2c2c2c]">{Number(space.price30h).toLocaleString("fr-FR")} €</span>
+                      </div>
+                    )}
+                    {space.price60h && (
+                      <div className="flex items-center justify-between py-3 border-b border-[#eee]">
+                        <span className="text-sm text-[#888]">Forfait 60 h</span>
+                        <span className="text-base font-bold text-[#2c2c2c]">{Number(space.price60h).toLocaleString("fr-FR")} €</span>
+                      </div>
+                    )}
+                    {space.price90h && (
+                      <div className="flex items-center justify-between py-3 bg-[#f9f6f2] rounded-sm px-3 -mx-1">
+                        <span className="text-sm font-medium text-primary">Forfait 90 h</span>
+                        <span className="text-base font-bold text-primary">{Number(space.price90h).toLocaleString("fr-FR")} €</span>
+                      </div>
+                    )}
                   </div>
                   <Link href="/reservation">
                     <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-space">

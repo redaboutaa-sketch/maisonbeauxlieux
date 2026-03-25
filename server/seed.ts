@@ -12,17 +12,30 @@ export async function seed() {
   if (!needsReseed) {
     // Patchs ciblés : corrections sans reseed complet
 
-    // 1. Renommer "Cabine X" → "Espace X" et corriger les slugs
+    // 1. Renommer "Cabine X" → "Espace X", corriger slugs et mettre à jour les tarifs par espace
     const spacePatches = [
-      { oldSlug: "cabine-equilibre",  name: "Espace Équilibre",  newSlug: "espace-equilibre" },
-      { oldSlug: "cabine-essentielle",name: "Espace Essentielle", newSlug: "espace-essentielle" },
-      { oldSlug: "cabine-eclat",      name: "Espace Éclat",      newSlug: "espace-eclat" },
-      { oldSlug: "cabine-signature",  name: "Espace Signature",  newSlug: "espace-signature" },
-      { oldSlug: "cabine-elegance",   name: "Espace Élégance",   newSlug: "espace-elegance" },
-      { oldSlug: "cabine-prestige",   name: "Espace Prestige",   newSlug: "espace-prestige" },
+      { oldSlug: "cabine-equilibre",   newSlug: "espace-equilibre",   name: "Espace Équilibre",  halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
+      { oldSlug: "cabine-essentielle", newSlug: "espace-essentielle", name: "Espace Essentielle", halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
+      { oldSlug: "cabine-eclat",       newSlug: "espace-eclat",       name: "Espace Éclat",      halfDay: "40.00", day: "65.00",  p10: "190.00", p30: "510.00",  p60: "870.00",  p90: "1200.00" },
+      { oldSlug: "cabine-signature",   newSlug: "espace-signature",   name: "Espace Signature",  halfDay: "50.00", day: "85.00",  p10: "240.00", p30: "660.00",  p60: "1140.00", p90: "1590.00" },
+      { oldSlug: "cabine-elegance",    newSlug: "espace-elegance",    name: "Espace Élégance",   halfDay: "55.00", day: "95.00",  p10: "260.00", p30: "720.00",  p60: "1260.00", p90: "1740.00" },
+      { oldSlug: "cabine-prestige",    newSlug: "espace-prestige",    name: "Espace Prestige",   halfDay: "65.00", day: "110.00", p10: "300.00", p30: "840.00",  p60: "1500.00", p90: "2100.00" },
     ];
     for (const p of spacePatches) {
-      await db.update(spaces).set({ name: p.name, slug: p.newSlug }).where(eq(spaces.slug, p.oldSlug));
+      await db.update(spaces).set({ name: p.name, slug: p.newSlug, halfDayPrice: p.halfDay, dayPrice: p.day, price10h: p.p10, price30h: p.p30, price60h: p.p60, price90h: p.p90 }).where(eq(spaces.slug, p.oldSlug));
+    }
+
+    // 1b. Mettre à jour les tarifs pour les espaces déjà renommés (si déjà "espace-*")
+    const pricePatches = [
+      { slug: "espace-equilibre",   halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
+      { slug: "espace-essentielle", halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
+      { slug: "espace-eclat",       halfDay: "40.00", day: "65.00",  p10: "190.00", p30: "510.00",  p60: "870.00",  p90: "1200.00" },
+      { slug: "espace-signature",   halfDay: "50.00", day: "85.00",  p10: "240.00", p30: "660.00",  p60: "1140.00", p90: "1590.00" },
+      { slug: "espace-elegance",    halfDay: "55.00", day: "95.00",  p10: "260.00", p30: "720.00",  p60: "1260.00", p90: "1740.00" },
+      { slug: "espace-prestige",    halfDay: "65.00", day: "110.00", p10: "300.00", p30: "840.00",  p60: "1500.00", p90: "2100.00" },
+    ];
+    for (const p of pricePatches) {
+      await db.update(spaces).set({ halfDayPrice: p.halfDay, dayPrice: p.day, price10h: p.p10, price30h: p.p30, price60h: p.p60, price90h: p.p90 }).where(eq(spaces.slug, p.slug));
     }
 
     // 2. Corriger la durée de Madérothérapie grand groupe : 7h → 14h
@@ -84,7 +97,11 @@ export async function seed() {
     capacity: "1 praticienne + 1 cliente",
     hourlyPrice: "18.00",
     halfDayPrice: "35.00",
-    dayPrice: "60.00",
+    dayPrice: "55.00",
+    price10h: "170.00",
+    price30h: "430.00",
+    price60h: "720.00",
+    price90h: "990.00",
     equipment: [
       "Point d'eau",
       "Fauteuils head spa",
@@ -109,7 +126,11 @@ export async function seed() {
     capacity: "1 praticienne + 1 cliente",
     hourlyPrice: "18.00",
     halfDayPrice: "35.00",
-    dayPrice: "60.00",
+    dayPrice: "55.00",
+    price10h: "170.00",
+    price30h: "430.00",
+    price60h: "720.00",
+    price90h: "990.00",
     equipment: [
       "Point d'eau",
       "Postes de manucure",
@@ -133,8 +154,12 @@ export async function seed() {
     surface: 12,
     capacity: "1 praticienne + 1 cliente",
     hourlyPrice: "18.00",
-    halfDayPrice: "35.00",
-    dayPrice: "60.00",
+    halfDayPrice: "40.00",
+    dayPrice: "65.00",
+    price10h: "190.00",
+    price30h: "510.00",
+    price60h: "870.00",
+    price90h: "1200.00",
     equipment: [
       "Point d'eau",
       "Fauteuils ergonomiques",
@@ -158,8 +183,12 @@ export async function seed() {
     surface: 18,
     capacity: "1 praticienne + 2 clients",
     hourlyPrice: "18.00",
-    halfDayPrice: "35.00",
-    dayPrice: "60.00",
+    halfDayPrice: "50.00",
+    dayPrice: "85.00",
+    price10h: "240.00",
+    price30h: "660.00",
+    price60h: "1140.00",
+    price90h: "1590.00",
     equipment: [
       "Point d'eau",
       "Fauteuils confortables",
@@ -184,8 +213,12 @@ export async function seed() {
     surface: 20,
     capacity: "1 praticienne + 3 clients",
     hourlyPrice: "18.00",
-    halfDayPrice: "35.00",
-    dayPrice: "60.00",
+    halfDayPrice: "55.00",
+    dayPrice: "95.00",
+    price10h: "260.00",
+    price30h: "720.00",
+    price60h: "1260.00",
+    price90h: "1740.00",
     equipment: [
       "Point d'eau",
       "Fauteuils",
@@ -210,8 +243,12 @@ export async function seed() {
     surface: 23,
     capacity: "1 praticienne + 4 clients",
     hourlyPrice: "18.00",
-    halfDayPrice: "35.00",
-    dayPrice: "60.00",
+    halfDayPrice: "65.00",
+    dayPrice: "110.00",
+    price10h: "300.00",
+    price30h: "840.00",
+    price60h: "1500.00",
+    price90h: "2100.00",
     equipment: [
       "Point d'eau",
       "Fauteuils premium",
