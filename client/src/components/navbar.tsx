@@ -40,11 +40,16 @@ export function Navbar() {
     >
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-6 sm:px-8 lg:px-10">
         <Link href="/" data-testid="link-home-logo">
-          <span className={`font-serif text-2xl font-bold tracking-wide uppercase transition-colors duration-500 ${
-            showTransparent ? "text-white" : "text-[#2c2c2c]"
-          }`}>
-            Maison <span className={showTransparent ? "text-white" : "text-primary"}>Beauxlieux</span>
-          </span>
+          <div className="flex flex-col leading-none">
+            <span className={`font-serif text-2xl font-bold tracking-wide uppercase transition-colors duration-500 ${
+              showTransparent ? "text-white" : "text-[#2c2c2c]"
+            }`}>
+              Maison <span className={showTransparent ? "text-white" : "text-primary"}>Beauxlieux</span>
+            </span>
+            <span className={`text-[10px] tracking-[0.25em] uppercase font-medium transition-colors duration-500 ${
+              showTransparent ? "text-white/60" : "text-[#aaa]"
+            }`}>by TFN</span>
+          </div>
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" data-testid="nav-desktop">

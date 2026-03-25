@@ -184,7 +184,7 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Adresse</p>
-                    <p className="mt-1 text-sm text-[#888]">21 Rue de Faches<br />59175 Vendeville (près de Lille)</p>
+                    <p className="mt-1 text-sm text-[#888]">21 Bis Rue de Faches<br />59175 Vendeville (près de Lille)</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">

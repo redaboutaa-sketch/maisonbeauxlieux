@@ -63,7 +63,7 @@ export default function Home() {
             Qui sommes nous ?
           </h3>
           <p className="mt-8 text-[#666] leading-[1.9] text-base">
-            Bienvenue chez Maison Beauxlieux, votre havre de paix dédié à la beauté et au bien-être, situé au 21 Rue de Faches à Vendeville, près de Lille.
+            Bienvenue chez Maison Beauxlieux, votre havre de paix dédié à la beauté et au bien-être, situé au 21 Bis Rue de Faches à Vendeville, près de Lille.
           </p>
           <p className="mt-4 text-[#666] leading-[1.9] text-base">
             Découvrez nos espaces professionnels, conçus pour inspirer tranquillité et créativité. Nos cabines et salles répondent parfaitement aux exigences des professionnelles de la beauté et du bien-être.
@@ -215,7 +215,7 @@ export default function Home() {
           <div className="mt-8 flex flex-col items-center gap-4">
             <div className="flex items-center gap-3 text-[#666]">
               <MapPin className="h-5 w-5 text-primary" />
-              <span>21 Rue de Faches, 59175 Vendeville (près de Lille)</span>
+              <span>21 Bis Rue de Faches, 59175 Vendeville (près de Lille)</span>
             </div>
             <div className="flex items-center gap-3 text-[#666]">
               <Mail className="h-5 w-5 text-primary" />

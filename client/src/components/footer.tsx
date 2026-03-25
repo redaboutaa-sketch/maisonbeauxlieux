@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { MapPin, Phone, Mail, Clock } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
 
 export function Footer() {
   return (
@@ -10,9 +10,24 @@ export function Footer() {
             <h3 className="font-serif text-2xl font-bold tracking-wide uppercase">
               Maison <span className="text-primary">Beauxlieux</span>
             </h3>
+            <p className="mt-1 text-[10px] tracking-[0.25em] uppercase text-white/40">by TFN</p>
             <p className="mt-4 text-sm text-white/60 leading-relaxed">
-              Votre espace beauté professionnel à Vendeville, près de Lille. Location de cabines et formations esthétiques.
+              Votre espace beauté professionnel à Vendeville, près de Lille. Location d'espaces et formations esthétiques.
             </p>
+            <a
+              href="/qualiopi-certificat.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex items-center gap-2 group"
+              data-testid="link-qualiopi"
+            >
+              <img
+                src="/images/qualiopi.jpeg"
+                alt="Certification Qualiopi – Actions de formation"
+                className="h-14 w-auto object-contain rounded opacity-90 group-hover:opacity-100 transition-opacity"
+              />
+              <ExternalLink className="h-3 w-3 text-white/30 group-hover:text-white/60 transition-colors" />
+            </a>
           </div>
 
           <div>
@@ -42,7 +57,7 @@ export function Footer() {
             <ul className="mt-5 space-y-4">
               <li className="flex items-start gap-3 text-sm text-white/50">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>21 Rue de Faches, 59175 Vendeville</span>
+                <span>21 Bis Rue de Faches, 59175 Vendeville</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Phone className="h-4 w-4 shrink-0 text-primary" />
