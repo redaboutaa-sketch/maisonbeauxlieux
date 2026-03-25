@@ -57,6 +57,19 @@ export async function seed() {
       console.log("Patch applied: Madérothérapie grand groupe → 14 heures");
     }
 
+    // 3. Mettre à jour les tarifs Épilation classique et Épilation au fil
+    const trainingPricePatches = [
+      { slug: "epilation-classique", price: "300.00", cpfPrice: "1000.00" },
+      { slug: "epilation-au-fil",    price: "400.00", cpfPrice: "1000.00" },
+    ];
+    for (const p of trainingPricePatches) {
+      const t = existingTrainings.find(tr => tr.slug === p.slug);
+      if (t && (t.price !== p.price || t.cpfPrice !== p.cpfPrice)) {
+        await db.update(trainings).set({ price: p.price, cpfPrice: p.cpfPrice }).where(eq(trainings.slug, p.slug));
+        console.log(`Patch applied: ${p.slug} → ${p.price}€ / ${p.cpfPrice}€ CPF`);
+      }
+    }
+
     return;
   }
 
@@ -503,8 +516,8 @@ export async function seed() {
       "Après-épilation et soins apaisants",
       "Hygiène et réglementation",
     ],
-    price: "500.00",
-    cpfPrice: "1290.00",
+    price: "300.00",
+    cpfPrice: "1000.00",
     isActive: true,
   }).returning();
 
@@ -522,8 +535,8 @@ export async function seed() {
       "Hygiène et désinfection",
       "Pratique intensive sur modèle",
     ],
-    price: "650.00",
-    cpfPrice: "1290.00",
+    price: "400.00",
+    cpfPrice: "1000.00",
     isActive: true,
   }).returning();
 
