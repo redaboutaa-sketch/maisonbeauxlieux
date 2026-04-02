@@ -75,10 +75,9 @@ export function Footer() {
             <ul className="mt-5 space-y-3">
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Clock className="h-4 w-4 shrink-0 text-primary" />
-                <span>Lun - Ven : 9h - 19h</span>
+                <span>Lun - Sam : 9h - 20h</span>
               </li>
-              <li className="ml-7 text-sm text-white/50">Sam : 9h - 17h</li>
-              <li className="ml-7 text-sm text-white/50">Dim : Fermé</li>
+              <li className="ml-7 text-sm text-white/50">Dim : sur RDV</li>
             </ul>
           </div>
         </div>

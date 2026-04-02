@@ -27,7 +27,7 @@ export async function seed() {
     // 1. Renommer "Cabine X" → "Espace X", corriger slugs et mettre à jour les tarifs par espace
     const spacePatches = [
       { oldSlug: "cabine-equilibre",   newSlug: "espace-equilibre",   name: "Espace Équilibre",  halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
-      { oldSlug: "cabine-essentielle", newSlug: "espace-essentielle", name: "Espace Essentielle", halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
+      { oldSlug: "cabine-essentielle", newSlug: "espace-essentiel", name: "Espace Essentiel", halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
       { oldSlug: "cabine-eclat",       newSlug: "espace-eclat",       name: "Espace Éclat",      halfDay: "40.00", day: "65.00",  p10: "190.00", p30: "510.00",  p60: "870.00",  p90: "1200.00" },
       { oldSlug: "cabine-signature",   newSlug: "espace-signature",   name: "Espace Signature",  halfDay: "50.00", day: "85.00",  p10: "240.00", p30: "660.00",  p60: "1140.00", p90: "1590.00" },
       { oldSlug: "cabine-elegance",    newSlug: "espace-elegance",    name: "Espace Élégance",   halfDay: "55.00", day: "95.00",  p10: "260.00", p30: "720.00",  p60: "1260.00", p90: "1740.00" },
@@ -37,10 +37,15 @@ export async function seed() {
       await db.update(spaces).set({ name: p.name, slug: p.newSlug, halfDayPrice: p.halfDay, dayPrice: p.day, price10h: p.p10, price30h: p.p30, price60h: p.p60, price90h: p.p90 }).where(eq(spaces.slug, p.oldSlug));
     }
 
+    // 1c. Corriger "espace-essentielle" → "espace-essentiel" si déjà renommé
+    await db.update(spaces)
+      .set({ name: "Espace Essentiel", slug: "espace-essentiel" })
+      .where(eq(spaces.slug, "espace-essentielle"));
+
     // 1b. Mettre à jour les tarifs pour les espaces déjà renommés (si déjà "espace-*")
     const pricePatches = [
       { slug: "espace-equilibre",   halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
-      { slug: "espace-essentielle", halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
+      { slug: "espace-essentiel",  halfDay: "35.00", day: "55.00",  p10: "170.00", p30: "430.00",  p60: "720.00",  p90: "990.00" },
       { slug: "espace-eclat",       halfDay: "40.00", day: "65.00",  p10: "190.00", p30: "510.00",  p60: "870.00",  p90: "1200.00" },
       { slug: "espace-signature",   halfDay: "50.00", day: "85.00",  p10: "240.00", p30: "660.00",  p60: "1140.00", p90: "1590.00" },
       { slug: "espace-elegance",    halfDay: "55.00", day: "95.00",  p10: "260.00", p30: "720.00",  p60: "1260.00", p90: "1740.00" },
@@ -144,9 +149,9 @@ export async function seed() {
   }).returning();
 
   const [space2] = await db.insert(spaces).values({
-    name: "Espace Essentielle",
-    slug: "espace-essentielle",
-    description: "L'Espace Essentielle est la référence pour les professionnels de l'onglerie et des soins des mains. Équipé d'un point d'eau et de postes de manucure soigneusement aménagés, il allie praticité et confort pour vous permettre de travailler dans les meilleures conditions, tout en offrant à vos clients une expérience de qualité.\n\nSa configuration optimisée garantit un poste de travail ergonomique et un espace agréable pour accueillir votre clientèle dans une atmosphère professionnelle et soignée.",
+    name: "Espace Essentiel",
+    slug: "espace-essentiel",
+    description: "L'Espace Essentiel est la référence pour les professionnels de l'onglerie et des soins des mains. Équipé d'un point d'eau et de postes de manucure soigneusement aménagés, il allie praticité et confort pour vous permettre de travailler dans les meilleures conditions, tout en offrant à vos clients une expérience de qualité.\n\nSa configuration optimisée garantit un poste de travail ergonomique et un espace agréable pour accueillir votre clientèle dans une atmosphère professionnelle et soignée.",
     surface: 8,
     capacity: "1 praticienne + 1 cliente",
     hourlyPrice: "18.00",

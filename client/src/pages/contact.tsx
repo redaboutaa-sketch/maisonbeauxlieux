@@ -211,9 +211,8 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Horaires</p>
-                    <p className="mt-1 text-sm text-[#888]">Lun - Ven : 9h - 19h</p>
-                    <p className="text-sm text-[#888]">Sam : 9h - 17h</p>
-                    <p className="text-sm text-[#888]">Dim : Fermé</p>
+                    <p className="mt-1 text-sm text-[#888]">Lun - Sam : 9h - 20h</p>
+                    <p className="text-sm text-[#888]">Dim : sur RDV</p>
                   </div>
                 </div>
               </div>
