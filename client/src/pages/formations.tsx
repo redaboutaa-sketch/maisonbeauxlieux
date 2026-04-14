@@ -231,7 +231,6 @@ export default function Formations() {
                 </thead>
                 <tbody>
                   {upcomingSessions.map((session, i) => {
-                    const isSameDay = new Date(session.startDate).toDateString() === new Date(session.endDate).toDateString();
                     return (
                       <tr
                         key={session.id}
@@ -250,7 +249,7 @@ export default function Formations() {
                           {format(new Date(session.startDate), "dd/MM/yyyy", { locale: fr })}
                         </td>
                         <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
-                          {isSameDay ? "—" : format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}
+                          {format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}
                         </td>
                         <td className="py-4 px-5 text-center hidden md:table-cell">
                           <span className={`inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${
