@@ -183,20 +183,20 @@ export default function Home() {
             </div>
             <div className="md:col-span-3">
               <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">
-                La fondatrice
+                Le fondateur
               </h2>
               <h3 className="mt-4 font-serif text-2xl font-bold text-[#2c2c2c] sm:text-3xl">
                 Maison Beauxlieux
               </h3>
               <div className="mt-6 space-y-4 text-[#666] leading-[1.9] text-base">
                 <p>
-                  "Je suis passionnée par l'univers de la beauté et du bien-être. Professionnelle de l'esthétique depuis plusieurs années, je rêvais d'un espace dédié à mon activité."
+                  Maison Beaux Lieux s'adresse à tous.tes les professionnel.les qui souhaitent exercer leur activité sereinement, en bénéficiant d'un cadre de qualité, d'outils adaptés et du soutien d'une communauté bienveillante.
                 </p>
                 <p>
-                  "Aucun lieu ne répondait à mes besoins ni aux exigences de qualité que je souhaitais offrir. J'ai donc décidé de le créer !"
+                  Que vous soyez esthéticien.ne, formateur.trice ou praticien.ne du bien-être, vous trouverez ici un espace pensé pour vous — alliant formation professionnelle, location de cabines et co-working dédié aux métiers de la beauté.
                 </p>
                 <p>
-                  "Maison Beauxlieux s'adresse à toutes celles qui souhaitent pratiquer leur activité sereinement, bénéficiant de l'aide et du soutien d'une communauté bienveillante."
+                  Parce qu'exercer seul.e ne devrait pas signifier avancer seul.e, Maison Beaux Lieux a été conçue comme un lieu de vie professionnelle : un endroit où chacun peut développer son activité à son rythme, sans les contraintes d'un bail commercial classique, dans un espace pensé avec soin pour les métiers de la beauté.
                 </p>
               </div>
             </div>

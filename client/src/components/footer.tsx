@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
+import { SiInstagram, SiTiktok, SiSnapchat, SiFacebook } from "react-icons/si";
 
 export function Footer() {
   return (
@@ -82,10 +83,52 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-16 border-t border-white/10 pt-8 text-center">
+        <div className="mt-16 border-t border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-white/40" data-testid="text-copyright">
             &copy; {new Date().getFullYear()} Maison Beauxlieux. Tous droits réservés.
           </p>
+          <div className="flex items-center gap-4">
+            <a
+              href="https://www.instagram.com/maison.beauxlieux?igsh=ZTUxZndsMDZ0dmpr"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              className="text-white/40 hover:text-white transition-colors"
+              data-testid="link-instagram"
+            >
+              <SiInstagram className="h-4 w-4" />
+            </a>
+            <a
+              href="https://www.tiktok.com/@maison.beaux.lieux?_r=1&_t=ZN-95KsP6UNLwE"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="TikTok"
+              className="text-white/40 hover:text-white transition-colors"
+              data-testid="link-tiktok"
+            >
+              <SiTiktok className="h-4 w-4" />
+            </a>
+            <a
+              href="https://www.snapchat.com/@m.beauxlieux"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Snapchat"
+              className="text-white/40 hover:text-white transition-colors"
+              data-testid="link-snapchat"
+            >
+              <SiSnapchat className="h-4 w-4" />
+            </a>
+            <a
+              href="https://www.facebook.com/profile.php?id=61573632094213"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+              className="text-white/40 hover:text-white transition-colors"
+              data-testid="link-facebook"
+            >
+              <SiFacebook className="h-4 w-4" />
+            </a>
+          </div>
         </div>
       </div>
     </footer>

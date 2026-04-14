@@ -19,7 +19,7 @@ export async function seed() {
   const existingSpaces = await db.select().from(spaces);
   const existingTrainings = await db.select().from(trainings);
 
-  const needsReseed = existingSpaces.length !== 6 || existingTrainings.length !== 13;
+  const needsReseed = existingSpaces.length !== 6 || existingTrainings.length !== 11;
 
   if (!needsReseed) {
     // Patchs ciblés : corrections sans reseed complet
@@ -62,17 +62,57 @@ export async function seed() {
       console.log("Patch applied: Madérothérapie grand groupe → 14 heures");
     }
 
-    // 3. Mettre à jour les tarifs Épilation classique et Épilation au fil
-    const trainingPricePatches = [
-      { slug: "epilation-classique", price: "300.00", cpfPrice: "1000.00" },
-      { slug: "epilation-au-fil",    price: "400.00", cpfPrice: "1000.00" },
-    ];
-    for (const p of trainingPricePatches) {
-      const t = existingTrainings.find(tr => tr.slug === p.slug);
-      if (t && (t.price !== p.price || t.cpfPrice !== p.cpfPrice)) {
-        await db.update(trainings).set({ price: p.price, cpfPrice: p.cpfPrice }).where(eq(trainings.slug, p.slug));
-        console.log(`Patch applied: ${p.slug} → ${p.price}€ / ${p.cpfPrice}€ CPF`);
+    // 3. HEAD SPA : tarif 690€ fonds propres, durée 7h
+    const headSpa = existingTrainings.find(t => t.slug === "head-spa");
+    if (headSpa && (headSpa.price !== "690.00" || headSpa.duration !== "7 heures")) {
+      await db.update(trainings).set({ price: "690.00", duration: "7 heures" }).where(eq(trainings.slug, "head-spa"));
+      console.log("Patch applied: head-spa → 690€ / 7h");
+    }
+
+    // 4. Supprimer les formations Épilation classique et Épilation au fil
+    for (const slug of ["epilation-classique", "epilation-au-fil"]) {
+      if (existingTrainings.find(t => t.slug === slug)) {
+        await db.delete(trainings).where(eq(trainings.slug, slug));
+        console.log(`Patch applied: deleted ${slug}`);
       }
+    }
+
+    // 5. Supprimer Madérothérapie grand groupe
+    if (existingTrainings.find(t => t.slug === "maderotherapie-grand-groupe")) {
+      await db.delete(trainings).where(eq(trainings.slug, "maderotherapie-grand-groupe"));
+      console.log("Patch applied: deleted maderotherapie-grand-groupe");
+    }
+
+    // 6. Renommer Madérothérapie petit groupe → Madérothérapie visage et corps
+    const madPetit = existingTrainings.find(t => t.slug === "maderotherapie-petit-groupe");
+    if (madPetit) {
+      await db.update(trainings).set({ title: "Madérothérapie visage et corps", slug: "maderotherapie-visage-corps", duration: "7 heures" }).where(eq(trainings.slug, "maderotherapie-petit-groupe"));
+      console.log("Patch applied: Madérothérapie visage et corps");
+    }
+
+    // 7. Créer Pack signature corps si inexistant
+    const packExists = existingTrainings.find(t => t.slug === "pack-signature-corps");
+    if (!packExists) {
+      await db.insert(trainings).values({
+        title: "Pack signature corps",
+        slug: "pack-signature-corps",
+        description: "Formation combinant la Madérothérapie visage et corps et le Drainage lymphatique. Un programme intensif pour maîtriser ces deux techniques complémentaires et proposer un parcours bien-être complet à votre clientèle.",
+        duration: "14 heures",
+        audience: "Professionnels de l'esthétique et du bien-être",
+        program: [
+          "Madérothérapie : anatomie et techniques",
+          "Utilisation des rouleaux et palettes",
+          "Protocoles visage et corps",
+          "Drainage lymphatique : principes fondamentaux",
+          "Mouvements et pression adaptés",
+          "Protocoles drainants complets",
+          "Mise en pratique sur modèle",
+        ],
+        price: "1290.00",
+        cpfPrice: "2290.00",
+        isActive: true,
+      });
+      console.log("Patch applied: Pack signature corps créé");
     }
 
     return;
@@ -393,29 +433,10 @@ export async function seed() {
   }).returning();
 
   const [t6] = await db.insert(trainings).values({
-    title: "Madérothérapie (groupe < 4 personnes)",
-    slug: "maderotherapie-petit-groupe",
-    description: "Formation complète à la madérothérapie en petit groupe (moins de 4 personnes) pour un apprentissage individualisé et approfondi. Maîtrisez cette technique de sculpture corporelle naturelle utilisant des outils en bois.",
+    title: "Madérothérapie visage et corps",
+    slug: "maderotherapie-visage-corps",
+    description: "Formation complète à la madérothérapie visage et corps. Maîtrisez cette technique de sculpture corporelle naturelle utilisant des outils en bois pour proposer des soins de qualité professionnelle.",
     duration: "7 heures",
-    audience: "Esthéticiennes et praticiens du bien-être",
-    program: [
-      "Histoire et origines de la madérothérapie",
-      "Anatomie et physiologie du tissu adipeux",
-      "Présentation des outils en bois",
-      "Techniques de drainage et modelage",
-      "Protocoles anti-cellulite et remodelage",
-      "Pratique intensive sur modèle",
-    ],
-    price: "800.00",
-    cpfPrice: "1419.00",
-    isActive: true,
-  }).returning();
-
-  const [t7] = await db.insert(trainings).values({
-    title: "Madérothérapie (groupe > 4 personnes)",
-    slug: "maderotherapie-grand-groupe",
-    description: "Formation à la madérothérapie en grand groupe (plus de 4 personnes). Même contenu complet que la version petit groupe, adaptée pour une dynamique de groupe favorisant les échanges et le partage de pratiques.",
-    duration: "14 heures",
     audience: "Esthéticiennes et praticiens du bien-être",
     program: [
       "Histoire et origines de la madérothérapie",
@@ -473,7 +494,7 @@ export async function seed() {
     title: "Head spa",
     slug: "head-spa",
     description: "Découvrez l'art du head spa, rituel japonais de soin du cuir chevelu et de relaxation profonde. Formation complète pour proposer cette expérience sensorielle unique, très tendance et très demandée dans les instituts haut de gamme.",
-    duration: "À définir",
+    duration: "7 heures",
     audience: "Coiffeurs, esthéticiennes et praticiens du bien-être",
     program: [
       "Histoire et philosophie du head spa",
@@ -483,7 +504,7 @@ export async function seed() {
       "Techniques de massage du crâne",
       "Soins et produits adaptés",
     ],
-    price: "780.00",
+    price: "690.00",
     cpfPrice: "1690.00",
     isActive: true,
   }).returning();
@@ -508,40 +529,22 @@ export async function seed() {
   }).returning();
 
   const [t12] = await db.insert(trainings).values({
-    title: "Épilation classique",
-    slug: "epilation-classique",
-    description: "Formation complète aux techniques d'épilation classique à la cire. Apprenez à maîtriser l'épilation en cabine de façon professionnelle, sécurisée et efficace pour toutes les zones du corps.",
-    duration: "7 heures",
-    audience: "Débutants ou professionnels en perfectionnement",
+    title: "Pack signature corps",
+    slug: "pack-signature-corps",
+    description: "Formation combinant la Madérothérapie visage et corps et le Drainage lymphatique. Un programme intensif pour maîtriser ces deux techniques complémentaires et proposer un parcours bien-être complet à votre clientèle.",
+    duration: "14 heures",
+    audience: "Professionnels de l'esthétique et du bien-être",
     program: [
-      "Anatomie du poil et du follicule",
-      "Types de peaux et préparation",
-      "Cires chaudes et tièdes : choix et application",
-      "Techniques d'épilation par zones",
-      "Après-épilation et soins apaisants",
-      "Hygiène et réglementation",
+      "Madérothérapie : anatomie et techniques",
+      "Utilisation des rouleaux et palettes",
+      "Protocoles visage et corps",
+      "Drainage lymphatique : principes fondamentaux",
+      "Mouvements et pression adaptés",
+      "Protocoles drainants complets",
+      "Mise en pratique sur modèle",
     ],
-    price: "300.00",
-    cpfPrice: "1000.00",
-    isActive: true,
-  }).returning();
-
-  const [t13] = await db.insert(trainings).values({
-    title: "Épilation au fil",
-    slug: "epilation-au-fil",
-    description: "Apprenez la technique ancestrale de l'épilation au fil, idéale pour un résultat précis et naturel notamment pour les sourcils et le visage. Une compétence différenciante, économique et très appréciée des clientes.",
-    duration: "7 heures",
-    audience: "Esthéticiennes souhaitant diversifier leurs techniques d'épilation",
-    program: [
-      "Histoire et origines de la technique",
-      "Préparation du fil et prise en main",
-      "Technique du fil : sourcils",
-      "Technique du fil : visage (lèvre, menton)",
-      "Hygiène et désinfection",
-      "Pratique intensive sur modèle",
-    ],
-    price: "400.00",
-    cpfPrice: "1000.00",
+    price: "1290.00",
+    cpfPrice: "2290.00",
     isActive: true,
   }).returning();
 

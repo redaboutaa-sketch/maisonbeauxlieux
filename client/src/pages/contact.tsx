@@ -14,7 +14,7 @@ import { useState } from "react";
 const contactSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
   email: z.string().email("Adresse e-mail invalide"),
-  phone: z.string().optional(),
+  phone: z.string().min(6, "Numéro de téléphone requis"),
   subject: z.string().optional(),
   message: z.string().min(10, "Le message doit contenir au moins 10 caractères"),
 });
@@ -125,7 +125,7 @@ export default function Contact() {
                           name="phone"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel className="text-xs uppercase tracking-widest text-[#888]">Téléphone (optionnel)</FormLabel>
+                              <FormLabel className="text-xs uppercase tracking-widest text-[#888]">Téléphone</FormLabel>
                               <FormControl>
                                 <Input placeholder="06 00 00 00 00" className="border-[#ddd] bg-transparent" {...field} data-testid="input-contact-phone" />
                               </FormControl>

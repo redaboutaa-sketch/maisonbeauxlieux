@@ -117,8 +117,8 @@ export default function TrainingDetail() {
                     {training.cpfPrice && (
                       <div className="flex items-center justify-between bg-primary/5 border border-primary/20 rounded-sm p-3">
                         <div>
-                          <p className="text-xs uppercase tracking-wider text-primary font-medium">CPF</p>
-                          <p className="text-[10px] text-[#aaa] mt-0.5">Compte Personnel de Formation</p>
+                          <p className="text-xs uppercase tracking-wider text-primary font-medium">CPF / OPCO / FAFCEA / AIF</p>
+                          <p className="text-[10px] text-[#aaa] mt-0.5">Financement éligible</p>
                         </div>
                         <span className="text-xl font-bold text-primary">{Number(training.cpfPrice).toLocaleString("fr-FR")} €</span>
                       </div>

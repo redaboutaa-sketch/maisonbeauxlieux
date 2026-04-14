@@ -46,7 +46,7 @@ function TrainingCard({ training }: { training: Training }) {
           </div>
           <div className="bg-primary/5 border border-primary/15 p-4 text-center">
             <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-primary/60 mb-1.5">
-              CPF
+              CPF / OPCO / FAFCEA / AIF
             </p>
             <p className="font-bold text-primary text-xl leading-none" data-testid={`text-training-price-cpf-${training.id}`}>
               {training.cpfPrice
@@ -131,12 +131,12 @@ export default function Formations() {
             <div className="hidden sm:block w-px h-10 bg-[#ddd]" />
             <div className="flex items-start gap-4">
               <div className="shrink-0 flex h-10 w-10 items-center justify-center bg-primary/5 border border-primary/20">
-                <span className="font-serif text-primary font-bold text-sm">CPF</span>
+                <span className="font-serif text-primary font-bold text-[9px] text-center leading-tight">CPF</span>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-primary">CPF</p>
+                <p className="text-xs font-semibold uppercase tracking-widest text-primary">CPF / OPCO / FAFCEA / AIF</p>
                 <p className="mt-1 text-xs text-[#888] leading-relaxed max-w-xs">
-                  Compte Personnel de Formation — financement éligible pour les formations certifiantes.
+                  Financement via CPF, OPCO, FAFCEA ou AIF pour les formations éligibles.
                 </p>
               </div>
             </div>
