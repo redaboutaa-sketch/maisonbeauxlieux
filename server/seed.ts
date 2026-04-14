@@ -115,6 +115,41 @@ export async function seed() {
       console.log("Patch applied: Pack signature corps créé");
     }
 
+    // 8. Insérer le calendrier des sessions si vide
+    const existingSessions = await db.select().from(trainingSessions);
+    if (existingSessions.length === 0) {
+      const freshTrainings = await db.select().from(trainings);
+      const getId = (slug: string) => freshTrainings.find(t => t.slug === slug)?.id;
+      const calendarPatch = [
+        { slug: "pose-gel-capsules",                  start: "2026-04-22", end: "2026-04-24" },
+        { slug: "blanchiment-dentaire",               start: "2026-04-27", end: "2026-04-27" },
+        { slug: "lissage-bresilien-botox-capillaire", start: "2026-04-29", end: "2026-04-30" },
+        { slug: "hydra-face-peeling-nano",            start: "2026-05-04", end: "2026-05-06" },
+        { slug: "extensions-de-cils",                 start: "2026-05-11", end: "2026-05-13" },
+        { slug: "pose-gel-capsules",                  start: "2026-05-18", end: "2026-05-20" },
+        { slug: "head-spa",                           start: "2026-05-22", end: "2026-05-22" },
+        { slug: "blanchiment-dentaire",               start: "2026-05-26", end: "2026-05-26" },
+        { slug: "lissage-bresilien-botox-capillaire", start: "2026-05-28", end: "2026-05-29" },
+        { slug: "hydra-face-peeling-nano",            start: "2026-06-01", end: "2026-06-03" },
+        { slug: "blanchiment-dentaire",               start: "2026-06-05", end: "2026-06-05" },
+        { slug: "extensions-de-cils",                 start: "2026-06-08", end: "2026-06-10" },
+        { slug: "blanchiment-dentaire",               start: "2026-06-11", end: "2026-06-11" },
+        { slug: "pose-gel-capsules",                  start: "2026-06-15", end: "2026-06-17" },
+        { slug: "head-spa",                           start: "2026-06-19", end: "2026-06-19" },
+        { slug: "blanchiment-dentaire",               start: "2026-06-22", end: "2026-06-22" },
+        { slug: "lissage-bresilien-botox-capillaire", start: "2026-06-24", end: "2026-06-25" },
+        { slug: "pose-gel-capsules",                  start: "2026-06-29", end: "2026-07-01" },
+        { slug: "head-spa",                           start: "2026-07-01", end: "2026-07-01" },
+      ];
+      for (const s of calendarPatch) {
+        const tId = getId(s.slug);
+        if (tId) {
+          await db.insert(trainingSessions).values({ trainingId: tId, startDate: new Date(s.start), endDate: new Date(s.end), capacity: 8, remainingSeats: 8, status: "open" });
+        }
+      }
+      console.log("Patch applied: calendrier des sessions inséré");
+    }
+
     return;
   }
 
@@ -548,21 +583,39 @@ export async function seed() {
     isActive: true,
   }).returning();
 
-  const futureDate1 = new Date();
-  futureDate1.setDate(futureDate1.getDate() + 14);
-  const futureDate2 = new Date();
-  futureDate2.setDate(futureDate2.getDate() + 30);
-  const futureDate3 = new Date();
-  futureDate3.setDate(futureDate3.getDate() + 45);
-  const futureDate4 = new Date();
-  futureDate4.setDate(futureDate4.getDate() + 60);
-
-  await db.insert(trainingSessions).values([
-    { trainingId: t1.id, startDate: futureDate1, endDate: new Date(futureDate1.getTime() + 86400000 * 2), capacity: 6, remainingSeats: 4, status: "open" },
-    { trainingId: t5.id, startDate: futureDate2, endDate: futureDate2, capacity: 8, remainingSeats: 5, status: "open" },
-    { trainingId: t9.id, startDate: futureDate3, endDate: new Date(futureDate3.getTime() + 86400000 * 4), capacity: 4, remainingSeats: 2, status: "open" },
-    { trainingId: t2.id, startDate: futureDate4, endDate: futureDate4, capacity: 8, remainingSeats: 6, status: "open" },
-  ]);
+  // Calendrier de sessions officiel
+  // t8=Pose gel+capsules, t5=Blanchiment dentaire, t4=Lissage brésilien, t3=Hydra Face, t1=Extensions cils, t10=Head spa
+  const calendarSessions = [
+    { trainingId: t8.id,  start: "2026-04-22", end: "2026-04-24" },
+    { trainingId: t5.id,  start: "2026-04-27", end: "2026-04-27" },
+    { trainingId: t4.id,  start: "2026-04-29", end: "2026-04-30" },
+    { trainingId: t3.id,  start: "2026-05-04", end: "2026-05-06" },
+    { trainingId: t1.id,  start: "2026-05-11", end: "2026-05-13" },
+    { trainingId: t8.id,  start: "2026-05-18", end: "2026-05-20" },
+    { trainingId: t10.id, start: "2026-05-22", end: "2026-05-22" },
+    { trainingId: t5.id,  start: "2026-05-26", end: "2026-05-26" },
+    { trainingId: t4.id,  start: "2026-05-28", end: "2026-05-29" },
+    { trainingId: t3.id,  start: "2026-06-01", end: "2026-06-03" },
+    { trainingId: t5.id,  start: "2026-06-05", end: "2026-06-05" },
+    { trainingId: t1.id,  start: "2026-06-08", end: "2026-06-10" },
+    { trainingId: t5.id,  start: "2026-06-11", end: "2026-06-11" },
+    { trainingId: t8.id,  start: "2026-06-15", end: "2026-06-17" },
+    { trainingId: t10.id, start: "2026-06-19", end: "2026-06-19" },
+    { trainingId: t5.id,  start: "2026-06-22", end: "2026-06-22" },
+    { trainingId: t4.id,  start: "2026-06-24", end: "2026-06-25" },
+    { trainingId: t8.id,  start: "2026-06-29", end: "2026-07-01" },
+    { trainingId: t10.id, start: "2026-07-01", end: "2026-07-01" },
+  ];
+  await db.insert(trainingSessions).values(
+    calendarSessions.map(s => ({
+      trainingId: s.trainingId,
+      startDate: new Date(s.start),
+      endDate: new Date(s.end),
+      capacity: 8,
+      remainingSeats: 8,
+      status: "open",
+    }))
+  );
 
   const bookingDate1 = new Date();
   bookingDate1.setDate(bookingDate1.getDate() + 3);

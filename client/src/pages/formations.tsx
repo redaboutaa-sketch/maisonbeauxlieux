@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Clock, Info } from "lucide-react";
-import type { Training } from "@shared/schema";
+import { ArrowRight, Clock, Info, CalendarDays } from "lucide-react";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import type { Training, TrainingSession } from "@shared/schema";
 
 function TrainingCard({ training }: { training: Training }) {
   return (
@@ -87,6 +89,22 @@ export default function Formations() {
   const { data: trainings, isLoading } = useQuery<Training[]>({
     queryKey: ["/api/trainings"],
   });
+  const { data: sessions } = useQuery<TrainingSession[]>({
+    queryKey: ["/api/training-sessions"],
+  });
+
+  const upcomingSessions = sessions
+    ? [...sessions]
+        .filter(s => s.status === "open")
+        .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
+    : [];
+
+  function getTrainingTitle(id: number) {
+    return trainings?.find(t => t.id === id)?.title ?? "—";
+  }
+  function getTrainingDuration(id: number) {
+    return trainings?.find(t => t.id === id)?.duration ?? "—";
+  }
 
   return (
     <div>
@@ -183,6 +201,86 @@ export default function Formations() {
           )}
         </div>
       </section>
+
+      {upcomingSessions.length > 0 && (
+        <section className="py-20 bg-[#f9f6f2]" data-testid="section-calendar">
+          <div className="mx-auto max-w-5xl px-6 sm:px-8">
+            <div className="text-center mb-12">
+              <div className="inline-flex items-center gap-3 mb-3">
+                <CalendarDays className="h-5 w-5 text-primary" />
+                <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">
+                  Calendrier des sessions
+                </h2>
+              </div>
+              <div className="mx-auto mt-3 h-px w-16 bg-primary" />
+              <p className="mt-5 text-sm text-[#888] max-w-xl mx-auto">
+                Retrouvez ci-dessous toutes les sessions de formation à venir. Inscrivez-vous dès maintenant pour réserver votre place.
+              </p>
+            </div>
+
+            <div className="overflow-hidden border border-[#ece8e2] bg-white">
+              <table className="w-full" data-testid="table-calendar">
+                <thead>
+                  <tr className="bg-[#2c2c2c] text-white">
+                    <th className="py-4 px-5 text-left text-[10px] font-semibold uppercase tracking-[0.2em]">Intitulé formation</th>
+                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] hidden sm:table-cell">Durée</th>
+                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Date de début</th>
+                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Date de fin</th>
+                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] hidden md:table-cell">Places</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {upcomingSessions.map((session, i) => {
+                    const isSameDay = new Date(session.startDate).toDateString() === new Date(session.endDate).toDateString();
+                    return (
+                      <tr
+                        key={session.id}
+                        className={`border-b border-[#ece8e2] last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-[#faf8f5]"}`}
+                        data-testid={`row-session-${session.id}`}
+                      >
+                        <td className="py-4 px-5">
+                          <span className="font-semibold text-sm text-[#2c2c2c] uppercase tracking-wide">
+                            {getTrainingTitle(session.trainingId)}
+                          </span>
+                        </td>
+                        <td className="py-4 px-5 text-center text-sm text-[#666] hidden sm:table-cell">
+                          {getTrainingDuration(session.trainingId)}
+                        </td>
+                        <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
+                          {format(new Date(session.startDate), "dd/MM/yyyy", { locale: fr })}
+                        </td>
+                        <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
+                          {isSameDay ? "—" : format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}
+                        </td>
+                        <td className="py-4 px-5 text-center hidden md:table-cell">
+                          <span className={`inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${
+                            session.remainingSeats > 3
+                              ? "bg-green-50 text-green-700 border border-green-200"
+                              : session.remainingSeats > 0
+                              ? "bg-amber-50 text-amber-700 border border-amber-200"
+                              : "bg-red-50 text-red-700 border border-red-200"
+                          }`}>
+                            {session.remainingSeats > 0 ? `${session.remainingSeats} places` : "Complet"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-8 text-center">
+              <Link href="/reservation">
+                <Button className="uppercase tracking-widest text-xs px-8" data-testid="button-calendar-reserve">
+                  S'inscrire à une session
+                  <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="relative h-[300px] overflow-hidden">
         <div className="absolute inset-0">
