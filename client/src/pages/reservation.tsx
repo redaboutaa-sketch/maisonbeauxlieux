@@ -49,9 +49,12 @@ export default function Reservation() {
 
   function getPrice(): string {
     if (mode === "space" && selectedSpace) {
-      if (bookingType === "hour") return selectedSpace.hourlyPrice;
-      if (bookingType === "half_day") return selectedSpace.halfDayPrice;
-      if (bookingType === "full_day") return selectedSpace.dayPrice;
+      if (bookingType === "half_day") return selectedSpace.halfDayPrice ?? "0";
+      if (bookingType === "full_day") return selectedSpace.dayPrice ?? "0";
+      if (bookingType === "10h") return selectedSpace.price10h ?? "0";
+      if (bookingType === "30h") return selectedSpace.price30h ?? "0";
+      if (bookingType === "60h") return selectedSpace.price60h ?? "0";
+      if (bookingType === "90h") return selectedSpace.price90h ?? "0";
     }
     if (mode === "training" && selectedTraining) {
       return selectedTraining.price;
@@ -60,13 +63,9 @@ export default function Reservation() {
   }
 
   function getEndTime(): string {
-    if (bookingType === "hour" && startTime) {
-      const h = parseInt(startTime.split(":")[0]) + 1;
-      return `${h.toString().padStart(2, "0")}:00`;
-    }
     if (bookingType === "half_day") return startTime === "09:00" ? "13:00" : "19:00";
     if (bookingType === "full_day") return "19:00";
-    return "";
+    return "—";
   }
 
   const bookMutation = useMutation({
@@ -108,7 +107,8 @@ export default function Reservation() {
       return !!selectedDate && !!bookingType;
     }
     if (step === 3) {
-      if (mode === "space" && bookingType !== "full_day") return !!startTime;
+      const forfait = ["10h", "30h", "60h", "90h"].includes(bookingType);
+      if (mode === "space" && !forfait && bookingType !== "full_day") return !!startTime;
       return true;
     }
     return true;
@@ -231,7 +231,7 @@ export default function Reservation() {
                           <h3 className="font-semibold text-foreground">{space.name}</h3>
                           <p className="text-sm text-muted-foreground">{space.surface} m² — {space.capacity}</p>
                         </div>
-                        <span className="text-sm font-medium text-primary">dès {space.hourlyPrice}€/h</span>
+                        <span className="text-sm font-medium text-primary">dès {space.halfDayPrice}€ / ½ j</span>
                       </div>
                     </div>
                   ))}
@@ -285,9 +285,12 @@ export default function Reservation() {
                     <p className="text-sm font-medium text-foreground mb-2">Type de réservation</p>
                     <div className="space-y-2">
                       {[
-                        { value: "hour", label: "Heure", price: selectedSpace?.hourlyPrice },
-                        { value: "half_day", label: "Demi-journée", price: selectedSpace?.halfDayPrice },
+                        { value: "half_day", label: "½ Journée", price: selectedSpace?.halfDayPrice },
                         { value: "full_day", label: "Journée", price: selectedSpace?.dayPrice },
+                        { value: "10h", label: "Forfait 10h", price: selectedSpace?.price10h },
+                        { value: "30h", label: "Forfait 30h", price: selectedSpace?.price30h },
+                        { value: "60h", label: "Forfait 60h", price: selectedSpace?.price60h },
+                        { value: "90h", label: "Forfait 90h", price: selectedSpace?.price90h },
                       ].map(opt => (
                         <div
                           key={opt.value}
@@ -348,9 +351,9 @@ export default function Reservation() {
             {step === 3 && mode === "space" && (
               <div>
                 <h2 className="font-serif text-xl font-bold text-foreground mb-4">
-                  {bookingType === "full_day" ? "Notes" : "Choisir un créneau"}
+                  {["full_day", "10h", "30h", "60h", "90h"].includes(bookingType) ? "Notes" : "Choisir un créneau"}
                 </h2>
-                {bookingType !== "full_day" && (
+                {bookingType === "half_day" && (
                   <div className="mb-6">
                     <p className="text-sm font-medium text-foreground mb-2">Heure de début</p>
                     <Select value={startTime} onValueChange={setStartTime}>
@@ -358,7 +361,7 @@ export default function Reservation() {
                         <SelectValue placeholder="Choisir une heure" />
                       </SelectTrigger>
                       <SelectContent>
-                        {(bookingType === "half_day" ? ["09:00", "14:00"] : timeSlots).map(t => (
+                        {["09:00", "14:00"].map(t => (
                           <SelectItem key={t} value={t}>{t}</SelectItem>
                         ))}
                       </SelectContent>
@@ -397,7 +400,7 @@ export default function Reservation() {
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Formule</span>
                         <span className="font-medium text-foreground">
-                          {bookingType === "hour" ? "Heure" : bookingType === "half_day" ? "Demi-journée" : "Journée"}
+                          {bookingType === "half_day" ? "½ Journée" : bookingType === "full_day" ? "Journée" : `Forfait ${bookingType}`}
                         </span>
                       </div>
                       {bookingType !== "full_day" && startTime && (
