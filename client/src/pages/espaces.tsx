@@ -53,7 +53,7 @@ function SpaceCard({ space }: { space: Space }) {
               En savoir plus
             </Button>
           </Link>
-          <Link href="/reservation">
+          <Link href={`/reservation?type=espace&spaceId=${space.id}`}>
             <Button size="sm" className="uppercase tracking-widest text-[10px]" data-testid={`button-space-reserve-${space.id}`}>
               Réserver
               <ArrowRight className="ml-1 h-3 w-3" />

@@ -151,7 +151,7 @@ export default function SpaceDetail() {
                       </div>
                     )}
                   </div>
-                  <Link href="/reservation">
+                  <Link href={`/reservation?type=espace&spaceId=${space?.id}`}>
                     <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-space">
                       Réserver cet espace
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />

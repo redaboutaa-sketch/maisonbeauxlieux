@@ -28,11 +28,13 @@ export default function Reservation() {
 
   const _params = new URLSearchParams(window.location.search);
   const _preTrainingId = _params.get("trainingId") ?? "";
+  const _preSpaceId = _params.get("spaceId") ?? "";
   const _isFormation = _params.get("type") === "formation" && !!_preTrainingId;
+  const _isEspace = _params.get("type") === "espace" && !!_preSpaceId;
 
   const [mode, setMode] = useState<BookingMode>(_isFormation ? "training" : "space");
-  const [step, setStep] = useState(_isFormation ? 2 : 1);
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string>("");
+  const [step, setStep] = useState(_isFormation || _isEspace ? 2 : 1);
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string>(_preSpaceId);
   const [selectedTrainingId, setSelectedTrainingId] = useState<string>(_preTrainingId);
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
