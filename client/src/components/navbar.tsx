@@ -4,7 +4,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import logoMbl from "@/assets/logo-mbl.png";
+import logoMbl from "@assets/image_1776261903882.png";
 
 const navLinks = [
   { href: "/", label: "Accueil" },
@@ -44,9 +44,7 @@ export function Navbar() {
           <img
             src={logoMbl}
             alt="Maison Beauxlieux"
-            className={`h-14 w-auto object-contain transition-all duration-500 ${
-              showTransparent ? "brightness-0 invert" : "brightness-100"
-            }`}
+            className="h-16 w-auto object-contain rounded-lg"
           />
         </Link>
 
