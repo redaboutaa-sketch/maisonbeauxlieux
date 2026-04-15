@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
 import { SiInstagram, SiTiktok, SiSnapchat, SiFacebook } from "react-icons/si";
-import logoMbl from "@assets/image_1776261903882.png";
+import logoMbl from "@assets/image_1776263779059.png";
 
 export function Footer() {
   return (

@@ -4,7 +4,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import logoMbl from "@assets/image_1776261903882.png";
+import logoMbl from "@assets/image_1776263779059.png";
 
 const navLinks = [
   { href: "/", label: "Accueil" },
