@@ -69,7 +69,7 @@ function TrainingCard({ training }: { training: Training }) {
               Programme
             </Button>
           </Link>
-          <Link href="/reservation">
+          <Link href={`/reservation?type=formation&trainingId=${training.id}`}>
             <Button
               size="sm"
               className="uppercase tracking-widest text-[10px]"

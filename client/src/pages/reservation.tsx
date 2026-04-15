@@ -25,10 +25,15 @@ export default function Reservation() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { user } = useAuth();
-  const [mode, setMode] = useState<BookingMode>("space");
-  const [step, setStep] = useState(1);
+
+  const _params = new URLSearchParams(window.location.search);
+  const _preTrainingId = _params.get("trainingId") ?? "";
+  const _isFormation = _params.get("type") === "formation" && !!_preTrainingId;
+
+  const [mode, setMode] = useState<BookingMode>(_isFormation ? "training" : "space");
+  const [step, setStep] = useState(_isFormation ? 2 : 1);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>("");
-  const [selectedTrainingId, setSelectedTrainingId] = useState<string>("");
+  const [selectedTrainingId, setSelectedTrainingId] = useState<string>(_preTrainingId);
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [bookingType, setBookingType] = useState<string>("");
