@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
 import { SiInstagram, SiTiktok, SiSnapchat, SiFacebook } from "react-icons/si";
+import logoMbl from "@/assets/logo-mbl.png";
 
 export function Footer() {
   return (
@@ -8,10 +9,9 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-10">
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
           <div>
-            <h3 className="font-serif text-2xl font-bold tracking-wide uppercase">
-              Maison <span className="text-primary">Beauxlieux</span>
-            </h3>
-            <p className="mt-1 text-[10px] tracking-[0.25em] uppercase text-white/40">by TFN</p>
+            <Link href="/">
+              <img src={logoMbl} alt="Maison Beauxlieux" className="h-20 w-auto object-contain brightness-[1.8]" />
+            </Link>
             <p className="mt-4 text-sm text-white/60 leading-relaxed">
               Votre espace beauté professionnel à Vendeville, près de Lille. Location d'espaces et formations esthétiques.
             </p>

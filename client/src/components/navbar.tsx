@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import logoMbl from "@/assets/logo-mbl.png";
 
 const navLinks = [
   { href: "/", label: "Accueil" },
@@ -40,16 +41,13 @@ export function Navbar() {
     >
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-6 sm:px-8 lg:px-10">
         <Link href="/" data-testid="link-home-logo">
-          <div className="flex flex-col leading-none">
-            <span className={`font-serif text-2xl font-bold tracking-wide uppercase transition-colors duration-500 ${
-              showTransparent ? "text-white" : "text-[#2c2c2c]"
-            }`}>
-              Maison <span className={showTransparent ? "text-white" : "text-primary"}>Beauxlieux</span>
-            </span>
-            <span className={`text-[10px] tracking-[0.25em] uppercase font-medium transition-colors duration-500 ${
-              showTransparent ? "text-white/60" : "text-[#aaa]"
-            }`}>by TFN</span>
-          </div>
+          <img
+            src={logoMbl}
+            alt="Maison Beauxlieux"
+            className={`h-14 w-auto object-contain transition-all duration-500 ${
+              showTransparent ? "brightness-0 invert" : "brightness-100"
+            }`}
+          />
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" data-testid="nav-desktop">
