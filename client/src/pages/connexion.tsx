@@ -71,7 +71,7 @@ export default function Connexion() {
         <CardContent className="p-6 sm:p-8">
           <div className="text-center mb-6">
             <h1 className="font-serif text-2xl font-bold text-foreground" data-testid="text-auth-title">
-              Maison <span className="text-primary">Nass</span>
+              Maison <span className="text-primary">Beauxlieux</span>
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">Accédez à votre espace personnel</p>
           </div>
