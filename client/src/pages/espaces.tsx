@@ -109,7 +109,7 @@ export default function Espaces() {
           </div>
         ) : (
           <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-3" data-testid="grid-spaces">
-            {spaces?.map((space) => (
+            {[...(spaces ?? [])].sort((a, b) => Number(a.halfDayPrice) - Number(b.halfDayPrice)).map((space) => (
               <SpaceCard key={space.id} space={space} />
             ))}
           </div>
