@@ -86,7 +86,7 @@ export default function Tarifs() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#f0ebe6]">
-                  {spaces?.map((space, i) => (
+                  {[...(spaces ?? [])].sort((a, b) => Number(a.halfDayPrice) - Number(b.halfDayPrice)).map((space, i) => (
                     <tr key={space.id} className={i % 2 === 0 ? "" : "bg-[#fdfaf7]"} data-testid={`row-prestation-${space.id}`}>
                       <td className="py-4 pr-4">
                         <Link href={`/espaces/${space.slug}`}>
