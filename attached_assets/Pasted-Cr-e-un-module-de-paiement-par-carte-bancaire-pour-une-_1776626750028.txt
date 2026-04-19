@@ -1,0 +1,61 @@
+Crée un module de paiement par carte bancaire pour une plateforme de formation en ligne,
+avec deux options de paiement : paiement intégral ou acompte de 20% pour réserver l'accès.
+
+## Stack technique
+- Frontend : HTML, CSS, JavaScript
+- Backend : Node.js + Express
+- Paiement : API Stripe (mode test)
+- Base de données : SQLite ou fichier JSON pour stocker les réservations
+
+## Fonctionnalités à développer
+
+### 1. Interface de sélection du paiement
+Créer une page de paiement qui affiche :
+- Le nom de la formation, la description et le prix (ex : "Formation IA complète – 297€")
+- Deux options de paiement clairement distinctes :
+  - Option A : "Payer en totalité – 297€" → accès immédiat à la formation
+  - Option B : "Réserver ma place avec un acompte – 59,40€ (20%)" → accès bloqué jusqu'au solde
+- Badge "Recommandé" sur l'option paiement complet
+- Un encadré récapitulatif indiquant ce que l'utilisateur obtient avec chaque option
+
+### 2. Intégration Stripe
+- Intégrer Stripe Checkout pour le paiement par carte
+- Option A (paiement total) : débiter le montant complet et donner accès immédiat
+- Option B (acompte 20%) : débiter 20% du prix total et marquer la formation comme "réservée"
+- Page de confirmation après paiement réussi
+- Message d'erreur clair en cas d'échec du paiement
+
+### 3. Logique backend
+Créer ces routes API :
+- POST /creer-session-paiement → crée une session Stripe selon le type choisi ("complet" ou "acompte")
+- POST /webhook → gère les événements Stripe (paiement réussi, paiement échoué)
+- GET /acces-formation/:userId → retourne le statut : "acces_complet", "reserve", ou "sans_acces"
+
+### 4. Logique de réservation avec acompte
+Quand un utilisateur paie l'acompte de 20% :
+- Enregistrer : email, ID formation, montant payé, solde restant (80%), date de réservation
+- Afficher le message : "Votre place est réservée ! Réglez les 237,60€ restants pour débloquer l'accès complet"
+- Afficher un bouton "Compléter mon paiement" pour régler les 80% restants
+- Envoyer un email de confirmation (nodemailer ou log console en développement)
+
+### 5. Design de l'interface
+- Design professionnel, rassurant et orienté conversion
+- Badges de confiance : "Paiement 100% sécurisé", "Cryptage SSL", "Powered by Stripe"
+- Responsive mobile
+- Palette de couleurs : bleu marine profond + accents dorés (style premium)
+- Indicateur de progression pour les utilisateurs en acompte :
+  "Étape 1/2 – Acompte réglé ✓ → Étape 2/2 – Solde à régler"
+
+## Structure des fichiers
+/
+├── serveur.js            # Backend Express
+├── public/
+│   ├── index.html        # Page de sélection du paiement
+│   ├── confirmation.html # Page de confirmation après paiement
+│   ├── style.css
+│   └── app.js            # JavaScript frontend
+├── .env                  # Clés API Stripe
+└── package.json
+
+## Variables d'environnement nécessaires
+STRIPE_CLE_SECRETE=sk_test_...​​​​​​​​​​​​​​​​
