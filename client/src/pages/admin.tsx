@@ -248,7 +248,56 @@ function BookingsTable({
           </Button>
         ))}
       </div>
-      <div className="rounded-lg border overflow-x-auto">
+
+      {/* Mobile card layout */}
+      <div className="sm:hidden space-y-3">
+        {filtered.map(b => (
+          <Card key={b.id} className="border-0 shadow-sm" data-testid={`row-booking-${b.id}`}>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-sm text-foreground">
+                    {b.user ? `${b.user.firstName} ${b.user.lastName}` : "—"}
+                  </p>
+                  {b.user && <p className="text-xs text-muted-foreground">{b.user.email}</p>}
+                </div>
+                <Badge variant={statusVariant(b.status)} className="text-xs shrink-0">{statusLabel(b.status)}</Badge>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm text-foreground">{b.space?.name || b.training?.title || "—"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                    {b.startTime ? ` · ${b.startTime}` : ""}
+                    {" · "}
+                    <span>{bookingTypeLabel(b.bookingType)}</span>
+                  </p>
+                </div>
+                <span className="font-bold text-primary shrink-0">{b.amount}€</span>
+              </div>
+              {(b.status === "pending" || (b.status !== "cancelled" && b.status !== "refunded")) && (
+                <div className="flex gap-2 pt-1 border-t">
+                  {b.status === "pending" && (
+                    <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => onConfirm(b.id)} disabled={confirming} data-testid={`button-confirm-${b.id}`}>
+                      <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-primary" />
+                      Confirmer
+                    </Button>
+                  )}
+                  {b.status !== "cancelled" && b.status !== "refunded" && (
+                    <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => onCancel(b.id)} disabled={cancelling} data-testid={`button-cancel-admin-${b.id}`}>
+                      <XCircle className="mr-1 h-3.5 w-3.5 text-destructive" />
+                      Annuler
+                    </Button>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Desktop table layout */}
+      <div className="hidden sm:block rounded-lg border overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -264,7 +313,7 @@ function BookingsTable({
           </TableHeader>
           <TableBody>
             {filtered.map(b => (
-              <TableRow key={b.id} data-testid={`row-booking-${b.id}`}>
+              <TableRow key={b.id} data-testid={`row-booking-${b.id}-desktop`}>
                 <TableCell className="font-mono text-xs text-muted-foreground">#{b.id}</TableCell>
                 <TableCell className="whitespace-nowrap text-sm">
                   {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
@@ -291,28 +340,12 @@ function BookingsTable({
                 <TableCell>
                   <div className="flex gap-1">
                     {b.status === "pending" && (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        onClick={() => onConfirm(b.id)}
-                        disabled={confirming}
-                        title="Confirmer"
-                        data-testid={`button-confirm-${b.id}`}
-                      >
+                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => onConfirm(b.id)} disabled={confirming} title="Confirmer" data-testid={`button-confirm-${b.id}-desktop`}>
                         <CheckCircle2 className="h-4 w-4 text-primary" />
                       </Button>
                     )}
                     {b.status !== "cancelled" && b.status !== "refunded" && (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        onClick={() => onCancel(b.id)}
-                        disabled={cancelling}
-                        title="Annuler"
-                        data-testid={`button-cancel-admin-${b.id}`}
-                      >
+                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => onCancel(b.id)} disabled={cancelling} title="Annuler" data-testid={`button-cancel-admin-${b.id}-desktop`}>
                         <XCircle className="h-4 w-4 text-destructive" />
                       </Button>
                     )}
@@ -481,40 +514,71 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
           </CardContent>
         </Card>
       ) : (
-        <div className="rounded-lg border overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date réservation</TableHead>
-                <TableHead>Client</TableHead>
-                <TableHead>Prestation</TableHead>
-                <TableHead>Montant</TableHead>
-                <TableHead>Notes</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {cancelled.map(b => (
-                <TableRow key={b.id} data-testid={`row-cancellation-${b.id}`}>
-                  <TableCell className="whitespace-nowrap text-sm">
-                    {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {b.user ? `${b.user.firstName} ${b.user.lastName}` : "—"}
-                    {b.user && <p className="text-xs text-muted-foreground">{b.user.email}</p>}
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {b.space?.name || b.training?.title || "—"}
-                    <p className="text-xs text-muted-foreground">{bookingTypeLabel(b.bookingType)}</p>
-                  </TableCell>
-                  <TableCell className="font-bold text-sm">{b.amount}€</TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-w-[160px]">
-                    {b.notes || "—"}
-                  </TableCell>
+        <>
+          {/* Mobile cards */}
+          <div className="sm:hidden space-y-3">
+            {cancelled.map(b => (
+              <Card key={b.id} className="border-0 shadow-sm" data-testid={`row-cancellation-${b.id}`}>
+                <CardContent className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-sm text-foreground">
+                        {b.user ? `${b.user.firstName} ${b.user.lastName}` : "—"}
+                      </p>
+                      {b.user && <p className="text-xs text-muted-foreground">{b.user.email}</p>}
+                    </div>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm text-foreground">{b.space?.name || b.training?.title || "—"}</p>
+                      <p className="text-xs text-muted-foreground">{bookingTypeLabel(b.bookingType)}</p>
+                    </div>
+                    <span className="font-bold text-destructive shrink-0">{b.amount}€</span>
+                  </div>
+                  {b.notes && <p className="text-xs text-muted-foreground italic">{b.notes}</p>}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          {/* Desktop table */}
+          <div className="hidden sm:block rounded-lg border overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date réservation</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Prestation</TableHead>
+                  <TableHead>Montant</TableHead>
+                  <TableHead>Notes</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {cancelled.map(b => (
+                  <TableRow key={b.id} data-testid={`row-cancellation-${b.id}-desktop`}>
+                    <TableCell className="whitespace-nowrap text-sm">
+                      {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {b.user ? `${b.user.firstName} ${b.user.lastName}` : "—"}
+                      {b.user && <p className="text-xs text-muted-foreground">{b.user.email}</p>}
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {b.space?.name || b.training?.title || "—"}
+                      <p className="text-xs text-muted-foreground">{bookingTypeLabel(b.bookingType)}</p>
+                    </TableCell>
+                    <TableCell className="font-bold text-sm">{b.amount}€</TableCell>
+                    <TableCell className="text-xs text-muted-foreground max-w-[160px]">
+                      {b.notes || "—"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
     </div>
   );
@@ -753,36 +817,59 @@ export default function Admin() {
           {users.length === 0 ? (
             <p className="text-muted-foreground">Aucun utilisateur.</p>
           ) : (
-            <div className="rounded-lg border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Nom</TableHead>
-                    <TableHead>E-mail</TableHead>
-                    <TableHead>Téléphone</TableHead>
-                    <TableHead>Rôle</TableHead>
-                    <TableHead>Inscrit le</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {users.map(u => (
-                    <TableRow key={u.id} data-testid={`row-user-${u.id}`}>
-                      <TableCell className="font-medium">{u.firstName} {u.lastName}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{u.email}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{u.phone || "—"}</TableCell>
-                      <TableCell>
-                        <Badge variant={u.role === "admin" ? "default" : "secondary"} className="text-xs">
+            <>
+              {/* Mobile cards */}
+              <div className="sm:hidden space-y-3">
+                {users.map(u => (
+                  <Card key={u.id} className="border-0 shadow-sm" data-testid={`row-user-${u.id}`}>
+                    <CardContent className="p-4 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-sm text-foreground">{u.firstName} {u.lastName}</p>
+                        <Badge variant={u.role === "admin" ? "default" : "secondary"} className="text-xs shrink-0">
                           {u.role === "admin" ? "Admin" : "Client"}
                         </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {format(new Date(u.createdAt), "d MMM yyyy", { locale: fr })}
-                      </TableCell>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{u.email}</p>
+                      {u.phone && <p className="text-xs text-muted-foreground">{u.phone}</p>}
+                      <p className="text-xs text-muted-foreground">
+                        Inscrit le {format(new Date(u.createdAt), "d MMM yyyy", { locale: fr })}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+              {/* Desktop table */}
+              <div className="hidden sm:block rounded-lg border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nom</TableHead>
+                      <TableHead>E-mail</TableHead>
+                      <TableHead>Téléphone</TableHead>
+                      <TableHead>Rôle</TableHead>
+                      <TableHead>Inscrit le</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {users.map(u => (
+                      <TableRow key={u.id} data-testid={`row-user-${u.id}-desktop`}>
+                        <TableCell className="font-medium">{u.firstName} {u.lastName}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">{u.email}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">{u.phone || "—"}</TableCell>
+                        <TableCell>
+                          <Badge variant={u.role === "admin" ? "default" : "secondary"} className="text-xs">
+                            {u.role === "admin" ? "Admin" : "Client"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {format(new Date(u.createdAt), "d MMM yyyy", { locale: fr })}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </TabsContent>
 

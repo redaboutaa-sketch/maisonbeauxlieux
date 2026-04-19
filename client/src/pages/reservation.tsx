@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,12 @@ export default function Reservation() {
   const [bookingType, setBookingType] = useState<string>("");
   const [startTime, setStartTime] = useState<string>("");
   const [notes, setNotes] = useState("");
+
+  const topRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
 
   const { data: spaces } = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
   const { data: trainings } = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
