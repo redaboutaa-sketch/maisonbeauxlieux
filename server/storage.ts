@@ -11,6 +11,7 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, data: Partial<Pick<User, "firstName" | "lastName" | "phone">>): Promise<User>;
   getAllUsers(): Promise<User[]>;
 
   getSpaces(): Promise<Space[]>;
@@ -51,6 +52,11 @@ export class DatabaseStorage implements IStorage {
   async createUser(user: InsertUser) {
     const [created] = await db.insert(users).values(user).returning();
     return created;
+  }
+
+  async updateUser(id: number, data: Partial<Pick<User, "firstName" | "lastName" | "phone">>) {
+    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return updated;
   }
 
   async getAllUsers() {

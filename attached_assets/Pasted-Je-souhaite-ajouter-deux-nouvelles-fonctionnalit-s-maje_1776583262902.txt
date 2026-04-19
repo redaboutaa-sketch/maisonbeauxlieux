@@ -1,0 +1,52 @@
+Je souhaite ajouter deux nouvelles fonctionnalités majeures : un espace client personnel et un tableau de bord administrateur.
+
+👤 FONCTIONNALITÉ 1 — Espace Client Personnel
+Chaque client doit pouvoir se connecter à son espace personnel sécurisé et y voir :
+Tableau de bord client
+	•	Récapitulatif des heures réservées : total d’heures réservées dans les espaces ateliers
+	•	Heures déjà consommées vs heures restantes (avec barre de progression visuelle)
+	•	Prochaines réservations : liste des réservations à venir avec date, heure, type d’espace, durée
+	•	Historique complet : toutes les réservations passées avec statut (consommée, annulée, en attente)
+	•	Formations suivies : liste des formations terminées avec date et attestation téléchargeable si applicable
+	•	Formations à venir : sessions inscrites avec possibilité d’annuler
+Actions disponibles pour le client
+	•	Annuler une réservation (avec respect d’un délai minimum configurable, ex. 48h)
+	•	Télécharger un récapitulatif PDF de ses réservations
+	•	Modifier ses informations personnelles (nom, email, téléphone)
+possibilité d’uploader des documents personnels utiles pour les démarches administratives (dossier spécifiques nommé par exemple Administratif)
+
+🛠️ FONCTIONNALITÉ 2 — Tableau de Bord Administrateur
+Une page admin protégée par identifiant/mot de passe dédié avec les sections suivantes :
+📅 Planning des espaces
+	•	Vue calendrier hebdomadaire et mensuelle de toutes les réservations d’espaces
+	•	Code couleur par type d’espace ou par client
+	•	Possibilité de cliquer sur un créneau pour voir les détails (client, durée, statut)
+	•	Détection visuelle des conflits ou créneaux non confirmés
+🎓 Planning des formations
+	•	Calendrier dédié aux sessions de formation
+	•	Nombre de participants inscrits par session vs capacité maximale
+	•	Liste des participants pour chaque formation
+	•	Statut de chaque session (confirmée, annulée, liste d’attente)
+❌ Gestion des annulations
+	•	Liste chronologique de toutes les annulations récentes
+	•	Détail : qui a annulé, quand, quel espace/formation, motif si renseigné
+	•	Statistiques : taux d’annulation par période, par type de prestation
+📊 Vue d’ensemble & statistiques
+	•	Nombre total de réservations actives
+	•	Taux d’occupation des espaces par semaine/mois
+	•	Dernières formations ajoutées avec statut de remplissage
+	•	Alertes : réservations sans confirmation, formations presque complètes
+⚙️ Actions admin
+	•	Ajouter / modifier / supprimer une réservation manuellement
+	•	Ajouter / modifier / supprimer une session de formation
+	•	Envoyer une notification email à un client (rappel, confirmation, annulation)
+	•	Exporter les données en CSV ou PDF
+
+🔐 Exigences techniques
+	•	Authentification : système de login sécurisé avec rôles (client / admin)
+	•	Base de données : stocker les utilisateurs, réservations, formations, annulations
+	•	Responsive : interface adaptée mobile et desktop
+	•	Design : cohérent avec l’univers de maisonbeauxlieux.com (tons doux, élégant, beauté)
+	•	Langue : français intégralement
+	•	Notifications : emails automatiques à la réservation, rappel 24h avant, confirmation d’annulation
+

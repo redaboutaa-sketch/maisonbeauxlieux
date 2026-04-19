@@ -23,8 +23,8 @@ A premium web application for Maison Beauxlieux — a beauty/aesthetics coworkin
 - **Public pages**: Home, Spaces listing/detail, Trainings listing/detail, Pricing, About, Contact form
 - **Auth**: Login/Register with session-based authentication
 - **Booking**: Multi-step reservation flow for spaces (hourly/half-day/full-day) and training sessions
-- **Client dashboard**: View bookings, cancel pending reservations
-- **Admin dashboard**: Overview stats, manage bookings/spaces/trainings/sessions/users/messages
+- **Client dashboard** (`/mon-compte`): Stats summary (spend, upcoming, hours), upcoming/history tabs, formation tracking, profile editing, print/PDF export
+- **Admin dashboard** (`/admin`): Enhanced stats + alerts, enriched bookings table (client+space/formation names), sessions with participant lists, cancellation stats, full booking management (confirm/cancel any)
 
 ## Database Schema
 - `users` — firstName, lastName, email, password, role (admin/client), phone

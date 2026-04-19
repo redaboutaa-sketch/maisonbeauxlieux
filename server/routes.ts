@@ -110,6 +110,21 @@ export async function registerRoutes(
     res.json({ id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, phone: user.phone, createdAt: user.createdAt });
   });
 
+  app.patch("/api/users/me", requireAuth, async (req, res) => {
+    try {
+      const { firstName, lastName, phone } = req.body;
+      const data: any = {};
+      if (firstName && typeof firstName === "string" && firstName.trim().length >= 2) data.firstName = firstName.trim();
+      if (lastName && typeof lastName === "string" && lastName.trim().length >= 2) data.lastName = lastName.trim();
+      if (phone !== undefined) data.phone = phone ? String(phone).trim() : null;
+      if (Object.keys(data).length === 0) return res.status(400).json({ message: "Aucune donnée à mettre à jour" });
+      const updated = await storage.updateUser(req.session.userId!, data);
+      res.json({ id: updated.id, firstName: updated.firstName, lastName: updated.lastName, email: updated.email, role: updated.role, phone: updated.phone });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
   app.get("/api/spaces", async (_req, res) => {
     const result = await storage.getSpaces();
     res.json(result);
@@ -233,13 +248,66 @@ export async function registerRoutes(
   });
 
   app.get("/api/admin/bookings", requireAdmin, async (_req, res) => {
-    const result = await storage.getBookings();
-    res.json(result);
+    const allBookings = await storage.getBookings();
+    const allUsers = await storage.getAllUsers();
+    const allSpaces = await storage.getSpaces();
+    const allTrainings = await storage.getTrainings();
+    const allSessions = await storage.getTrainingSessions();
+
+    const enriched = allBookings.map(b => {
+      const user = allUsers.find(u => u.id === b.userId);
+      const space = b.spaceId ? allSpaces.find(s => s.id === b.spaceId) : undefined;
+      let training = undefined;
+      if (b.trainingSessionId) {
+        const session = allSessions.find(s => s.id === b.trainingSessionId);
+        if (session) training = allTrainings.find(t => t.id === session.trainingId);
+      }
+      return {
+        ...b,
+        user: user ? { firstName: user.firstName, lastName: user.lastName, email: user.email } : undefined,
+        space,
+        training,
+      };
+    });
+
+    res.json(enriched);
+  });
+
+  app.get("/api/admin/sessions", requireAdmin, async (_req, res) => {
+    const allSessions = await storage.getTrainingSessions();
+    const allBookings = await storage.getBookings();
+    const allTrainings = await storage.getTrainings();
+    const allUsers = await storage.getAllUsers();
+
+    const enriched = allSessions.map(s => {
+      const training = allTrainings.find(t => t.id === s.trainingId);
+      const sessionBookings = allBookings.filter(b => b.trainingSessionId === s.id);
+      const participants = sessionBookings.map(b => {
+        const user = allUsers.find(u => u.id === b.userId);
+        return {
+          bookingId: b.id,
+          status: b.status,
+          user: user ? { firstName: user.firstName, lastName: user.lastName, email: user.email } : undefined,
+        };
+      });
+      return { ...s, training, participants, bookedCount: participants.filter(p => p.status !== "cancelled").length };
+    });
+
+    res.json(enriched.sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()));
   });
 
   app.patch("/api/admin/bookings/:id/confirm", requireAdmin, async (req, res) => {
     try {
       await storage.updateBookingStatus(parseInt(req.params.id), "confirmed");
+      res.json({ ok: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.patch("/api/admin/bookings/:id/cancel", requireAdmin, async (req, res) => {
+    try {
+      await storage.updateBookingStatus(parseInt(req.params.id), "cancelled");
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ message: e.message });
