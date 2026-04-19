@@ -387,7 +387,7 @@ export async function seed() {
       "Pratique sur modèle réel",
     ],
     price: "935.00",
-    cpfPrice: "2189.00",
+    cpfPrice: "3000.00",
     isActive: true,
   }).returning();
 
@@ -406,7 +406,7 @@ export async function seed() {
       "Pratique sur modèle",
     ],
     price: "550.00",
-    cpfPrice: "1419.00",
+    cpfPrice: "1290.00",
     isActive: true,
   }).returning();
 
@@ -425,7 +425,7 @@ export async function seed() {
       "Pratique intensive sur modèle",
     ],
     price: "935.00",
-    cpfPrice: "2190.00",
+    cpfPrice: "3000.00",
     isActive: true,
   }).returning();
 
@@ -444,7 +444,7 @@ export async function seed() {
       "Mise en pratique sur modèle",
     ],
     price: "680.00",
-    cpfPrice: "1490.00",
+    cpfPrice: "1990.00",
     isActive: true,
   }).returning();
 
@@ -463,7 +463,7 @@ export async function seed() {
       "Démonstration pratique",
     ],
     price: "715.00",
-    cpfPrice: "1420.00",
+    cpfPrice: "1290.00",
     isActive: true,
   }).returning();
 
@@ -482,7 +482,7 @@ export async function seed() {
       "Pratique intensive sur modèle",
     ],
     price: "800.00",
-    cpfPrice: "1419.00",
+    cpfPrice: "1290.00",
     isActive: true,
   }).returning();
 
@@ -501,7 +501,7 @@ export async function seed() {
       "Retouches, dépose et entretien",
     ],
     price: "800.00",
-    cpfPrice: "1490.00",
+    cpfPrice: "3000.00",
     isActive: true,
   }).returning();
 
@@ -521,7 +521,7 @@ export async function seed() {
       "Pratique intensive sur peau synthétique puis modèle",
     ],
     price: "925.00",
-    cpfPrice: "2240.00",
+    cpfPrice: "4000.00",
     isActive: true,
   }).returning();
 
@@ -540,7 +540,7 @@ export async function seed() {
       "Soins et produits adaptés",
     ],
     price: "690.00",
-    cpfPrice: "1690.00",
+    cpfPrice: "1290.00",
     isActive: true,
   }).returning();
 

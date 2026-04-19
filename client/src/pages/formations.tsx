@@ -218,53 +218,94 @@ export default function Formations() {
               </p>
             </div>
 
-            <div className="overflow-hidden border border-[#ece8e2] bg-white">
-              <table className="w-full" data-testid="table-calendar">
+            {/* Mobile cards */}
+            <div className="sm:hidden space-y-3" data-testid="table-calendar">
+              {upcomingSessions.map((session) => {
+                const seats = session.remainingSeats;
+                const seatClass = seats > 3
+                  ? "bg-green-50 text-green-700 border border-green-200"
+                  : seats > 0
+                  ? "bg-amber-50 text-amber-700 border border-amber-200"
+                  : "bg-red-50 text-red-700 border border-red-200";
+                return (
+                  <div
+                    key={session.id}
+                    className="border border-[#ece8e2] bg-white p-4 space-y-2"
+                    data-testid={`row-session-${session.id}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="font-semibold text-sm text-[#2c2c2c] uppercase tracking-wide leading-snug">
+                        {getTrainingTitle(session.trainingId)}
+                      </span>
+                      <span className={`shrink-0 inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${seatClass}`}>
+                        {seats > 0 ? `${seats} places` : "Complet"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-[#666]">
+                      {getTrainingDuration(session.trainingId) && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {getTrainingDuration(session.trainingId)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-sm font-medium text-[#2c2c2c]">
+                      <CalendarDays className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <span>{format(new Date(session.startDate), "dd/MM/yyyy", { locale: fr })}</span>
+                      <span className="text-[#aaa]">→</span>
+                      <span>{format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden sm:block overflow-hidden border border-[#ece8e2] bg-white">
+              <table className="w-full" data-testid="table-calendar-desktop">
                 <thead>
                   <tr className="bg-[#2c2c2c] text-white">
                     <th className="py-4 px-5 text-left text-[10px] font-semibold uppercase tracking-[0.2em]">Intitulé formation</th>
-                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] hidden sm:table-cell">Durée</th>
+                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Durée</th>
                     <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Date de début</th>
                     <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Date de fin</th>
-                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] hidden md:table-cell">Places</th>
+                    <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Places</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {upcomingSessions.map((session, i) => {
-                    return (
-                      <tr
-                        key={session.id}
-                        className={`border-b border-[#ece8e2] last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-[#faf8f5]"}`}
-                        data-testid={`row-session-${session.id}`}
-                      >
-                        <td className="py-4 px-5">
-                          <span className="font-semibold text-sm text-[#2c2c2c] uppercase tracking-wide">
-                            {getTrainingTitle(session.trainingId)}
-                          </span>
-                        </td>
-                        <td className="py-4 px-5 text-center text-sm text-[#666] hidden sm:table-cell">
-                          {getTrainingDuration(session.trainingId)}
-                        </td>
-                        <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
-                          {format(new Date(session.startDate), "dd/MM/yyyy", { locale: fr })}
-                        </td>
-                        <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
-                          {format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}
-                        </td>
-                        <td className="py-4 px-5 text-center hidden md:table-cell">
-                          <span className={`inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${
-                            session.remainingSeats > 3
-                              ? "bg-green-50 text-green-700 border border-green-200"
-                              : session.remainingSeats > 0
-                              ? "bg-amber-50 text-amber-700 border border-amber-200"
-                              : "bg-red-50 text-red-700 border border-red-200"
-                          }`}>
-                            {session.remainingSeats > 0 ? `${session.remainingSeats} places` : "Complet"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {upcomingSessions.map((session, i) => (
+                    <tr
+                      key={session.id}
+                      className={`border-b border-[#ece8e2] last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-[#faf8f5]"}`}
+                      data-testid={`row-session-${session.id}-desktop`}
+                    >
+                      <td className="py-4 px-5">
+                        <span className="font-semibold text-sm text-[#2c2c2c] uppercase tracking-wide">
+                          {getTrainingTitle(session.trainingId)}
+                        </span>
+                      </td>
+                      <td className="py-4 px-5 text-center text-sm text-[#666]">
+                        {getTrainingDuration(session.trainingId)}
+                      </td>
+                      <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
+                        {format(new Date(session.startDate), "dd/MM/yyyy", { locale: fr })}
+                      </td>
+                      <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
+                        {format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}
+                      </td>
+                      <td className="py-4 px-5 text-center">
+                        <span className={`inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${
+                          session.remainingSeats > 3
+                            ? "bg-green-50 text-green-700 border border-green-200"
+                            : session.remainingSeats > 0
+                            ? "bg-amber-50 text-amber-700 border border-amber-200"
+                            : "bg-red-50 text-red-700 border border-red-200"
+                        }`}>
+                          {session.remainingSeats > 0 ? `${session.remainingSeats} places` : "Complet"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
