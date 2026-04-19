@@ -19,6 +19,8 @@ import Connexion from "@/pages/connexion";
 import Reservation from "@/pages/reservation";
 import MonCompte from "@/pages/mon-compte";
 import Admin from "@/pages/admin";
+import Paiement from "@/pages/paiement";
+import PaiementSucces from "@/pages/paiement-succes";
 import NotFound from "@/pages/not-found";
 
 const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact"];
@@ -36,6 +38,8 @@ function Router() {
       <Route path="/contact" component={Contact} />
       <Route path="/connexion" component={Connexion} />
       <Route path="/reservation" component={Reservation} />
+      <Route path="/paiement" component={Paiement} />
+      <Route path="/paiement-succes" component={PaiementSucces} />
       <Route path="/mon-compte" component={MonCompte} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />

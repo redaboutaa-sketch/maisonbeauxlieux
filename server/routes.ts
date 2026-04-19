@@ -5,6 +5,8 @@ import bcrypt from "bcryptjs";
 import { storage } from "./storage";
 import { insertContactMessageSchema, registerSchema, loginSchema } from "@shared/schema";
 import { z } from "zod";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { WebhookHandlers } from "./webhookHandlers";
 
 declare module "express-session" {
   interface SessionData {
@@ -322,6 +324,169 @@ export async function registerRoutes(
   app.get("/api/admin/messages", requireAdmin, async (_req, res) => {
     const result = await storage.getContactMessages();
     res.json(result);
+  });
+
+  // — Stripe webhook (uses rawBody stored by express.json verify) —
+  app.post("/api/stripe/webhook", async (req: any, res) => {
+    const signature = req.headers["stripe-signature"];
+    if (!signature) return res.status(400).json({ error: "Missing stripe-signature" });
+    const sig = Array.isArray(signature) ? signature[0] : signature;
+    const rawBody = req.rawBody as Buffer;
+    try {
+      await WebhookHandlers.processWebhook(rawBody, sig);
+    } catch (err: any) {
+      console.error("Webhook processing error:", err.message);
+    }
+    res.json({ received: true });
+  });
+
+  // — Payment routes —
+  app.get("/api/payments/publishable-key", async (_req, res) => {
+    try {
+      const key = await getStripePublishableKey();
+      res.json({ key });
+    } catch (err: any) {
+      res.status(500).json({ message: "Stripe non configuré" });
+    }
+  });
+
+  app.get("/api/bookings/:id", requireAuth, async (req: any, res) => {
+    const booking = await storage.getBookingById(parseInt(req.params.id));
+    if (!booking || booking.userId !== req.session.userId) {
+      return res.status(404).json({ message: "Réservation introuvable" });
+    }
+    const allSpaces = await storage.getSpaces();
+    const allTrainings = await storage.getTrainings();
+    const allSessions = await storage.getTrainingSessions();
+    let space = undefined;
+    let training = undefined;
+    if (booking.spaceId) space = allSpaces.find(s => s.id === booking.spaceId);
+    if (booking.trainingSessionId) {
+      const sess = allSessions.find(s => s.id === booking.trainingSessionId);
+      if (sess) training = allTrainings.find(t => t.id === sess.trainingId);
+    }
+    res.json({ ...booking, space, training });
+  });
+
+  app.post("/api/payments/create-checkout", requireAuth, async (req: any, res) => {
+    try {
+      const { bookingId, paymentType } = req.body;
+      if (!bookingId || !["full", "deposit", "remaining"].includes(paymentType)) {
+        return res.status(400).json({ message: "Paramètres invalides" });
+      }
+
+      const booking = await storage.getBookingById(parseInt(bookingId));
+      if (!booking || booking.userId !== req.session.userId) {
+        return res.status(404).json({ message: "Réservation introuvable" });
+      }
+
+      const allSpaces = await storage.getSpaces();
+      const allTrainings = await storage.getTrainings();
+      const allSessions = await storage.getTrainingSessions();
+
+      let description = "Réservation — Maison Beauxlieux";
+      if (booking.spaceId) {
+        const space = allSpaces.find(s => s.id === booking.spaceId);
+        description = `${space?.name || "Espace"} — Maison Beauxlieux`;
+      } else if (booking.trainingSessionId) {
+        const sess = allSessions.find(s => s.id === booking.trainingSessionId);
+        if (sess) {
+          const training = allTrainings.find(t => t.id === sess.trainingId);
+          description = `Formation ${training?.title || "formation"} — Maison Beauxlieux`;
+        }
+      }
+
+      const totalAmount = parseFloat(booking.amount.toString());
+      let unitAmount: number;
+      let lineDescription: string;
+      let depositAmountStr: string | null = null;
+
+      if (paymentType === "full") {
+        unitAmount = Math.round(totalAmount * 100);
+        lineDescription = "Paiement intégral";
+      } else if (paymentType === "deposit") {
+        const deposit = Math.round(totalAmount * 0.20 * 100);
+        unitAmount = deposit;
+        depositAmountStr = (totalAmount * 0.20).toFixed(2);
+        lineDescription = `Acompte 20% — Solde restant : ${(totalAmount * 0.80).toFixed(2).replace('.', ',')} €`;
+      } else {
+        const alreadyPaid = parseFloat((booking.depositAmount || "0").toString());
+        unitAmount = Math.round((totalAmount - alreadyPaid) * 100);
+        lineDescription = "Solde restant à régler";
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        payment_method_types: ["card"],
+        line_items: [{
+          price_data: {
+            currency: "eur",
+            product_data: { name: description, description: lineDescription },
+            unit_amount: unitAmount,
+          },
+          quantity: 1,
+        }],
+        success_url: `${baseUrl}/paiement-succes?bookingId=${bookingId}&paymentType=${paymentType}&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/paiement?bookingId=${bookingId}`,
+        metadata: { bookingId: bookingId.toString(), paymentType },
+        locale: "fr",
+      });
+
+      await storage.updateBookingPayment(parseInt(bookingId), {
+        paymentType: paymentType === "remaining" ? booking.paymentType : paymentType,
+        depositAmount: depositAmountStr,
+        stripeSessionId: session.id,
+      });
+
+      res.json({ url: session.url });
+    } catch (err: any) {
+      console.error("Create checkout error:", err);
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/payments/verify", requireAuth, async (req: any, res) => {
+    try {
+      const { bookingId, sessionId, paymentType } = req.body;
+      const booking = await storage.getBookingById(parseInt(bookingId));
+      if (!booking || booking.userId !== req.session.userId) {
+        return res.status(404).json({ message: "Réservation introuvable" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+      if (session.payment_status === "paid") {
+        const totalAmount = parseFloat(booking.amount.toString());
+        const isDepositCompletion = paymentType === "remaining";
+        const isFull = paymentType === "full" || isDepositCompletion;
+
+        await storage.updateBookingPayment(parseInt(bookingId), {
+          paymentStatus: "paid",
+          status: "confirmed",
+          stripeSessionId: session.id,
+          stripePaymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : null,
+        });
+
+        res.json({
+          success: true,
+          paymentType: session.metadata?.paymentType || paymentType,
+          totalAmount,
+          depositAmount: booking.depositAmount ? parseFloat(booking.depositAmount.toString()) : null,
+          remainingAmount: paymentType === "deposit"
+            ? parseFloat((totalAmount * 0.80).toFixed(2))
+            : 0,
+        });
+      } else {
+        res.json({ success: false });
+      }
+    } catch (err: any) {
+      console.error("Verify payment error:", err);
+      res.status(500).json({ message: err.message });
+    }
   });
 
   return httpServer;

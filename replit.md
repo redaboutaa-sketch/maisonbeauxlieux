@@ -10,6 +10,7 @@ A premium web application for Maison Beauxlieux — a beauty/aesthetics coworkin
 - **Auth**: Session-based (express-session)
 - **State**: TanStack Query v5
 - **Forms**: react-hook-form + zod
+- **Payments**: Stripe (stripe@20.0.0 + stripe-replit-sync@1.0.0, Replit connector)
 
 ## Architecture
 - `client/src/pages/` — All page components (home, espaces, formations, tarifs, contact, etc.)
@@ -22,7 +23,8 @@ A premium web application for Maison Beauxlieux — a beauty/aesthetics coworkin
 ## Key Features
 - **Public pages**: Home, Spaces listing/detail, Trainings listing/detail, Pricing, About, Contact form
 - **Auth**: Login/Register with session-based authentication
-- **Booking**: Multi-step reservation flow for spaces (hourly/half-day/full-day) and training sessions
+- **Booking**: Multi-step reservation flow for spaces and training sessions → redirect to `/paiement` after booking
+- **Payments**: Stripe Checkout integration on `/paiement` (full payment or 20% deposit) + verification on `/paiement-succes`; deposit completion from success page or mon-compte
 - **Client dashboard** (`/mon-compte`): Stats summary (spend, upcoming, hours), upcoming/history tabs, formation tracking, profile editing, print/PDF export
 - **Admin dashboard** (`/admin`): Enhanced stats + alerts, enriched bookings table (client+space/formation names), sessions with participant lists, cancellation stats, full booking management (confirm/cancel any)
 

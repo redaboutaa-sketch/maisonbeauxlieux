@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { seed } from "./seed";
+import { getStripeSync } from "./stripeClient";
 
 const app = express();
 const httpServer = createServer(app);
@@ -60,9 +61,27 @@ app.use((req, res, next) => {
   next();
 });
 
+async function initStripe() {
+  try {
+    const { runMigrations } = await import('stripe-replit-sync');
+    await runMigrations({ databaseUrl: process.env.DATABASE_URL!, schema: 'stripe' });
+    const sync = await getStripeSync();
+    const domains = (process.env.REPLIT_DOMAINS || '').split(',').filter(Boolean);
+    if (domains.length > 0) {
+      const webhookUrl = `https://${domains[0]}/api/stripe/webhook`;
+      await sync.findOrCreateManagedWebhook(webhookUrl);
+    }
+    sync.syncBackfill().catch((err: any) => console.error('Stripe backfill error:', err));
+    log('Stripe initialized', 'stripe');
+  } catch (err: any) {
+    console.error('Stripe init error (non-fatal):', err.message);
+  }
+}
+
 (async () => {
   await seed().catch(e => console.error("Seed error:", e));
   await registerRoutes(httpServer, app);
+  initStripe().catch(e => console.error("Stripe init error:", e));
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

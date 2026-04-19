@@ -30,9 +30,18 @@ export interface IStorage {
   updateSessionSeats(id: number, remainingSeats: number): Promise<void>;
 
   getBookings(): Promise<Booking[]>;
+  getBookingById(id: number): Promise<Booking | undefined>;
   getBookingsByUserId(userId: number): Promise<Booking[]>;
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBookingStatus(id: number, status: string): Promise<void>;
+  updateBookingPayment(id: number, data: {
+    paymentStatus?: string;
+    status?: string;
+    paymentType?: string | null;
+    depositAmount?: string | null;
+    stripePaymentIntentId?: string | null;
+    stripeSessionId?: string | null;
+  }): Promise<void>;
 
   getContactMessages(): Promise<ContactMessage[]>;
   createContactMessage(message: InsertContactMessage): Promise<ContactMessage>;
@@ -122,6 +131,11 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(bookings).orderBy(desc(bookings.createdAt));
   }
 
+  async getBookingById(id: number) {
+    const [booking] = await db.select().from(bookings).where(eq(bookings.id, id));
+    return booking;
+  }
+
   async getBookingsByUserId(userId: number) {
     return db.select().from(bookings).where(eq(bookings.userId, userId)).orderBy(desc(bookings.createdAt));
   }
@@ -133,6 +147,26 @@ export class DatabaseStorage implements IStorage {
 
   async updateBookingStatus(id: number, status: string) {
     await db.update(bookings).set({ status: status as any }).where(eq(bookings.id, id));
+  }
+
+  async updateBookingPayment(id: number, data: {
+    paymentStatus?: string;
+    status?: string;
+    paymentType?: string | null;
+    depositAmount?: string | null;
+    stripePaymentIntentId?: string | null;
+    stripeSessionId?: string | null;
+  }) {
+    const updateData: any = {};
+    if (data.paymentStatus !== undefined) updateData.paymentStatus = data.paymentStatus;
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.paymentType !== undefined) updateData.paymentType = data.paymentType;
+    if (data.depositAmount !== undefined) updateData.depositAmount = data.depositAmount;
+    if (data.stripePaymentIntentId !== undefined) updateData.stripePaymentIntentId = data.stripePaymentIntentId;
+    if (data.stripeSessionId !== undefined) updateData.stripeSessionId = data.stripeSessionId;
+    if (Object.keys(updateData).length > 0) {
+      await db.update(bookings).set(updateData).where(eq(bookings.id, id));
+    }
   }
 
   async getContactMessages() {

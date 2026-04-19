@@ -102,11 +102,12 @@ export default function Reservation() {
         body.date = session?.startDate;
       }
 
-      await apiRequest("POST", "/api/bookings", body);
+      const res = await apiRequest("POST", "/api/bookings", body);
+      return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (booking: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
-      setStep(5);
+      setLocation(`/paiement?bookingId=${booking.id}`);
     },
     onError: (e: any) => {
       toast({ title: "Erreur", description: e.message || "Impossible de créer la réservation", variant: "destructive" });
@@ -460,7 +461,7 @@ export default function Reservation() {
                   disabled={!canProceed() || bookMutation.isPending}
                   data-testid="button-next-step"
                 >
-                  {step === 4 ? (bookMutation.isPending ? "Réservation..." : "Confirmer la réservation") : "Suivant"}
+                  {step === 4 ? (bookMutation.isPending ? "Chargement..." : "Procéder au paiement") : "Suivant"}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </div>
