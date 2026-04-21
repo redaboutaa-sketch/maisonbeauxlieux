@@ -334,6 +334,74 @@ export async function registerRoutes(
     res.json(result);
   });
 
+  // — Document upload routes —
+  const ALLOWED_MIME_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+  const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+  app.post("/api/documents", requireAuth, async (req: any, res) => {
+    try {
+      const { originalName, mimeType, fileSize, fileData, label } = req.body;
+      if (!originalName || !mimeType || !fileSize || !fileData) {
+        return res.status(400).json({ message: "Données manquantes" });
+      }
+      if (fileSize > MAX_FILE_SIZE) {
+        return res.status(400).json({ message: "Fichier trop volumineux (max 5 Mo)" });
+      }
+      if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
+        return res.status(400).json({ message: "Format non supporté (PDF, JPG, PNG, DOCX)" });
+      }
+      const doc = await storage.createDocument({
+        userId: req.session.userId!,
+        originalName: String(originalName).slice(0, 255),
+        mimeType,
+        fileSize: parseInt(fileSize),
+        fileData,
+        label: label || "Autre",
+      });
+      res.json({ id: doc.id, originalName: doc.originalName, fileSize: doc.fileSize, mimeType: doc.mimeType, label: doc.label, createdAt: doc.createdAt });
+    } catch (err: any) {
+      console.error("Upload error:", err);
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/documents", requireAuth, async (req: any, res) => {
+    const docs = await storage.getDocumentsByUserId(req.session.userId!);
+    res.json(docs);
+  });
+
+  app.get("/api/documents/:id/download", requireAuth, async (req: any, res) => {
+    try {
+      const doc = await storage.getDocumentById(parseInt(req.params.id));
+      if (!doc || doc.userId !== req.session.userId) {
+        return res.status(404).json({ message: "Document introuvable" });
+      }
+      const [header, base64Data] = doc.fileData.split(",");
+      const mimeType = header?.split(":")[1]?.split(";")[0] || doc.mimeType;
+      const buffer = Buffer.from(base64Data, "base64");
+      const encodedName = encodeURIComponent(doc.originalName);
+      res.setHeader("Content-Type", mimeType);
+      res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodedName}`);
+      res.send(buffer);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/documents/:id", requireAuth, async (req: any, res) => {
+    const doc = await storage.getDocumentById(parseInt(req.params.id));
+    if (!doc || doc.userId !== req.session.userId) {
+      return res.status(404).json({ message: "Document introuvable" });
+    }
+    await storage.deleteDocument(parseInt(req.params.id));
+    res.json({ ok: true });
+  });
+
+  app.get("/api/admin/documents", requireAdmin, async (_req, res) => {
+    const docs = await storage.getAllDocumentsWithUsers();
+    res.json(docs);
+  });
+
   // — Stripe webhook (uses rawBody stored by express.json verify) —
   app.post("/api/stripe/webhook", async (req: any, res) => {
     const signature = req.headers["stripe-signature"];

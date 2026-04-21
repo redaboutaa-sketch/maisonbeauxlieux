@@ -1,10 +1,11 @@
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
 import {
-  users, spaces, trainings, trainingSessions, bookings, contactMessages,
+  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents,
   type User, type InsertUser, type Space, type InsertSpace,
   type Training, type InsertTraining, type TrainingSession, type InsertTrainingSession,
   type Booking, type InsertBooking, type ContactMessage, type InsertContactMessage,
+  type Document, type InsertDocument,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -45,6 +46,12 @@ export interface IStorage {
 
   getContactMessages(): Promise<ContactMessage[]>;
   createContactMessage(message: InsertContactMessage): Promise<ContactMessage>;
+
+  getDocumentsByUserId(userId: number): Promise<Omit<Document, "fileData">[]>;
+  getDocumentById(id: number): Promise<Document | undefined>;
+  getAllDocumentsWithUsers(): Promise<(Omit<Document, "fileData"> & { user: Pick<User, "firstName" | "lastName" | "email"> })[]>;
+  createDocument(doc: InsertDocument): Promise<Document>;
+  deleteDocument(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -176,6 +183,42 @@ export class DatabaseStorage implements IStorage {
   async createContactMessage(message: InsertContactMessage) {
     const [created] = await db.insert(contactMessages).values(message).returning();
     return created;
+  }
+
+  async getDocumentsByUserId(userId: number) {
+    const rows = await db
+      .select({ id: documents.id, userId: documents.userId, originalName: documents.originalName, fileSize: documents.fileSize, mimeType: documents.mimeType, label: documents.label, createdAt: documents.createdAt })
+      .from(documents)
+      .where(eq(documents.userId, userId))
+      .orderBy(desc(documents.createdAt));
+    return rows;
+  }
+
+  async getDocumentById(id: number) {
+    const [doc] = await db.select().from(documents).where(eq(documents.id, id));
+    return doc;
+  }
+
+  async getAllDocumentsWithUsers() {
+    const rows = await db
+      .select({
+        id: documents.id, userId: documents.userId, originalName: documents.originalName,
+        fileSize: documents.fileSize, mimeType: documents.mimeType, label: documents.label, createdAt: documents.createdAt,
+        user: { firstName: users.firstName, lastName: users.lastName, email: users.email },
+      })
+      .from(documents)
+      .innerJoin(users, eq(documents.userId, users.id))
+      .orderBy(desc(documents.createdAt));
+    return rows;
+  }
+
+  async createDocument(doc: InsertDocument) {
+    const [created] = await db.insert(documents).values(doc).returning();
+    return created;
+  }
+
+  async deleteDocument(id: number) {
+    await db.delete(documents).where(eq(documents.id, id));
   }
 }
 
