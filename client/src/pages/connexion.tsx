@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,7 +28,7 @@ const registerSchema = z.object({
 export default function Connexion() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { login, register } = useAuth();
+  const { login, register, user, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
@@ -40,6 +40,12 @@ export default function Connexion() {
     resolver: zodResolver(registerSchema),
     defaultValues: { firstName: "", lastName: "", email: "", password: "", phone: "" },
   });
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      setLocation("/mon-compte");
+    }
+  }, [user, isLoading]);
 
   async function handleLogin(data: z.infer<typeof loginSchema>) {
     setLoading(true);
