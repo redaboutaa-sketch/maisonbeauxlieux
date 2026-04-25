@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { storage } from "./storage";
 import { insertContactMessageSchema, registerSchema, loginSchema } from "@shared/schema";
 import { z } from "zod";
@@ -107,6 +108,45 @@ export async function registerRoutes(
   app.post("/api/auth/logout", (req, res) => {
     req.session.destroy(() => {});
     res.json({ ok: true });
+  });
+
+  app.post("/api/auth/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email || typeof email !== "string") return res.status(400).json({ message: "Email requis" });
+      const user = await storage.getUserByEmail(email.toLowerCase().trim());
+      if (!user) {
+        return res.json({ message: "Si ce compte existe, un lien a été généré.", resetUrl: null });
+      }
+      await storage.invalidatePreviousResetTokens(user.id);
+      const token = crypto.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      await storage.createPasswordResetToken(user.id, token, expiresAt);
+      const baseUrl = req.headers.origin || `${req.protocol}://${req.get("host")}`;
+      const resetUrl = `${baseUrl}/reinitialiser-mot-de-passe?token=${token}`;
+      res.json({ message: "Lien de réinitialisation généré.", resetUrl });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password || password.length < 6) {
+        return res.status(400).json({ message: "Token et mot de passe requis (min. 6 caractères)" });
+      }
+      const record = await storage.getPasswordResetToken(String(token));
+      if (!record) return res.status(400).json({ message: "Lien invalide ou expiré" });
+      if (record.usedAt) return res.status(400).json({ message: "Ce lien a déjà été utilisé" });
+      if (new Date() > record.expiresAt) return res.status(400).json({ message: "Ce lien a expiré (validité : 1 heure)" });
+      const hash = await bcrypt.hash(password, 10);
+      await storage.updateUser(record.userId, { password: hash });
+      await storage.markPasswordResetTokenUsed(record.id);
+      res.json({ message: "Mot de passe mis à jour avec succès" });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
   });
 
   app.get("/api/auth/me", async (req, res) => {

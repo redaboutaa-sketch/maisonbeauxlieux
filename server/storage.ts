@@ -1,7 +1,7 @@
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, isNull } from "drizzle-orm";
 import {
-  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents,
+  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens,
   type User, type InsertUser, type Space, type InsertSpace,
   type Training, type InsertTraining, type TrainingSession, type InsertTrainingSession,
   type Booking, type InsertBooking, type ContactMessage, type InsertContactMessage,
@@ -12,7 +12,7 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-  updateUser(id: number, data: Partial<Pick<User, "firstName" | "lastName" | "phone">>): Promise<User>;
+  updateUser(id: number, data: Partial<Pick<User, "firstName" | "lastName" | "phone" | "password">>): Promise<User>;
   getAllUsers(): Promise<User[]>;
 
   getSpaces(): Promise<Space[]>;
@@ -47,6 +47,11 @@ export interface IStorage {
   getContactMessages(): Promise<ContactMessage[]>;
   createContactMessage(message: InsertContactMessage): Promise<ContactMessage>;
 
+  createPasswordResetToken(userId: number, token: string, expiresAt: Date): Promise<void>;
+  getPasswordResetToken(token: string): Promise<{ id: number; userId: number; expiresAt: Date; usedAt: Date | null } | undefined>;
+  markPasswordResetTokenUsed(id: number): Promise<void>;
+  invalidatePreviousResetTokens(userId: number): Promise<void>;
+
   getDocumentsByUserId(userId: number): Promise<Omit<Document, "fileData">[]>;
   getDocumentById(id: number): Promise<Document | undefined>;
   getAllDocumentsWithUsers(): Promise<(Omit<Document, "fileData"> & { user: Pick<User, "firstName" | "lastName" | "email"> })[]>;
@@ -70,7 +75,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateUser(id: number, data: Partial<Pick<User, "firstName" | "lastName" | "phone">>) {
+  async updateUser(id: number, data: Partial<Pick<User, "firstName" | "lastName" | "phone" | "password">>) {
     const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
     return updated;
   }
@@ -183,6 +188,28 @@ export class DatabaseStorage implements IStorage {
   async createContactMessage(message: InsertContactMessage) {
     const [created] = await db.insert(contactMessages).values(message).returning();
     return created;
+  }
+
+  async createPasswordResetToken(userId: number, token: string, expiresAt: Date) {
+    await db.insert(passwordResetTokens).values({ userId, token, expiresAt });
+  }
+
+  async getPasswordResetToken(token: string) {
+    const [row] = await db.select({
+      id: passwordResetTokens.id, userId: passwordResetTokens.userId,
+      expiresAt: passwordResetTokens.expiresAt, usedAt: passwordResetTokens.usedAt,
+    }).from(passwordResetTokens).where(eq(passwordResetTokens.token, token));
+    return row;
+  }
+
+  async markPasswordResetTokenUsed(id: number) {
+    await db.update(passwordResetTokens).set({ usedAt: new Date() }).where(eq(passwordResetTokens.id, id));
+  }
+
+  async invalidatePreviousResetTokens(userId: number) {
+    await db.update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)));
   }
 
   async getDocumentsByUserId(userId: number) {
