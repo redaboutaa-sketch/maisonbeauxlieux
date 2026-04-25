@@ -97,6 +97,19 @@ export const contactMessages = pgTable("contact_messages", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const signatures = pgTable("signatures", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").notNull().unique(),
+  denomination: text("denomination").notNull(),
+  statutJuridique: text("statut_juridique").notNull(),
+  siret: text("siret").notNull(),
+  adressePro: text("adresse_pro").notNull(),
+  signatoryName: text("signatory_name").notNull(),
+  contractSignedAt: timestamp("contract_signed_at").notNull(),
+  rulesSignedAt: timestamp("rules_signed_at").notNull(),
+  ipAddress: text("ip_address"),
+});
+
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   userId: integer("user_id").notNull(),
@@ -152,3 +165,4 @@ export type ContactMessage = typeof contactMessages.$inferSelect;
 export type InsertContactMessage = z.infer<typeof insertContactMessageSchema>;
 export type Document = typeof documents.$inferSelect;
 export type InsertDocument = z.infer<typeof insertDocumentSchema>;
+export type Signature = typeof signatures.$inferSelect;

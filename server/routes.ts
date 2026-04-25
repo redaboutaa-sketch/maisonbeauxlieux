@@ -374,6 +374,47 @@ export async function registerRoutes(
     res.json(result);
   });
 
+  // — Signatures —
+  app.get("/api/signatures/my", requireAuth, async (req: any, res) => {
+    const sig = await storage.getUserSignature(req.session.userId!);
+    if (!sig) return res.json(null);
+    const { ipAddress, ...rest } = sig;
+    res.json(rest);
+  });
+
+  app.post("/api/signatures", requireAuth, async (req: any, res) => {
+    try {
+      const { denomination, statutJuridique, siret, adressePro, signatoryName } = req.body;
+      if (!denomination || !statutJuridique || !siret || !adressePro || !signatoryName) {
+        return res.status(400).json({ message: "Tous les champs sont requis" });
+      }
+      const existing = await storage.getUserSignature(req.session.userId!);
+      if (existing) return res.status(409).json({ message: "Documents déjà signés" });
+      const now = new Date();
+      const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
+      const sig = await storage.createSignature({
+        userId: req.session.userId!,
+        denomination: String(denomination).trim(),
+        statutJuridique: String(statutJuridique).trim(),
+        siret: String(siret).trim(),
+        adressePro: String(adressePro).trim(),
+        signatoryName: String(signatoryName).trim(),
+        contractSignedAt: now,
+        rulesSignedAt: now,
+        ipAddress: ip,
+      });
+      const { ipAddress: _ip, ...rest } = sig;
+      res.json(rest);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.get("/api/admin/signatures", requireAdmin, async (_req, res) => {
+    const sigs = await storage.getAllSignatures();
+    res.json(sigs);
+  });
+
   // — Document upload routes —
   const ALLOWED_MIME_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
   const MAX_FILE_SIZE = 5 * 1024 * 1024;

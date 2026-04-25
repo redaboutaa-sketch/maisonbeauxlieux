@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   LayoutDashboard, Building2, GraduationCap, CalendarDays, Users, MessageSquare,
   TrendingUp, LogOut, CheckCircle2, XCircle, AlertTriangle, ChevronDown, ChevronUp,
-  UserCheck, Clock, BarChart3,
+  UserCheck, Clock, BarChart3, PenLine,
 } from "lucide-react";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -619,6 +619,12 @@ export default function Admin() {
     enabled: user?.role === "admin",
   });
 
+  type AdminSig = { id: number; userId: number; denomination: string; statutJuridique: string; siret: string; adressePro: string; signatoryName: string; contractSignedAt: string; rulesSignedAt: string; user: { firstName: string; lastName: string; email: string } };
+  const { data: sigs = [] } = useQuery<AdminSig[]>({
+    queryKey: ["/api/admin/signatures"],
+    enabled: user?.role === "admin",
+  });
+
   const confirmMutation = useMutation({
     mutationFn: async (id: number) => {
       await apiRequest("PATCH", `/api/admin/bookings/${id}/confirm`);
@@ -722,6 +728,10 @@ export default function Admin() {
           <TabsTrigger value="messages" data-testid="tab-admin-messages">
             <MessageSquare className="mr-1.5 h-4 w-4" />
             Messages ({messages.length})
+          </TabsTrigger>
+          <TabsTrigger value="signatures" data-testid="tab-admin-signatures">
+            <PenLine className="mr-1.5 h-4 w-4" />
+            Signatures ({sigs.length})
           </TabsTrigger>
         </TabsList>
 
@@ -898,6 +908,63 @@ export default function Admin() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="signatures">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-bold text-foreground">Signatures électroniques</h2>
+              <Badge variant="outline">{sigs.length} professionnel{sigs.length > 1 ? "s" : ""}</Badge>
+            </div>
+            {sigs.length === 0 ? (
+              <Card className="border-0 shadow-sm">
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  Aucun document signé pour le moment.
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="border-0 shadow-sm">
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Professionnel</TableHead>
+                        <TableHead>Dénomination</TableHead>
+                        <TableHead>Statut juridique</TableHead>
+                        <TableHead>SIRET</TableHead>
+                        <TableHead>Signataire</TableHead>
+                        <TableHead>Date de signature</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sigs.map(sig => (
+                        <TableRow key={sig.id} data-testid={`row-signature-${sig.id}`}>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium text-foreground text-sm">{sig.user.firstName} {sig.user.lastName}</p>
+                              <p className="text-xs text-muted-foreground">{sig.user.email}</p>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm">{sig.denomination}</TableCell>
+                          <TableCell className="text-sm">{sig.statutJuridique}</TableCell>
+                          <TableCell className="text-sm font-mono">{sig.siret}</TableCell>
+                          <TableCell className="text-sm italic">{sig.signatoryName}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                              <span className="text-sm text-foreground">
+                                {format(new Date(sig.contractSignedAt), "d MMM yyyy HH:mm", { locale: fr })}
+                              </span>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            )}
+          </div>
         </TabsContent>
       </Tabs>
     </div>

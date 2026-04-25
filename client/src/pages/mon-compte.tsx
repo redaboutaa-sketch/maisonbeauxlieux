@@ -16,8 +16,9 @@ import {
   CalendarDays, GraduationCap, User, LogOut, Building2, XCircle,
   TrendingUp, Clock, CheckCircle2, Edit2, Save, X, Printer,
   CalendarClock, History, ShieldCheck, Upload, FileText, Trash2,
-  Download, FilePlus, Loader2,
+  Download, FilePlus, Loader2, PenLine,
 } from "lucide-react";
+import { SigningModal } from "@/components/signing-modal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -241,6 +242,77 @@ function formatFileSize(bytes: number): string {
 const DOCUMENT_LABELS = ["Devis signé", "Financement CPF", "Prise en charge OPCO", "FAFCEA", "AIF", "Pièce d'identité", "Diplôme / Certification", "Autre"] as const;
 
 type DocumentMeta = { id: number; userId: number; originalName: string; fileSize: number; mimeType: string; label: string; createdAt: string };
+
+function SignatureStatusSection() {
+  const { user } = useAuth();
+  const [showModal, setShowModal] = useState(false);
+  const { data: signature, isLoading } = useQuery<{ id: number; contractSignedAt: string; rulesSignedAt: string; signatoryName: string; denomination: string } | null>({
+    queryKey: ["/api/signatures/my"],
+    enabled: !!user,
+  });
+
+  if (!user) return null;
+
+  return (
+    <>
+      <Card className="border-0 shadow-md" data-testid="section-signature">
+        <CardContent className="p-6 space-y-4">
+          <h3 className="font-semibold text-foreground flex items-center gap-2">
+            <PenLine className="h-4 w-4 text-primary" />
+            Documents contractuels
+          </h3>
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-64" />
+            </div>
+          ) : signature ? (
+            <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-green-700 dark:text-green-400 font-medium">
+                <CheckCircle2 className="h-4 w-4" />
+                Documents signés électroniquement
+              </div>
+              <p className="text-sm text-green-700 dark:text-green-400">
+                Signé par <strong>{signature.signatoryName}</strong> ({signature.denomination})
+              </p>
+              <p className="text-xs text-green-600 dark:text-green-500">
+                Le {format(new Date(signature.contractSignedAt), "d MMMM yyyy 'à' HH:mm", { locale: fr })}
+              </p>
+              <p className="text-xs text-green-600 dark:text-green-500 mt-1">
+                Contrat de mise à disposition · Règlement intérieur prestataires
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 p-4 space-y-3">
+              <p className="text-sm text-amber-800 dark:text-amber-300 font-medium">
+                Documents contractuels non signés
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                La signature de votre contrat et du règlement intérieur est obligatoire pour utiliser les espaces de coworking.
+              </p>
+              <Button size="sm" onClick={() => setShowModal(true)} data-testid="button-open-signing">
+                <PenLine className="h-3.5 w-3.5 mr-1.5" />
+                Signer les documents
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {showModal && (
+        <SigningModal
+          open={showModal}
+          user={{ firstName: user.firstName, lastName: user.lastName }}
+          onSigned={() => {
+            setShowModal(false);
+            queryClient.invalidateQueries({ queryKey: ["/api/signatures/my"] });
+          }}
+          onClose={() => setShowModal(false)}
+        />
+      )}
+    </>
+  );
+}
 
 function DocumentUploadSection() {
   const { toast } = useToast();
@@ -765,6 +837,9 @@ export default function MonCompte() {
             {editingProfile && (
               <ProfileEditor user={user} onClose={() => setEditingProfile(false)} />
             )}
+
+            {/* Signature status */}
+            <SignatureStatusSection />
 
             {/* Documents section */}
             <DocumentUploadSection />

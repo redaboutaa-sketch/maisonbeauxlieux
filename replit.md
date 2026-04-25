@@ -25,12 +25,14 @@ A premium web application for Maison Beauxlieux — a beauty/aesthetics coworkin
 - **Auth**: Login/Register with session-based authentication
 - **Booking**: Multi-step reservation flow for spaces and training sessions → redirect to `/paiement` after booking
 - **Payments**: Stripe Checkout integration on `/paiement` (full payment or 20% deposit) + verification on `/paiement-succes`; deposit completion from success page or mon-compte
-- **Client dashboard** (`/mon-compte`): Stats summary (spend, upcoming, hours), upcoming/history tabs, formation tracking, profile editing, print/PDF export, document upload (Dossier administratif — PDF/JPG/PNG/DOCX up to 5 MB, stored as base64 in PostgreSQL)
-- **Admin dashboard** (`/admin`): Enhanced stats + alerts, enriched bookings table (client+space/formation names), sessions with participant lists, cancellation stats, full booking management (confirm/cancel any)
+- **Client dashboard** (`/mon-compte`): Stats summary (spend, upcoming, hours), upcoming/history tabs, formation tracking, profile editing, print/PDF export, document upload (Dossier administratif — PDF/JPG/PNG/DOCX up to 5 MB, stored as base64 in PostgreSQL), contractual document signature status + signing modal
+- **Contractual signing flow** (`signing-modal.tsx`): 4-step modal (Informations → Contrat 21 articles → Règlement intérieur 15 articles → Signature électronique). Required once per user before booking a space. Signature stored in `signatures` table with IP, date, denomination, SIRET, statut juridique.
+- **Admin dashboard** (`/admin`): Enhanced stats + alerts, enriched bookings table (client+space/formation names), sessions with participant lists, cancellation stats, full booking management (confirm/cancel any), Signatures tab showing all signed documents with user/pro info
 
 ## Database Schema
-- `documents` — userId, originalName, fileSize, mimeType, fileData (base64 data URL), label, createdAt
 - `users` — firstName, lastName, email, password, role (admin/client), phone
+- `signatures` — userId (UNIQUE), denomination, statutJuridique, siret, adressePro, signatoryName, contractSignedAt, rulesSignedAt, ipAddress
+- `documents` — userId, originalName, fileSize, mimeType, fileData (base64 data URL), label, createdAt
 - `spaces` — name, slug, description, surface, capacity, pricing, equipment, usageTypes
 - `trainings` — title, slug, description, duration, audience, program, price
 - `training_sessions` — trainingId, startDate, endDate, capacity, remainingSeats, status

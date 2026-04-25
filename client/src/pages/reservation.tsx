@@ -10,10 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { ArrowRight, CalendarDays, Building2, GraduationCap, CheckCircle2, Clock } from "lucide-react";
+import { ArrowRight, CalendarDays, Building2, GraduationCap, CheckCircle2, Clock, PenLine, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Space, Training, TrainingSession } from "@shared/schema";
+import { SigningModal } from "@/components/signing-modal";
 
 type BookingMode = "space" | "training";
 
@@ -41,6 +42,7 @@ export default function Reservation() {
   const [bookingType, setBookingType] = useState<string>("");
   const [startTime, setStartTime] = useState<string>("");
   const [notes, setNotes] = useState("");
+  const [showSigningModal, setShowSigningModal] = useState(false);
 
   const topRef = useRef<HTMLDivElement>(null);
 
@@ -50,6 +52,10 @@ export default function Reservation() {
 
   const { data: spaces } = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
   const { data: trainings } = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
+  const { data: signature } = useQuery<{ id: number; contractSignedAt: string; signatoryName: string } | null>({
+    queryKey: ["/api/signatures/my"],
+    enabled: !!user,
+  });
   const { data: sessions } = useQuery<TrainingSession[]>({
     queryKey: ["/api/training-sessions"],
   });
@@ -145,6 +151,11 @@ export default function Reservation() {
         return;
       }
       setStep(4);
+      return;
+    }
+    // For space bookings: require contract signing before step 4
+    if (mode === "space" && step === 3 && !signature) {
+      setShowSigningModal(true);
       return;
     }
     setStep(s => s + 1);
@@ -446,6 +457,17 @@ export default function Reservation() {
                     <span className="text-xl font-bold text-primary">{getPrice()}€</span>
                   </div>
                 </div>
+                {mode === "space" && signature && (
+                  <div className="mt-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 px-4 py-3">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-green-600 dark:text-green-400" />
+                    <div>
+                      <p className="text-sm font-medium text-green-800 dark:text-green-300">Documents contractuels signés</p>
+                      <p className="text-xs text-green-700 dark:text-green-400">
+                        Signé par {signature.signatoryName} le {format(new Date(signature.contractSignedAt), "d MMMM yyyy", { locale: fr })}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -469,6 +491,18 @@ export default function Reservation() {
           </CardContent>
         </Card>
       </section>
+
+      {user && showSigningModal && (
+        <SigningModal
+          open={showSigningModal}
+          user={{ firstName: user.firstName, lastName: user.lastName }}
+          onSigned={() => {
+            setShowSigningModal(false);
+            setStep(4);
+          }}
+          onClose={() => setShowSigningModal(false)}
+        />
+      )}
     </div>
   );
 }

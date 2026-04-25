@@ -1,11 +1,11 @@
 import { db } from "./db";
 import { eq, desc, and, isNull } from "drizzle-orm";
 import {
-  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens,
+  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens, signatures,
   type User, type InsertUser, type Space, type InsertSpace,
   type Training, type InsertTraining, type TrainingSession, type InsertTrainingSession,
   type Booking, type InsertBooking, type ContactMessage, type InsertContactMessage,
-  type Document, type InsertDocument,
+  type Document, type InsertDocument, type Signature,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -46,6 +46,10 @@ export interface IStorage {
 
   getContactMessages(): Promise<ContactMessage[]>;
   createContactMessage(message: InsertContactMessage): Promise<ContactMessage>;
+
+  getUserSignature(userId: number): Promise<Signature | undefined>;
+  createSignature(data: Omit<Signature, "id">): Promise<Signature>;
+  getAllSignatures(): Promise<(Signature & { user: Pick<User, "firstName" | "lastName" | "email"> })[]>;
 
   createPasswordResetToken(userId: number, token: string, expiresAt: Date): Promise<void>;
   getPasswordResetToken(token: string): Promise<{ id: number; userId: number; expiresAt: Date; usedAt: Date | null } | undefined>;
@@ -188,6 +192,28 @@ export class DatabaseStorage implements IStorage {
   async createContactMessage(message: InsertContactMessage) {
     const [created] = await db.insert(contactMessages).values(message).returning();
     return created;
+  }
+
+  async getUserSignature(userId: number) {
+    const [row] = await db.select().from(signatures).where(eq(signatures.userId, userId));
+    return row;
+  }
+
+  async createSignature(data: Omit<Signature, "id">) {
+    const [created] = await db.insert(signatures).values(data).returning();
+    return created;
+  }
+
+  async getAllSignatures() {
+    return db.select({
+      id: signatures.id, userId: signatures.userId,
+      denomination: signatures.denomination, statutJuridique: signatures.statutJuridique,
+      siret: signatures.siret, adressePro: signatures.adressePro,
+      signatoryName: signatures.signatoryName,
+      contractSignedAt: signatures.contractSignedAt, rulesSignedAt: signatures.rulesSignedAt,
+      ipAddress: signatures.ipAddress,
+      user: { firstName: users.firstName, lastName: users.lastName, email: users.email },
+    }).from(signatures).innerJoin(users, eq(signatures.userId, users.id)).orderBy(desc(signatures.contractSignedAt));
   }
 
   async createPasswordResetToken(userId: number, token: string, expiresAt: Date) {
