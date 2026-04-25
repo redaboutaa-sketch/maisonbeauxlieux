@@ -213,7 +213,10 @@ export async function registerRoutes(
     try {
       const { bookingType, spaceId, trainingSessionId, date, startTime, endTime, amount, notes } = req.body;
 
-      if (!bookingType || !date || !amount) {
+      const FORFAIT_TYPES = ["forfait_10h", "forfait_30h", "forfait_60h", "forfait_90h"];
+      const isForfaitType = FORFAIT_TYPES.includes(bookingType);
+
+      if (!bookingType || (!isForfaitType && !date) || !amount) {
         return res.status(400).json({ message: "Données de réservation incomplètes" });
       }
 
@@ -230,7 +233,7 @@ export async function registerRoutes(
         spaceId: spaceId || null,
         trainingSessionId: trainingSessionId || null,
         bookingType,
-        date: new Date(date),
+        date: date ? new Date(date) : null,
         startTime: startTime || null,
         endTime: endTime || null,
         amount,

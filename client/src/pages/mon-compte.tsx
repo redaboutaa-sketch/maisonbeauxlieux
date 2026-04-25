@@ -82,7 +82,7 @@ function BookingCard({
     onCancel &&
     booking.status !== "cancelled" &&
     booking.status !== "refunded" &&
-    isFuture(new Date(booking.date));
+    (!booking.date || isFuture(new Date(booking.date)));
 
   const isTraining = !!booking.trainingSessionId;
   const label = isTraining
@@ -103,9 +103,11 @@ function BookingCard({
           <div>
             <h4 className="font-medium text-foreground text-sm">{label}</h4>
             <div className="flex flex-wrap items-center gap-2 mt-0.5">
-              <span className="text-xs text-muted-foreground">
-                {format(new Date(booking.date), "d MMM yyyy", { locale: fr })}
-              </span>
+              {booking.date && (
+                <span className="text-xs text-muted-foreground">
+                  {format(new Date(booking.date), "d MMM yyyy", { locale: fr })}
+                </span>
+              )}
               {booking.startTime && (
                 <span className="text-xs text-muted-foreground">
                   {booking.startTime}{booking.endTime ? ` – ${booking.endTime}` : ""}
@@ -534,14 +536,16 @@ export default function MonCompte() {
   const now = new Date();
   const spaceBookings = (bookings || []).filter(b => !!b.spaceId);
   const trainingBookings = (bookings || []).filter(b => !!b.trainingSessionId);
+  // Forfait bookings have no date — they are shown in the Forfaits tab
+  const nonForfaitSpaceBookings = spaceBookings.filter(b => !isForfait(b.bookingType) && !!b.date);
 
-  const upcomingSpace = spaceBookings
-    .filter(b => isFuture(new Date(b.date)) && b.status !== "cancelled")
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const upcomingSpace = nonForfaitSpaceBookings
+    .filter(b => isFuture(new Date(b.date!)) && b.status !== "cancelled")
+    .sort((a, b) => new Date(a.date!).getTime() - new Date(b.date!).getTime());
 
-  const pastSpace = spaceBookings
-    .filter(b => isPast(new Date(b.date)) || b.status === "cancelled")
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const pastSpace = nonForfaitSpaceBookings
+    .filter(b => isPast(new Date(b.date!)) || b.status === "cancelled")
+    .sort((a, b) => new Date(b.date!).getTime() - new Date(a.date!).getTime());
 
   const upcomingTraining = trainingBookings
     .filter(b => isFuture(new Date(b.date)) && b.status !== "cancelled")
@@ -982,10 +986,11 @@ export default function MonCompte() {
             </thead>
             <tbody>
               {[...(bookings || [])]
-                .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                .filter(b => !!b.date)
+                .sort((a, b) => new Date(b.date!).getTime() - new Date(a.date!).getTime())
                 .map(b => (
                   <tr key={b.id} className="border-b">
-                    <td className="py-2 pr-4">{format(new Date(b.date), "d MMM yyyy", { locale: fr })}</td>
+                    <td className="py-2 pr-4">{format(new Date(b.date!), "d MMM yyyy", { locale: fr })}</td>
                     <td className="py-2 pr-4">
                       {b.trainingSessionId ? (b.training?.title || "Formation") : (b.space?.name || "Espace")}
                     </td>

@@ -90,6 +90,7 @@ function DashboardOverview({
   const now = new Date();
 
   const thisMonth = bookings.filter(b => {
+    if (!b.date) return false;
     const d = new Date(b.date);
     return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   });
@@ -105,8 +106,8 @@ function DashboardOverview({
     : 0;
 
   const upcomingBookings = bookings
-    .filter(b => isFuture(new Date(b.date)) && b.status !== "cancelled")
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .filter(b => !!b.date && isFuture(new Date(b.date)) && b.status !== "cancelled")
+    .sort((a, b) => new Date(a.date!).getTime() - new Date(b.date!).getTime())
     .slice(0, 5);
 
   const nearlyFullSessions = sessions.filter(
@@ -180,7 +181,7 @@ function DashboardOverview({
                     <CalendarDays className="h-4 w-4 text-primary shrink-0" />
                     <div>
                       <span className="text-sm font-medium">
-                        {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                        {b.date ? format(new Date(b.date), "d MMM yyyy", { locale: fr }) : "Forfait"}
                         {b.startTime ? ` · ${b.startTime}` : ""}
                       </span>
                       <p className="text-xs text-muted-foreground">
@@ -267,7 +268,7 @@ function BookingsTable({
                 <div>
                   <p className="text-sm text-foreground">{b.space?.name || b.training?.title || "—"}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                    {b.date ? format(new Date(b.date), "d MMM yyyy", { locale: fr }) : "Forfait"}
                     {b.startTime ? ` · ${b.startTime}` : ""}
                     {" · "}
                     <span>{bookingTypeLabel(b.bookingType)}</span>
@@ -316,7 +317,7 @@ function BookingsTable({
               <TableRow key={b.id} data-testid={`row-booking-${b.id}-desktop`}>
                 <TableCell className="font-mono text-xs text-muted-foreground">#{b.id}</TableCell>
                 <TableCell className="whitespace-nowrap text-sm">
-                  {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                  {b.date ? format(new Date(b.date), "d MMM yyyy", { locale: fr }) : "Forfait"}
                   {b.startTime && <span className="text-muted-foreground text-xs block">{b.startTime}</span>}
                 </TableCell>
                 <TableCell className="text-sm">
@@ -457,7 +458,7 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
 
   const byMonth: Record<string, EnrichedBooking[]> = {};
   cancelled.forEach(b => {
-    const key = format(new Date(b.date), "MMMM yyyy", { locale: fr });
+    const key = b.date ? format(new Date(b.date), "MMMM yyyy", { locale: fr }) : "Forfait";
     if (!byMonth[key]) byMonth[key] = [];
     byMonth[key].push(b);
   });
@@ -528,7 +529,7 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
                       {b.user && <p className="text-xs text-muted-foreground">{b.user.email}</p>}
                     </div>
                     <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                      {b.date ? format(new Date(b.date), "d MMM yyyy", { locale: fr }) : "Forfait"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
@@ -559,7 +560,7 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
                 {cancelled.map(b => (
                   <TableRow key={b.id} data-testid={`row-cancellation-${b.id}-desktop`}>
                     <TableCell className="whitespace-nowrap text-sm">
-                      {format(new Date(b.date), "d MMM yyyy", { locale: fr })}
+                      {b.date ? format(new Date(b.date), "d MMM yyyy", { locale: fr }) : "Forfait"}
                     </TableCell>
                     <TableCell className="text-sm">
                       {b.user ? `${b.user.firstName} ${b.user.lastName}` : "—"}
