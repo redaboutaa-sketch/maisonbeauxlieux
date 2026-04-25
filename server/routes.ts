@@ -374,6 +374,77 @@ export async function registerRoutes(
     res.json(result);
   });
 
+  // — Forfaits & slots —
+  app.get("/api/forfaits", requireAuth, async (req: any, res) => {
+    try {
+      const forfaits = await storage.getUserForfaits(req.session.userId!);
+      res.json(forfaits);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.post("/api/forfait-slots", requireAuth, async (req: any, res) => {
+    try {
+      const { bookingId, spaceId, date, startTime, endTime, hours, notes } = req.body;
+      if (!bookingId || !spaceId || !date || !startTime || !endTime || !hours) {
+        return res.status(400).json({ message: "Données manquantes" });
+      }
+      // Check that booking belongs to user
+      const booking = await storage.getBookingById(Number(bookingId));
+      if (!booking || booking.userId !== req.session.userId!) {
+        return res.status(403).json({ message: "Non autorisé" });
+      }
+      if (booking.paymentStatus !== "paid") {
+        return res.status(400).json({ message: "Forfait non payé" });
+      }
+      // Check remaining hours
+      const forfaits = await storage.getUserForfaits(req.session.userId!);
+      const forfait = forfaits.find(f => f.id === Number(bookingId));
+      if (!forfait) return res.status(404).json({ message: "Forfait introuvable" });
+      if (Number(hours) > forfait.remainingHours) {
+        return res.status(400).json({ message: `Seulement ${forfait.remainingHours}h restantes dans ce forfait` });
+      }
+      // Check overlap
+      const overlap = await storage.checkSlotOverlap(Number(spaceId), String(date), String(startTime), String(endTime));
+      if (overlap) {
+        return res.status(409).json({ message: "Ce créneau est déjà réservé pour cet espace" });
+      }
+      const slot = await storage.createForfaitSlot({
+        bookingId: Number(bookingId),
+        spaceId: Number(spaceId),
+        date: String(date),
+        startTime: String(startTime),
+        endTime: String(endTime),
+        hours: Number(hours),
+        status: "confirmed",
+        notes: notes ? String(notes) : null,
+      });
+      res.json(slot);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.delete("/api/forfait-slots/:id", requireAuth, async (req: any, res) => {
+    try {
+      await storage.cancelForfaitSlot(Number(req.params.id), req.session.userId!);
+      res.json({ success: true });
+    } catch (e: any) { res.status(e.message === "Non autorisé" ? 403 : 500).json({ message: e.message }); }
+  });
+
+  app.get("/api/admin/planning", requireAdmin, async (req, res) => {
+    try {
+      const weekStart = (req.query.weekStart as string) || new Date().toISOString().slice(0, 10);
+      const weekEnd = (req.query.weekEnd as string) || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      const data = await storage.getAdminPlanning(weekStart, weekEnd);
+      res.json(data);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.get("/api/admin/forfait-slots", requireAdmin, async (_req, res) => {
+    try {
+      const slots = await storage.getAllForfaitSlotsAdmin();
+      res.json(slots);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
   // — Signatures —
   app.get("/api/signatures/my", requireAuth, async (req: any, res) => {
     const sig = await storage.getUserSignature(req.session.userId!);

@@ -4,10 +4,19 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export const roleEnum = pgEnum("role", ["admin", "client"]);
-export const bookingTypeEnum = pgEnum("booking_type", ["hour", "half_day", "full_day", "training"]);
 export const bookingStatusEnum = pgEnum("booking_status", ["pending", "confirmed", "cancelled", "refunded"]);
 export const paymentStatusEnum = pgEnum("payment_status", ["pending", "paid", "failed", "refunded"]);
 export const sessionStatusEnum = pgEnum("session_status", ["open", "closed", "full", "cancelled"]);
+
+// bookingType is now plain text to support: half_day, full_day, training, forfait_10h, forfait_30h, forfait_60h, forfait_90h
+export const FORFAIT_TYPES = ["forfait_10h", "forfait_30h", "forfait_60h", "forfait_90h"] as const;
+export type ForfaitType = typeof FORFAIT_TYPES[number];
+export const FORFAIT_HOURS: Record<ForfaitType, number> = {
+  forfait_10h: 10, forfait_30h: 30, forfait_60h: 60, forfait_90h: 90,
+};
+export function isForfait(t: string): t is ForfaitType {
+  return FORFAIT_TYPES.includes(t as ForfaitType);
+}
 
 export const users = pgTable("users", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -72,8 +81,8 @@ export const bookings = pgTable("bookings", {
   userId: integer("user_id").notNull(),
   spaceId: integer("space_id"),
   trainingSessionId: integer("training_session_id"),
-  bookingType: bookingTypeEnum("booking_type").notNull(),
-  date: timestamp("date").notNull(),
+  bookingType: text("booking_type").notNull(),
+  date: timestamp("date"),
   startTime: text("start_time"),
   endTime: text("end_time"),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
@@ -83,6 +92,19 @@ export const bookings = pgTable("bookings", {
   stripeSessionId: text("stripe_session_id"),
   paymentType: text("payment_type"),
   depositAmount: decimal("deposit_amount", { precision: 10, scale: 2 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const forfaitSlots = pgTable("forfait_slots", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  bookingId: integer("booking_id").notNull(),
+  spaceId: integer("space_id").notNull(),
+  date: text("date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  hours: integer("hours").notNull(),
+  status: text("status").notNull().default("confirmed"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -130,6 +152,8 @@ export const documents = pgTable("documents", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const insertForfaitSlotSchema = createInsertSchema(forfaitSlots).omit({ id: true, createdAt: true });
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertSpaceSchema = createInsertSchema(spaces).omit({ id: true, createdAt: true });
 export const insertTrainingSchema = createInsertSchema(trainings).omit({ id: true, createdAt: true });
@@ -166,3 +190,5 @@ export type InsertContactMessage = z.infer<typeof insertContactMessageSchema>;
 export type Document = typeof documents.$inferSelect;
 export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 export type Signature = typeof signatures.$inferSelect;
+export type ForfaitSlot = typeof forfaitSlots.$inferSelect;
+export type InsertForfaitSlot = z.infer<typeof insertForfaitSlotSchema>;

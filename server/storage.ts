@@ -1,11 +1,13 @@
 import { db } from "./db";
-import { eq, desc, and, isNull } from "drizzle-orm";
+import { eq, desc, and, isNull, sql, gte, lte, ne, or } from "drizzle-orm";
 import {
-  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens, signatures,
+  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens, signatures, forfaitSlots,
   type User, type InsertUser, type Space, type InsertSpace,
   type Training, type InsertTraining, type TrainingSession, type InsertTrainingSession,
   type Booking, type InsertBooking, type ContactMessage, type InsertContactMessage,
   type Document, type InsertDocument, type Signature,
+  type ForfaitSlot, type InsertForfaitSlot,
+  FORFAIT_HOURS, isForfait,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -61,6 +63,18 @@ export interface IStorage {
   getAllDocumentsWithUsers(): Promise<(Omit<Document, "fileData"> & { user: Pick<User, "firstName" | "lastName" | "email"> })[]>;
   createDocument(doc: InsertDocument): Promise<Document>;
   deleteDocument(id: number): Promise<void>;
+
+  // Forfait slots
+  getUserForfaits(userId: number): Promise<(Booking & { space?: Space; usedHours: number; remainingHours: number; slots: ForfaitSlot[] })[]>;
+  getForfaitSlots(bookingId: number): Promise<ForfaitSlot[]>;
+  checkSlotOverlap(spaceId: number, date: string, startTime: string, endTime: string, excludeSlotId?: number): Promise<boolean>;
+  createForfaitSlot(data: InsertForfaitSlot): Promise<ForfaitSlot>;
+  cancelForfaitSlot(id: number, userId: number): Promise<void>;
+  getAdminPlanning(weekStart: string, weekEnd: string): Promise<{
+    regularBookings: (Booking & { user?: Pick<User, "firstName" | "lastName" | "email">; space?: Space })[];
+    forfaitSlots: (ForfaitSlot & { booking: Booking; user: Pick<User, "firstName" | "lastName" | "email">; space: Space })[];
+  }>;
+  getAllForfaitSlotsAdmin(): Promise<(ForfaitSlot & { booking: Booking; user: Pick<User, "firstName" | "lastName" | "email">; space: Space })[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -272,6 +286,121 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDocument(id: number) {
     await db.delete(documents).where(eq(documents.id, id));
+  }
+
+  // ——— Forfait slots ———
+
+  async getUserForfaits(userId: number) {
+    const userBookings = await db.select().from(bookings)
+      .where(and(eq(bookings.userId, userId)))
+      .orderBy(desc(bookings.createdAt));
+
+    const forfaitBookings = userBookings.filter(b => isForfait(b.bookingType));
+    const result = [];
+
+    for (const booking of forfaitBookings) {
+      const space = booking.spaceId ? await this.getSpaceById(booking.spaceId) : undefined;
+      const slots = await db.select().from(forfaitSlots)
+        .where(and(eq(forfaitSlots.bookingId, booking.id), eq(forfaitSlots.status, "confirmed")))
+        .orderBy(forfaitSlots.date, forfaitSlots.startTime);
+      const usedHours = slots.reduce((sum, s) => sum + s.hours, 0);
+      const totalHours = FORFAIT_HOURS[booking.bookingType as keyof typeof FORFAIT_HOURS] ?? 0;
+      result.push({ ...booking, space, usedHours, remainingHours: totalHours - usedHours, slots });
+    }
+    return result;
+  }
+
+  async getForfaitSlots(bookingId: number) {
+    return db.select().from(forfaitSlots)
+      .where(eq(forfaitSlots.bookingId, bookingId))
+      .orderBy(forfaitSlots.date, forfaitSlots.startTime);
+  }
+
+  async checkSlotOverlap(spaceId: number, date: string, startTime: string, endTime: string, excludeSlotId?: number): Promise<boolean> {
+    const existing = await db.select().from(forfaitSlots)
+      .where(and(
+        eq(forfaitSlots.spaceId, spaceId),
+        eq(forfaitSlots.date, date),
+        eq(forfaitSlots.status, "confirmed"),
+      ));
+
+    for (const slot of existing) {
+      if (excludeSlotId && slot.id === excludeSlotId) continue;
+      // Check overlap: two intervals overlap if start1 < end2 && start2 < end1
+      if (startTime < slot.endTime && endTime > slot.startTime) return true;
+    }
+    return false;
+  }
+
+  async createForfaitSlot(data: InsertForfaitSlot) {
+    const [created] = await db.insert(forfaitSlots).values(data).returning();
+    return created;
+  }
+
+  async cancelForfaitSlot(id: number, userId: number) {
+    // Verify the slot belongs to a booking owned by this user
+    const [slot] = await db.select().from(forfaitSlots).where(eq(forfaitSlots.id, id));
+    if (!slot) throw new Error("Créneau introuvable");
+    const [booking] = await db.select().from(bookings).where(and(eq(bookings.id, slot.bookingId), eq(bookings.userId, userId)));
+    if (!booking) throw new Error("Non autorisé");
+    await db.update(forfaitSlots).set({ status: "cancelled" }).where(eq(forfaitSlots.id, id));
+  }
+
+  async getAdminPlanning(weekStart: string, weekEnd: string) {
+    // Regular space bookings with date in range
+    const regularBookings = await db.select({
+      id: bookings.id, userId: bookings.userId, spaceId: bookings.spaceId,
+      trainingSessionId: bookings.trainingSessionId, bookingType: bookings.bookingType,
+      date: bookings.date, startTime: bookings.startTime, endTime: bookings.endTime,
+      amount: bookings.amount, status: bookings.status, paymentStatus: bookings.paymentStatus,
+      stripePaymentIntentId: bookings.stripePaymentIntentId, stripeSessionId: bookings.stripeSessionId,
+      paymentType: bookings.paymentType, depositAmount: bookings.depositAmount,
+      notes: bookings.notes, createdAt: bookings.createdAt,
+      user: { firstName: users.firstName, lastName: users.lastName, email: users.email },
+      space: spaces,
+    }).from(bookings)
+      .leftJoin(users, eq(bookings.userId, users.id))
+      .leftJoin(spaces, eq(bookings.spaceId, spaces.id))
+      .where(and(
+        eq(bookings.status, "confirmed"),
+      ));
+
+    const forfaitSlotRows = await db.select({
+      id: forfaitSlots.id, bookingId: forfaitSlots.bookingId, spaceId: forfaitSlots.spaceId,
+      date: forfaitSlots.date, startTime: forfaitSlots.startTime, endTime: forfaitSlots.endTime,
+      hours: forfaitSlots.hours, status: forfaitSlots.status, notes: forfaitSlots.notes,
+      createdAt: forfaitSlots.createdAt,
+      booking: bookings,
+      user: { firstName: users.firstName, lastName: users.lastName, email: users.email },
+      space: spaces,
+    }).from(forfaitSlots)
+      .innerJoin(bookings, eq(forfaitSlots.bookingId, bookings.id))
+      .innerJoin(users, eq(bookings.userId, users.id))
+      .innerJoin(spaces, eq(forfaitSlots.spaceId, spaces.id))
+      .where(and(
+        eq(forfaitSlots.status, "confirmed"),
+        gte(forfaitSlots.date, weekStart),
+        lte(forfaitSlots.date, weekEnd),
+      ));
+
+    return { regularBookings: regularBookings as any[], forfaitSlots: forfaitSlotRows as any[] };
+  }
+
+  async getAllForfaitSlotsAdmin() {
+    return db.select({
+      id: forfaitSlots.id, bookingId: forfaitSlots.bookingId, spaceId: forfaitSlots.spaceId,
+      date: forfaitSlots.date, startTime: forfaitSlots.startTime, endTime: forfaitSlots.endTime,
+      hours: forfaitSlots.hours, status: forfaitSlots.status, notes: forfaitSlots.notes,
+      createdAt: forfaitSlots.createdAt,
+      booking: bookings,
+      user: { firstName: users.firstName, lastName: users.lastName, email: users.email },
+      space: spaces,
+    }).from(forfaitSlots)
+      .innerJoin(bookings, eq(forfaitSlots.bookingId, bookings.id))
+      .innerJoin(users, eq(bookings.userId, users.id))
+      .innerJoin(spaces, eq(forfaitSlots.spaceId, spaces.id))
+      .where(eq(forfaitSlots.status, "confirmed"))
+      .orderBy(forfaitSlots.date, forfaitSlots.startTime) as any[];
   }
 }
 

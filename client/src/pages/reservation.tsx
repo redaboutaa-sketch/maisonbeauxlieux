@@ -14,6 +14,7 @@ import { ArrowRight, CalendarDays, Building2, GraduationCap, CheckCircle2, Clock
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Space, Training, TrainingSession } from "@shared/schema";
+import { isForfait, FORFAIT_HOURS } from "@shared/schema";
 import { SigningModal } from "@/components/signing-modal";
 
 type BookingMode = "space" | "training";
@@ -70,15 +71,25 @@ export default function Reservation() {
     if (mode === "space" && selectedSpace) {
       if (bookingType === "half_day") return selectedSpace.halfDayPrice ?? "0";
       if (bookingType === "full_day") return selectedSpace.dayPrice ?? "0";
-      if (bookingType === "10h") return selectedSpace.price10h ?? "0";
-      if (bookingType === "30h") return selectedSpace.price30h ?? "0";
-      if (bookingType === "60h") return selectedSpace.price60h ?? "0";
-      if (bookingType === "90h") return selectedSpace.price90h ?? "0";
+      if (bookingType === "forfait_10h") return selectedSpace.price10h ?? "0";
+      if (bookingType === "forfait_30h") return selectedSpace.price30h ?? "0";
+      if (bookingType === "forfait_60h") return selectedSpace.price60h ?? "0";
+      if (bookingType === "forfait_90h") return selectedSpace.price90h ?? "0";
     }
     if (mode === "training" && selectedTraining) {
       return selectedTraining.price;
     }
     return "0";
+  }
+
+  function getForfaitLabel(bt: string): string {
+    if (bt === "forfait_10h") return "Forfait 10h";
+    if (bt === "forfait_30h") return "Forfait 30h";
+    if (bt === "forfait_60h") return "Forfait 60h";
+    if (bt === "forfait_90h") return "Forfait 90h";
+    if (bt === "half_day") return "½ Journée";
+    if (bt === "full_day") return "Journée complète";
+    return bt;
   }
 
   function getEndTime(): string {
@@ -99,9 +110,12 @@ export default function Reservation() {
 
       if (mode === "space") {
         body.spaceId = parseInt(selectedSpaceId);
-        body.date = selectedDate?.toISOString();
-        body.startTime = bookingType === "full_day" ? "09:00" : startTime;
-        body.endTime = getEndTime();
+        if (!isForfait(bookingType)) {
+          body.date = selectedDate?.toISOString();
+          body.startTime = bookingType === "full_day" ? "09:00" : startTime;
+          body.endTime = getEndTime();
+        }
+        // Forfait: no date, no startTime/endTime — will be planned later from Mon Espace
       } else {
         body.trainingSessionId = parseInt(selectedSessionId);
         const session = sessions?.find(s => s.id.toString() === selectedSessionId);
@@ -120,22 +134,24 @@ export default function Reservation() {
     },
   });
 
+  const isForfaitSelected = isForfait(bookingType);
+
   function canProceed(): boolean {
     if (step === 1) return mode === "space" ? !!selectedSpaceId : !!selectedTrainingId;
     if (step === 2) {
       if (mode === "training") return !!selectedSessionId;
+      if (isForfaitSelected) return !!bookingType; // forfait: no date needed
       return !!selectedDate && !!bookingType;
     }
     if (step === 3) {
-      const forfait = ["10h", "30h", "60h", "90h"].includes(bookingType);
-      if (mode === "space" && !forfait && bookingType !== "full_day") return !!startTime;
+      if (mode === "space" && !isForfaitSelected && bookingType !== "full_day") return !!startTime;
       return true;
     }
     return true;
   }
 
   function handleNext() {
-    if (!user && step === 3) {
+    if (!user && (step === 3 || (step === 2 && (mode === "training" || isForfaitSelected)))) {
       toast({ title: "Connexion requise", description: "Veuillez vous connecter pour finaliser votre réservation." });
       setLocation("/connexion");
       return;
@@ -153,7 +169,18 @@ export default function Reservation() {
       setStep(4);
       return;
     }
-    // For space bookings: require contract signing before step 4
+    // For forfait bookings: skip step 3, go directly to step 4 with signing check
+    if (mode === "space" && step === 2 && isForfaitSelected) {
+      if (!user) {
+        toast({ title: "Connexion requise", description: "Veuillez vous connecter pour finaliser votre réservation." });
+        setLocation("/connexion");
+        return;
+      }
+      if (!signature) { setShowSigningModal(true); return; }
+      setStep(4);
+      return;
+    }
+    // For space bookings (non-forfait): require contract signing before step 4
     if (mode === "space" && step === 3 && !signature) {
       setShowSigningModal(true);
       return;
@@ -201,7 +228,7 @@ export default function Reservation() {
 
       <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-8 flex items-center justify-center gap-2">
-          {[1, 2, 3, 4].slice(0, mode === "training" ? 3 : 4).map(s => (
+          {[1, 2, 3, 4].slice(0, (mode === "training" || (mode === "space" && isForfaitSelected)) ? 3 : 4).map(s => (
             <div key={s} className="flex items-center gap-2">
               <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium ${
                 step >= s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
@@ -293,9 +320,80 @@ export default function Reservation() {
             )}
 
             {step === 2 && mode === "space" && (
-              <div>
-                <h2 className="font-serif text-xl font-bold text-foreground mb-4">Date et formule</h2>
-                <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-6">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-foreground mb-1">Choisir une formule</h2>
+                  <p className="text-sm text-muted-foreground">Réservation à la journée ou forfait d'heures</p>
+                </div>
+
+                {/* Séance unique — nécessite une date */}
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Séance à la carte</p>
+                  <div className="space-y-2">
+                    {[
+                      { value: "half_day", label: "½ Journée (4h)", desc: "Matin 09h–13h ou après-midi 14h–19h", price: selectedSpace?.halfDayPrice },
+                      { value: "full_day", label: "Journée (10h)", desc: "09h–19h, journée complète", price: selectedSpace?.dayPrice },
+                    ].map(opt => (
+                      <div
+                        key={opt.value}
+                        className={`cursor-pointer rounded-lg border p-3 transition-colors ${
+                          bookingType === opt.value ? "border-primary bg-primary/5" : "border-border"
+                        }`}
+                        onClick={() => { setBookingType(opt.value); setSelectedDate(undefined); }}
+                        data-testid={`select-type-${opt.value}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-sm font-medium text-foreground">{opt.label}</span>
+                            <p className="text-xs text-muted-foreground">{opt.desc}</p>
+                          </div>
+                          <span className="font-bold text-primary shrink-0">{opt.price}€</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Forfaits horaires — pas de date immédiate */}
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Forfaits horaires</p>
+                  <div className="space-y-2">
+                    {[
+                      { value: "forfait_10h", label: "Forfait 10h", desc: "10h à planifier depuis Mon espace", price: selectedSpace?.price10h },
+                      { value: "forfait_30h", label: "Forfait 30h", desc: "30h à planifier depuis Mon espace", price: selectedSpace?.price30h },
+                      { value: "forfait_60h", label: "Forfait 60h", desc: "60h à planifier depuis Mon espace", price: selectedSpace?.price60h },
+                      { value: "forfait_90h", label: "Forfait 90h", desc: "90h à planifier depuis Mon espace", price: selectedSpace?.price90h },
+                    ].map(opt => (
+                      <div
+                        key={opt.value}
+                        className={`cursor-pointer rounded-lg border p-3 transition-colors ${
+                          bookingType === opt.value ? "border-primary bg-primary/5" : "border-border"
+                        }`}
+                        onClick={() => { setBookingType(opt.value); setSelectedDate(undefined); }}
+                        data-testid={`select-type-${opt.value}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-sm font-medium text-foreground">{opt.label}</span>
+                            <p className="text-xs text-muted-foreground">{opt.desc}</p>
+                          </div>
+                          {opt.price ? <span className="font-bold text-primary shrink-0">{opt.price}€</span> : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {isForfaitSelected && (
+                    <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-800 px-4 py-3 flex items-start gap-2">
+                      <Clock className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
+                      <p className="text-xs text-blue-700 dark:text-blue-300">
+                        <strong>Pas de date à choisir maintenant.</strong> Après l'achat de votre forfait, vous pourrez réserver vos créneaux heure par heure directement depuis votre espace client.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Date picker — uniquement pour les séances à la carte */}
+                {!isForfaitSelected && bookingType && (
                   <div>
                     <p className="text-sm font-medium text-foreground mb-2">Sélectionnez une date</p>
                     <Calendar
@@ -306,36 +404,7 @@ export default function Reservation() {
                       className="rounded-lg border"
                     />
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground mb-2">Type de réservation</p>
-                    <div className="space-y-2">
-                      {[
-                        { value: "half_day", label: "½ Journée", price: selectedSpace?.halfDayPrice },
-                        { value: "full_day", label: "Journée", price: selectedSpace?.dayPrice },
-                        { value: "10h", label: "Forfait 10h", price: selectedSpace?.price10h },
-                        { value: "30h", label: "Forfait 30h", price: selectedSpace?.price30h },
-                        { value: "60h", label: "Forfait 60h", price: selectedSpace?.price60h },
-                        { value: "90h", label: "Forfait 90h", price: selectedSpace?.price90h },
-                      ].map(opt => (
-                        <div
-                          key={opt.value}
-                          className={`cursor-pointer rounded-lg border p-3 transition-colors ${
-                            bookingType === opt.value
-                              ? "border-primary bg-primary/5"
-                              : "border-border"
-                          }`}
-                          onClick={() => setBookingType(opt.value)}
-                          data-testid={`select-type-${opt.value}`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-medium text-foreground">{opt.label}</span>
-                            <span className="font-bold text-primary">{opt.price}€</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                )}
               </div>
             )}
 
@@ -373,10 +442,10 @@ export default function Reservation() {
               </div>
             )}
 
-            {step === 3 && mode === "space" && (
+            {step === 3 && mode === "space" && !isForfaitSelected && (
               <div>
                 <h2 className="font-serif text-xl font-bold text-foreground mb-4">
-                  {["full_day", "10h", "30h", "60h", "90h"].includes(bookingType) ? "Notes" : "Choisir un créneau"}
+                  {bookingType === "full_day" ? "Notes" : "Choisir un créneau"}
                 </h2>
                 {bookingType === "half_day" && (
                   <div className="mb-6">
@@ -417,22 +486,24 @@ export default function Reservation() {
                         <span className="font-medium text-foreground">{selectedSpace.name}</span>
                       </div>
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Date</span>
-                        <span className="font-medium text-foreground">
-                          {selectedDate && format(selectedDate, "d MMMM yyyy", { locale: fr })}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Formule</span>
-                        <span className="font-medium text-foreground">
-                          {bookingType === "half_day" ? "½ Journée" : bookingType === "full_day" ? "Journée" : `Forfait ${bookingType}`}
-                        </span>
+                        <span className="font-medium text-foreground">{getForfaitLabel(bookingType)}</span>
                       </div>
-                      {bookingType !== "full_day" && startTime && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Créneau</span>
-                          <span className="font-medium text-foreground">{startTime} - {getEndTime()}</span>
-                        </div>
+                      {!isForfaitSelected && (
+                        <>
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Date</span>
+                            <span className="font-medium text-foreground">
+                              {selectedDate && format(selectedDate, "d MMMM yyyy", { locale: fr })}
+                            </span>
+                          </div>
+                          {bookingType !== "full_day" && startTime && (
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">Créneau</span>
+                              <span className="font-medium text-foreground">{startTime} - {getEndTime()}</span>
+                            </div>
+                          )}
+                        </>
                       )}
                     </>
                   )}
@@ -457,6 +528,17 @@ export default function Reservation() {
                     <span className="text-xl font-bold text-primary">{getPrice()}€</span>
                   </div>
                 </div>
+                {mode === "space" && isForfaitSelected && (
+                  <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-800 p-4 space-y-1">
+                    <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-medium text-sm">
+                      <Clock className="h-4 w-4 shrink-0" />
+                      Planification des créneaux
+                    </div>
+                    <p className="text-xs text-blue-700 dark:text-blue-300">
+                      Après le paiement, retrouvez votre forfait dans <strong>Mon espace client → Forfaits</strong> pour réserver vos créneaux heure par heure, aux dates de votre choix.
+                    </p>
+                  </div>
+                )}
                 {mode === "space" && signature && (
                   <div className="mt-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 px-4 py-3">
                     <ShieldCheck className="h-4 w-4 shrink-0 text-green-600 dark:text-green-400" />

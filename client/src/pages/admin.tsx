@@ -625,6 +625,13 @@ export default function Admin() {
     enabled: user?.role === "admin",
   });
 
+  type PlanningSlot = { id: number; bookingId: number; spaceId: number; date: string; startTime: string; endTime: string; hours: number; status: string; notes?: string; space?: Space; user?: { firstName: string; lastName: string; email: string } };
+  const [planningWeekOffset, setPlanningWeekOffset] = useState(0);
+  const { data: planningSlots = [], isLoading: planningLoading } = useQuery<PlanningSlot[]>({
+    queryKey: ["/api/admin/forfait-slots"],
+    enabled: user?.role === "admin",
+  });
+
   const confirmMutation = useMutation({
     mutationFn: async (id: number) => {
       await apiRequest("PATCH", `/api/admin/bookings/${id}/confirm`);
@@ -732,6 +739,10 @@ export default function Admin() {
           <TabsTrigger value="signatures" data-testid="tab-admin-signatures">
             <PenLine className="mr-1.5 h-4 w-4" />
             Signatures ({sigs.length})
+          </TabsTrigger>
+          <TabsTrigger value="planning" data-testid="tab-admin-planning">
+            <CalendarDays className="mr-1.5 h-4 w-4" />
+            Planning
           </TabsTrigger>
         </TabsList>
 
@@ -964,6 +975,132 @@ export default function Admin() {
                 </CardContent>
               </Card>
             )}
+          </div>
+        </TabsContent>
+
+        {/* Planning */}
+        <TabsContent value="planning">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <h2 className="font-serif text-xl font-bold text-foreground">Planning des forfaits</h2>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setPlanningWeekOffset(w => w - 1)} data-testid="button-planning-prev">
+                  ← Semaine préc.
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setPlanningWeekOffset(0)} data-testid="button-planning-today">
+                  Aujourd'hui
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setPlanningWeekOffset(w => w + 1)} data-testid="button-planning-next">
+                  Semaine suiv. →
+                </Button>
+              </div>
+            </div>
+
+            {planningLoading ? (
+              <Skeleton className="h-64 rounded-xl" />
+            ) : (() => {
+              const now = new Date();
+              const weekStart = new Date(now);
+              weekStart.setDate(now.getDate() - now.getDay() + 1 + planningWeekOffset * 7); // Monday
+              weekStart.setHours(0, 0, 0, 0);
+              const days = Array.from({ length: 6 }, (_, i) => {
+                const d = new Date(weekStart);
+                d.setDate(weekStart.getDate() + i);
+                return d;
+              }); // Mon–Sat (exclude Sunday)
+
+              const weekLabel = `Semaine du ${format(weekStart, "d MMMM", { locale: fr })} au ${format(days[5], "d MMMM yyyy", { locale: fr })}`;
+
+              const activeSlots = planningSlots.filter(s => s.status !== "cancelled");
+              const slotsInWeek = activeSlots.filter(s => {
+                const sd = new Date(s.date + "T00:00:00");
+                return sd >= days[0] && sd <= days[5];
+              });
+
+              return (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">{weekLabel}</p>
+                  {slotsInWeek.length === 0 ? (
+                    <Card className="border-0 shadow-sm">
+                      <CardContent className="py-12 text-center text-muted-foreground">
+                        Aucun créneau planifié cette semaine.
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {days.map(day => {
+                        const dayStr = format(day, "yyyy-MM-dd");
+                        const daySlots = slotsInWeek.filter(s => s.date === dayStr);
+                        return (
+                          <Card key={dayStr} className={`border-0 shadow-sm ${daySlots.length === 0 ? "opacity-40" : ""}`} data-testid={`card-planning-day-${dayStr}`}>
+                            <CardHeader className="pb-2 pt-4">
+                              <CardTitle className="text-sm font-semibold capitalize">
+                                {format(day, "EEEE d MMMM", { locale: fr })}
+                              </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-2 pb-4">
+                              {daySlots.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">Libre</p>
+                              ) : daySlots.sort((a, b) => a.startTime.localeCompare(b.startTime)).map(s => (
+                                <div key={s.id} className="rounded-lg bg-primary/10 px-3 py-2 text-xs space-y-0.5" data-testid={`event-slot-${s.id}`}>
+                                  <div className="font-semibold text-primary">{s.startTime} → {s.endTime}</div>
+                                  <div className="text-foreground/80">{s.space?.name ?? "Espace"}</div>
+                                  {s.user && (
+                                    <div className="text-muted-foreground">{s.user.firstName} {s.user.lastName}</div>
+                                  )}
+                                  <Badge variant="outline" className="mt-1">{s.hours}h</Badge>
+                                </div>
+                              ))}
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Full list table */}
+                  {planningSlots.length > 0 && (
+                    <div className="mt-6">
+                      <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Tous les créneaux</h3>
+                      <Card className="border-0 shadow-sm">
+                        <CardContent className="p-0">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Créneau</TableHead>
+                                <TableHead>Espace</TableHead>
+                                <TableHead>Professionnel</TableHead>
+                                <TableHead>Durée</TableHead>
+                                <TableHead>Statut</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {[...planningSlots].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)).map(s => (
+                                <TableRow key={s.id} data-testid={`row-slot-admin-${s.id}`}>
+                                  <TableCell className="text-sm">{format(new Date(s.date + "T00:00:00"), "d MMM yyyy", { locale: fr })}</TableCell>
+                                  <TableCell className="text-sm">{s.startTime} → {s.endTime}</TableCell>
+                                  <TableCell className="text-sm">{s.space?.name ?? "-"}</TableCell>
+                                  <TableCell className="text-sm">
+                                    {s.user ? `${s.user.firstName} ${s.user.lastName}` : "-"}
+                                  </TableCell>
+                                  <TableCell className="text-sm">{s.hours}h</TableCell>
+                                  <TableCell>
+                                    <Badge variant={s.status === "confirmed" ? "default" : s.status === "cancelled" ? "destructive" : "secondary"} className="text-xs">
+                                      {s.status === "confirmed" ? "Confirmé" : s.status === "cancelled" ? "Annulé" : "Planifié"}
+                                    </Badge>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </TabsContent>
       </Tabs>
