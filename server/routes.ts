@@ -4,6 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { sendPasswordResetEmail } from "./email";
 import { storage } from "./storage";
 import { insertContactMessageSchema, registerSchema, loginSchema } from "@shared/schema";
 import { z } from "zod";
@@ -115,8 +116,9 @@ export async function registerRoutes(
       const { email } = req.body;
       if (!email || typeof email !== "string") return res.status(400).json({ message: "Email requis" });
       const user = await storage.getUserByEmail(email.toLowerCase().trim());
+      // Toujours répondre la même chose pour ne pas divulguer si un email existe
       if (!user) {
-        return res.json({ message: "Si ce compte existe, un lien a été généré.", resetUrl: null });
+        return res.json({ message: "Si ce compte existe, un e-mail a été envoyé." });
       }
       await storage.invalidatePreviousResetTokens(user.id);
       const token = crypto.randomBytes(32).toString("hex");
@@ -124,9 +126,11 @@ export async function registerRoutes(
       await storage.createPasswordResetToken(user.id, token, expiresAt);
       const baseUrl = req.headers.origin || `${req.protocol}://${req.get("host")}`;
       const resetUrl = `${baseUrl}/reinitialiser-mot-de-passe?token=${token}`;
-      res.json({ message: "Lien de réinitialisation généré.", resetUrl });
+      await sendPasswordResetEmail(user.email, resetUrl);
+      res.json({ message: "Si ce compte existe, un e-mail a été envoyé." });
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      console.error("Erreur envoi email reset:", e.message);
+      res.status(500).json({ message: "Impossible d'envoyer l'e-mail. Vérifiez la configuration SMTP." });
     }
   });
 

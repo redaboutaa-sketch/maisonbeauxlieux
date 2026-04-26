@@ -11,7 +11,7 @@ import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { apiRequest } from "@/lib/queryClient";
-import { LogIn, UserPlus, KeyRound, ArrowLeft, Copy, Check, ExternalLink } from "lucide-react";
+import { LogIn, UserPlus, KeyRound, ArrowLeft } from "lucide-react";
 
 const loginSchema = z.object({
   email: z.string().email("Adresse e-mail invalide"),
@@ -36,8 +36,7 @@ export default function Connexion() {
   const { login, register, user, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
-  const [resetUrl, setResetUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -88,20 +87,16 @@ export default function Connexion() {
     setLoading(true);
     try {
       const res = await apiRequest("POST", "/api/auth/forgot-password", { email: data.email });
-      const json = await res.json();
-      setResetUrl(json.resetUrl || null);
+      if (!res.ok) {
+        const json = await res.json();
+        throw new Error(json.message || "Erreur lors de l'envoi");
+      }
+      setEmailSent(true);
     } catch (e: any) {
       toast({ title: "Erreur", description: e.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
-  }
-
-  function handleCopy() {
-    if (!resetUrl) return;
-    navigator.clipboard.writeText(resetUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }
 
   return (
@@ -130,27 +125,21 @@ export default function Connexion() {
                 </p>
               </div>
 
-              {resetUrl ? (
-                <div className="space-y-4">
-                  <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-4 text-sm text-green-800 dark:text-green-300">
-                    Lien généré avec succès. Copiez-le ci-dessous ou ouvrez-le directement.
+              {emailSent ? (
+                <div className="space-y-4" data-testid="section-email-sent">
+                  <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-4 text-sm text-green-800 dark:text-green-300 leading-relaxed">
+                    <p className="font-semibold mb-1">E-mail envoyé !</p>
+                    <p>Si un compte est associé à cette adresse, vous recevrez un lien de réinitialisation dans quelques minutes.</p>
+                    <p className="mt-2 text-xs opacity-80">Ce lien sera valable <strong>1 heure</strong>. Pensez à vérifier vos courriers indésirables.</p>
                   </div>
-                  <div className="flex gap-2">
-                    <Input
-                      readOnly
-                      value={resetUrl}
-                      className="text-xs"
-                      data-testid="input-reset-url"
-                      onClick={(e) => (e.target as HTMLInputElement).select()}
-                    />
-                    <Button variant="outline" size="icon" onClick={handleCopy} data-testid="button-copy-reset-url" title="Copier">
-                      {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
-                    </Button>
-                    <Button variant="outline" size="icon" onClick={() => window.open(resetUrl, "_blank")} data-testid="button-open-reset-url" title="Ouvrir">
-                      <ExternalLink className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Ce lien expire dans <strong>1 heure</strong>.</p>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => { setShowForgot(false); setEmailSent(false); forgotForm.reset(); }}
+                    data-testid="button-back-after-sent"
+                  >
+                    Retour à la connexion
+                  </Button>
                 </div>
               ) : (
                 <Form {...forgotForm}>
@@ -175,7 +164,7 @@ export default function Connexion() {
                       )}
                     />
                     <Button type="submit" className="w-full" disabled={loading} data-testid="button-forgot-submit">
-                      {loading ? "Génération en cours…" : "Générer le lien"}
+                      {loading ? "Envoi en cours…" : "Envoyer le lien par e-mail"}
                     </Button>
                   </form>
                 </Form>
