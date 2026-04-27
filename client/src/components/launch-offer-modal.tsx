@@ -1,9 +1,6 @@
-import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { X, ArrowRight, Gift, Users, GraduationCap } from "lucide-react";
-
-const STORAGE_KEY = "beauxlieux_launch_offer_seen";
 
 const packs = [
   {
@@ -32,35 +29,25 @@ const packs = [
   },
 ];
 
-export function LaunchOfferModal() {
-  const [open, setOpen] = useState(false);
+interface LaunchOfferModalProps {
+  open: boolean;
+  onClose: () => void;
+}
 
-  useEffect(() => {
-    const alreadySeen = sessionStorage.getItem(STORAGE_KEY);
-    if (!alreadySeen) {
-      const timer = setTimeout(() => setOpen(true), 800);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  function close() {
-    sessionStorage.setItem(STORAGE_KEY, "true");
-    setOpen(false);
-  }
-
+export function LaunchOfferModal({ open, onClose }: LaunchOfferModalProps) {
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={close}
+        onClick={onClose}
       />
 
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white shadow-2xl" data-testid="modal-launch-offer">
         <div className="relative bg-[#2c2c2c] px-8 py-8 text-center">
           <button
-            onClick={close}
+            onClick={onClose}
             className="absolute right-4 top-4 text-white/50 hover:text-white transition-colors"
             data-testid="button-close-modal"
             aria-label="Fermer"
@@ -176,7 +163,7 @@ export function LaunchOfferModal() {
             <Link href="/contact" className="flex-1">
               <Button
                 className="w-full uppercase tracking-widest text-xs"
-                onClick={close}
+                onClick={onClose}
                 data-testid="button-modal-contact"
               >
                 Profiter de l'offre
@@ -186,7 +173,7 @@ export function LaunchOfferModal() {
             <Button
               variant="outline"
               className="flex-1 uppercase tracking-widest text-xs"
-              onClick={close}
+              onClick={onClose}
               data-testid="button-modal-close"
             >
               Continuer sans l'offre

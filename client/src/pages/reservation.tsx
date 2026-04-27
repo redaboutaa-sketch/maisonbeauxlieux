@@ -267,7 +267,11 @@ export default function Reservation() {
               <div>
                 <h2 className="font-serif text-xl font-bold text-foreground mb-4">Choisir un espace</h2>
                 <div className="space-y-3">
-                  {spaces?.map(space => (
+                  {[...(spaces ?? [])].sort((a, b) => {
+                    const surfaceDiff = (a.surface ?? 0) - (b.surface ?? 0);
+                    if (surfaceDiff !== 0) return surfaceDiff;
+                    return parseFloat(a.halfDayPrice ?? "0") - parseFloat(b.halfDayPrice ?? "0");
+                  }).map(space => (
                     <div
                       key={space.id}
                       className={`cursor-pointer rounded-lg border p-4 transition-colors ${

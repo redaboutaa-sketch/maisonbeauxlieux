@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { LaunchOfferModal } from "@/components/launch-offer-modal";
 import {
   ArrowRight,
   CheckCircle2,
@@ -9,6 +11,8 @@ import {
 } from "lucide-react";
 
 export default function Home() {
+  const [showOffer, setShowOffer] = useState(false);
+
   return (
     <div>
       <section className="relative h-screen min-h-[600px] overflow-hidden" data-testid="section-hero">
@@ -29,24 +33,23 @@ export default function Home() {
               Beauté & Bien-être
             </p>
             <div className="mt-10 flex flex-wrap justify-center gap-4">
-              <Link href="/reservation">
-                <Button
-                  size="lg"
-                  className="bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90 uppercase tracking-widest text-xs"
-                  data-testid="button-hero-reserve"
-                >
-                  Réserver un créneau
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/espaces">
+              <Button
+                size="lg"
+                className="bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90 uppercase tracking-widest text-xs"
+                data-testid="button-hero-reserve"
+                onClick={() => setShowOffer(true)}
+              >
+                Réserver Un Espace
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+              <Link href="/formations">
                 <Button
                   variant="outline"
                   size="lg"
                   className="border-white/60 text-white no-default-hover-elevate hover:bg-white/10 uppercase tracking-widest text-xs"
-                  data-testid="button-hero-spaces"
+                  data-testid="button-hero-formations"
                 >
-                  Découvrir nos espaces
+                  Découvrir nos formations
                 </Button>
               </Link>
             </div>
@@ -274,6 +277,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <LaunchOfferModal open={showOffer} onClose={() => setShowOffer(false)} />
     </div>
   );
 }

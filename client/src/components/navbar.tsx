@@ -11,6 +11,7 @@ const navLinks = [
   { href: "/espaces", label: "Nos espaces" },
   { href: "/formations", label: "Formations" },
   { href: "/tarifs", label: "Tarifs" },
+  { href: "/offre-lancement", label: "Offre de lancement" },
   { href: "/a-propos", label: "À propos" },
   { href: "/contact", label: "Contact" },
 ];

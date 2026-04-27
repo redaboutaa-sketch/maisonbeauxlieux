@@ -6,7 +6,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
-import { LaunchOfferModal } from "@/components/launch-offer-modal";
 import Home from "@/pages/home";
 import Espaces from "@/pages/espaces";
 import SpaceDetail from "@/pages/space-detail";
@@ -22,9 +21,10 @@ import Admin from "@/pages/admin";
 import Paiement from "@/pages/paiement";
 import PaiementSucces from "@/pages/paiement-succes";
 import ReinitialiserMotDePasse from "@/pages/reinitialiser-mot-de-passe";
+import OffreLancement from "@/pages/offre-lancement";
 import NotFound from "@/pages/not-found";
 
-const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact"];
+const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement"];
 
 function Router() {
   return (
@@ -44,6 +44,7 @@ function Router() {
       <Route path="/reinitialiser-mot-de-passe" component={ReinitialiserMotDePasse} />
       <Route path="/mon-compte" component={MonCompte} />
       <Route path="/admin" component={Admin} />
+      <Route path="/offre-lancement" component={OffreLancement} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -70,7 +71,6 @@ function App() {
       <TooltipProvider>
         <AuthProvider>
           <AppContent />
-          <LaunchOfferModal />
           <Toaster />
         </AuthProvider>
       </TooltipProvider>
