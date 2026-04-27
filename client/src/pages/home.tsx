@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { LaunchOfferModal } from "@/components/launch-offer-modal";
 import {
@@ -12,6 +12,7 @@ import {
 
 export default function Home() {
   const [showOffer, setShowOffer] = useState(false);
+  const [, navigate] = useLocation();
 
   return (
     <div>
@@ -277,7 +278,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <LaunchOfferModal open={showOffer} onClose={() => setShowOffer(false)} />
+      <LaunchOfferModal open={showOffer} onClose={() => { setShowOffer(false); navigate("/espaces"); }} />
     </div>
   );
 }
