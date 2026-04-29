@@ -150,6 +150,25 @@ export async function seed() {
       console.log("Patch applied: calendrier des sessions inséré");
     }
 
+    // 9. Prix CPF officiels — patch permanent appliqué à chaque démarrage
+    const cpfPrices = [
+      { slug: "extensions-de-cils",                 cpfPrice: "3000.00" },
+      { slug: "rehaussement-cils-browlift",          cpfPrice: "1290.00" },
+      { slug: "hydra-face-peeling-nano",             cpfPrice: "3000.00" },
+      { slug: "lissage-bresilien-botox-capillaire",  cpfPrice: "1990.00" },
+      { slug: "blanchiment-dentaire",                cpfPrice: "1290.00" },
+      { slug: "maderotherapie-visage-corps",         cpfPrice: "1290.00" },
+      { slug: "pose-gel-capsules",                   cpfPrice: "3000.00" },
+      { slug: "maquillage-permanent",                cpfPrice: "4000.00" },
+      { slug: "head-spa",                            cpfPrice: "1290.00" },
+      { slug: "drainage-lymphatique",                cpfPrice: "1290.00" },
+      { slug: "pack-signature-corps",                cpfPrice: "2290.00" },
+    ];
+    for (const p of cpfPrices) {
+      await db.update(trainings).set({ cpfPrice: p.cpfPrice }).where(eq(trainings.slug, p.slug));
+    }
+    console.log("Patch applied: prix CPF synchronisés");
+
     return;
   }
 
