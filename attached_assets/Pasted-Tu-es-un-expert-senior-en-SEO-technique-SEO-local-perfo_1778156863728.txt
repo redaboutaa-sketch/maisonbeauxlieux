@@ -1,0 +1,107 @@
+Tu es un expert senior en SEO technique, SEO local, performance web et développement full-stack.
+
+Contexte :
+Le site est maisonbeauxlieux.com, un site vitrine pour Maison Beauxlieux, espace beauté professionnel situé à Vendeville. L’objectif est d’améliorer fortement le SEO local, la visibilité Google, la performance, l’indexabilité et la structure sémantique du site, sans dégrader le design existant.
+
+Mission :
+Analyse entièrement le projet Replit actuel puis propose et applique les améliorations SEO nécessaires directement dans le code.
+
+Objectifs prioritaires :
+1. Améliorer le SEO local sur les requêtes liées à :
+   - institut de beauté Vendeville
+   - espace beauté Vendeville
+   - soins esthétiques Vendeville
+   - maison beauté Lille / Vendeville
+   - beauté, bien-être, soins, esthétique autour de Lille, Seclin, Faches-Thumesnil, Lesquin, Wattignies
+
+2. Vérifier et améliorer l’indexabilité :
+   - créer ou corriger robots.txt
+   - créer ou corriger sitemap.xml
+   - vérifier les balises canonical
+   - vérifier que les pages importantes ne sont pas bloquées
+   - ajouter les métadonnées nécessaires pour Google
+
+3. Optimiser les balises SEO :
+   - title unique par page
+   - meta description unique par page
+   - H1 unique et pertinent
+   - hiérarchie H2/H3 claire
+   - Open Graph pour Facebook/LinkedIn
+   - Twitter Card
+   - balises alt descriptives sur toutes les images importantes
+   - URLs propres si le routing le permet
+
+4. Ajouter des données structurées Schema.org en JSON-LD :
+   - LocalBusiness ou BeautySalon
+   - Organization
+   - WebSite
+   - BreadcrumbList si pertinent
+   - Service si des prestations sont présentes
+   Les données structurées doivent inclure autant que possible :
+   - nom : Maison Beauxlieux
+   - activité : espace beauté / institut de beauté / bien-être
+   - localisation : Vendeville, près de Lille
+   - URL : https://maisonbeauxlieux.com
+   - logo si disponible
+   - image principale si disponible
+   - coordonnées si elles existent dans le site
+   - horaires si disponibles
+   - réseaux sociaux si disponibles
+
+5. Améliorer le contenu SEO sans inventer d’informations non présentes :
+   - renforcer les textes existants avec des formulations naturelles
+   - intégrer des mots-clés locaux sans sur-optimisation
+   - améliorer la page d’accueil avec un positionnement clair
+   - ajouter si pertinent une section “Pourquoi choisir Maison Beauxlieux ?”
+   - ajouter si pertinent une section FAQ SEO locale
+   - ajouter des liens internes entre les sections/pages
+
+6. Optimiser la performance :
+   - vérifier le lazy loading des images
+   - compresser ou optimiser les images si possible
+   - ajouter width/height sur les images
+   - éviter le JavaScript inutile
+   - améliorer le LCP, CLS et INP autant que possible
+   - vérifier que le site reste responsive mobile-first
+
+7. Préparer le site pour une compatibilité avec Web MCP / agents IA :
+   - ajouter un fichier public décrivant le site pour les agents IA, par exemple /llms.txt
+   - ajouter un fichier /mcp-context.json ou équivalent si pertinent dans l’architecture
+   - y inclure une description claire de l’entreprise, des services, de la zone géographique, des pages importantes, des informations de contact et des règles d’utilisation
+   - structurer les contenus pour qu’ils soient facilement lisibles par les moteurs de recherche et les assistants IA
+   - ne pas exposer de données privées ou sensibles
+
+8. Générer ou vérifier les fichiers suivants :
+   - robots.txt
+   - sitemap.xml
+   - llms.txt
+   - mcp-context.json si adapté
+   - favicon et manifest si le projet est compatible PWA
+   - metadata centralisée si framework type Next.js / React / Vite / Remix
+
+Contraintes :
+- Ne pas casser le design actuel.
+- Ne pas supprimer de contenu existant sans raison.
+- Ne pas inventer d’adresse, téléphone, horaires ou prestations qui ne sont pas déjà présents dans le site.
+- Si une information SEO importante est manquante, ajoute un TODO clair dans le code ou dans un fichier SEO_NOTES.md.
+- Le rendu doit rester professionnel, élégant, haut de gamme et cohérent avec un espace beauté.
+- Le site doit rester rapide sur mobile.
+- Toutes les modifications doivent être propres, maintenables et documentées.
+
+Livrables attendus :
+1. Appliquer les modifications directement dans le projet.
+2. Créer un fichier SEO_NOTES.md listant :
+   - les optimisations réalisées
+   - les informations manquantes à compléter
+   - les recommandations SEO complémentaires
+   - les prochaines actions à faire après déploiement
+3. Créer ou mettre à jour sitemap.xml et robots.txt.
+4. Créer llms.txt pour aider les moteurs IA à comprendre le site.
+5. Vérifier que le build fonctionne.
+6. Me donner à la fin un résumé clair des fichiers modifiés et des améliorations réalisées.
+
+Avant de modifier :
+- Inspecte d’abord la structure du projet.
+- Identifie le framework utilisé.
+- Fais un plan court.
+- Puis applique les changements.

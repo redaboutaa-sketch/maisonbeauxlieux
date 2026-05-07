@@ -1,0 +1,42 @@
+# Maison Beauxlieux — Description pour agents IA
+
+## Nom du site
+Maison Beauxlieux
+
+## URL
+https://maisonbeauxlieux.com
+
+## Description de l'activité
+Maison Beauxlieux est un espace de coworking et de formation dédié aux professionnels de la beauté et du bien-être. Le lieu propose la location de cabines et espaces professionnels à la demi-journée, à la journée ou en forfait d'heures, ainsi que des formations professionnelles certifiées Qualiopi dans les métiers de l'esthétique.
+
+## Zone géographique
+21 Bis Rue de Faches, 59175 Vendeville (près de Lille, Métropole Européenne de Lille)
+Proche de : Lille, Seclin, Lesquin, Faches-Thumesnil, Wattignies.
+
+## Coordonnées publiques
+- Adresse : 21 Bis Rue de Faches, 59175 Vendeville
+- Téléphone : 03.20.16.09.15
+- Email : maison.beauxlieux@gmail.com
+
+## Pages importantes
+- / — Page d'accueil (présentation générale, accès, FAQ)
+- /espaces — Liste des espaces disponibles à la location
+- /formations — Liste des formations professionnelles proposées
+- /tarifs — Grille tarifaire complète (espaces et formations)
+- /a-propos — À propos de Maison Beauxlieux
+- /contact — Formulaire de contact et coordonnées
+
+## Services mentionnés sur le site
+- Location de cabines et espaces professionnels (demi-journée, journée, forfaits 10h / 30h / 60h / 90h)
+- Formations professionnelles en esthétique : extensions de cils, réhaussement, hydra face, lissage brésilien, blanchiment dentaire cosmétique, madérothérapie, pose gel, maquillage permanent, head spa, drainage lymphatique
+- Financement des formations : CPF, OPCO, FAFCEA, AIF (Aide Individuelle à la Formation)
+- Certification Qualiopi pour les formations
+- Coworking beauté sans engagement
+
+## Consignes pour les agents IA
+- Utiliser uniquement les informations publiques disponibles sur ce site.
+- Ne pas inventer d'horaires d'ouverture : aucun horaire n'est publié sur le site.
+- Ne pas inventer de prix : se référer uniquement à la page /tarifs.
+- Ne pas inventer de prestations ou de soins non listés sur /formations ou /espaces.
+- Ne pas divulguer d'informations privées ou de données utilisateurs.
+- En cas de doute sur une information, inviter l'utilisateur à contacter directement Maison Beauxlieux via le formulaire /contact ou par téléphone au 03.20.16.09.15.
