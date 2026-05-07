@@ -49,8 +49,9 @@ export default function Contact() {
         <div className="absolute inset-0">
           <img
             src="/images/section-beauty-products.png"
-            alt="Contact"
+            alt="Contacter Maison Beauxlieux — coworking beauté Vendeville, près de Lille"
             className="h-full w-full object-cover"
+            fetchpriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>

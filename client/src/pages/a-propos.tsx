@@ -16,8 +16,9 @@ export default function APropos() {
         <div className="absolute inset-0">
           <img
             src="/images/section-accueil.png"
-            alt="À propos"
+            alt="À propos de Maison Beauxlieux — espace beauté professionnel à Vendeville"
             className="h-full w-full object-cover"
+            fetchpriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
@@ -59,8 +60,9 @@ export default function APropos() {
         <div className="absolute inset-0">
           <img
             src="/images/section-beauty-products.png"
-            alt="Nos valeurs"
+            alt="Les valeurs de Maison Beauxlieux — excellence, bienveillance, flexibilité"
             className="h-full w-full object-cover"
+            loading="lazy"
           />
           <div className="absolute inset-0 bg-black/50" />
         </div>

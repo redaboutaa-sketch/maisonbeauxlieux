@@ -43,7 +43,7 @@ export default function Tarifs() {
         <div className="absolute inset-0">
           <img
             src="/images/section-studio.png"
-            alt="Tarifs Maison Beauxlieux"
+            alt="Tarifs location espace beauté et formations esthétique — Maison Beauxlieux Vendeville"
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-black/45" />

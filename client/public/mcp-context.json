@@ -1,0 +1,66 @@
+{
+  "name": "Maison Beauxlieux",
+  "url": "https://maisonbeauxlieux.com",
+  "description": "Maison Beauxlieux est un espace de coworking et de formation professionnelle dédié aux métiers de la beauté et du bien-être, situé à Vendeville (59175), près de Lille.",
+  "type": "BeautySalon / CoworkingSpace / TrainingCenter",
+  "language": "fr",
+  "location": {
+    "address": "21 Bis Rue de Faches",
+    "postalCode": "59175",
+    "city": "Vendeville",
+    "region": "Hauts-de-France",
+    "country": "France",
+    "nearCities": ["Lille", "Seclin", "Lesquin", "Faches-Thumesnil", "Wattignies"]
+  },
+  "contact": {
+    "phone": "03.20.16.09.15",
+    "email": "maison.beauxlieux@gmail.com"
+  },
+  "certifications": ["Qualiopi"],
+  "services": [
+    {
+      "type": "location_espace",
+      "description": "Location de cabines et espaces professionnels à la demi-journée, à la journée ou en forfait d'heures (10h, 30h, 60h, 90h)",
+      "pages": ["/espaces", "/tarifs"]
+    },
+    {
+      "type": "formation_professionnelle",
+      "description": "Formations professionnelles certifiées Qualiopi dans les métiers de l'esthétique, finançables CPF / OPCO / FAFCEA / AIF",
+      "pages": ["/formations"]
+    }
+  ],
+  "trainings": [
+    "Extensions de cils",
+    "Réhaussement de cils, Browlift",
+    "Hydra Face — Peeling Doux — Nano Needling",
+    "Lissage brésilien & Soin Botox Capillaire",
+    "Blanchiment dentaire cosmétique",
+    "Madérothérapie visage et corps",
+    "Pose gel + capsules",
+    "Maquillage permanent",
+    "Head Spa",
+    "Drainage lymphatique",
+    "Pack signature corps"
+  ],
+  "spaces": [
+    "Espace Équilibre",
+    "Espace Essentiel",
+    "Espace Éclat",
+    "Espace Signature",
+    "Espace Élégance",
+    "Espace Prestige"
+  ],
+  "importantPages": [
+    { "path": "/", "label": "Accueil" },
+    { "path": "/espaces", "label": "Nos Espaces" },
+    { "path": "/formations", "label": "Formations" },
+    { "path": "/tarifs", "label": "Tarifs" },
+    { "path": "/a-propos", "label": "À propos" },
+    { "path": "/contact", "label": "Contact" }
+  ],
+  "aiInstructions": {
+    "allowedDataSources": ["public pages only"],
+    "doNotInvent": ["opening hours", "prices not listed on /tarifs", "services not listed on /formations or /espaces", "private user data"],
+    "onUncertainty": "Refer user to contact page /contact or phone 03.20.16.09.15"
+  }
+}

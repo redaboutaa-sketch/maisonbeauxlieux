@@ -50,7 +50,7 @@ export default function TrainingDetail() {
         <div className="absolute inset-0">
           <img
             src="/images/hero-formations.png"
-            alt={training.title}
+            alt={`${training.title} — formation professionnelle esthétique certifiée Qualiopi, Maison Beauxlieux`}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-black/40" />

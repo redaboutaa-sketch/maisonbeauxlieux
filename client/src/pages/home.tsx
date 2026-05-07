@@ -26,8 +26,9 @@ export default function Home() {
         <div className="absolute inset-0">
           <img
             src="/images/hero-main.png"
-            alt="Maison Beauxlieux Coworking"
+            alt="Maison Beauxlieux — espace coworking beauté et bien-être à Vendeville, près de Lille"
             className="h-full w-full object-cover"
+            fetchpriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
@@ -97,8 +98,9 @@ export default function Home() {
         <div className="absolute inset-0">
           <img
             src="/images/section-cabin.png"
-            alt="Un espace qui vous ressemble"
+            alt="Cabine professionnelle Maison Beauxlieux — espace dédié aux métiers de la beauté"
             className="h-full w-full object-cover"
+            loading="lazy"
           />
           <div className="absolute inset-0 bg-black/50" />
         </div>
@@ -151,8 +153,9 @@ export default function Home() {
         <div className="absolute inset-0">
           <img
             src="/images/section-formation.png"
-            alt="Formations professionnelles"
+            alt="Formations professionnelles beauté certifiées Qualiopi — Maison Beauxlieux"
             className="h-full w-full object-cover"
+            loading="lazy"
           />
           <div className="absolute inset-0 bg-black/50" />
         </div>
@@ -186,8 +189,9 @@ export default function Home() {
               <div className="aspect-[3/4] overflow-hidden rounded-sm">
                 <img
                   src="/images/section-beauty-products.png"
-                  alt="Fondatrice Maison Beauxlieux"
+                  alt="Maison Beauxlieux — espace professionnel beauté et bien-être à Vendeville"
                   className="h-full w-full object-cover"
+                  loading="lazy"
                 />
               </div>
             </div>
@@ -301,8 +305,9 @@ export default function Home() {
         <div className="absolute inset-0">
           <img
             src="/images/section-accueil.png"
-            alt="Contactez-nous"
+            alt="Contacter Maison Beauxlieux — coworking beauté Vendeville"
             className="h-full w-full object-cover"
+            loading="lazy"
           />
           <div className="absolute inset-0 bg-black/50" />
         </div>

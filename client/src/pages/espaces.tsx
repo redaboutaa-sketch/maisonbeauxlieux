@@ -20,8 +20,9 @@ function SpaceCard({ space }: { space: Space }) {
       <div className="relative aspect-[4/3] overflow-hidden">
         <img
           src={imgSrc}
-          alt={space.name}
+          alt={`${space.name} — location espace beauté professionnel Vendeville`}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          loading="lazy"
         />
         <div className="absolute inset-0 bg-black/20 transition-opacity duration-500 group-hover:bg-black/10" />
       </div>
@@ -76,8 +77,9 @@ export default function Espaces() {
         <div className="absolute inset-0">
           <img
             src="/images/hero-spaces.png"
-            alt="Nos espaces"
+            alt="Espaces professionnels beauté à louer — Maison Beauxlieux Vendeville"
             className="h-full w-full object-cover"
+            fetchpriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>

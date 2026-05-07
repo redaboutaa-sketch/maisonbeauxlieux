@@ -112,8 +112,9 @@ export default function Formations() {
         <div className="absolute inset-0">
           <img
             src="/images/hero-formations.png"
-            alt="Formations professionnelles Maison Beauxlieux"
+            alt="Formations professionnelles esthétique certifiées Qualiopi — Maison Beauxlieux Vendeville"
             className="h-full w-full object-cover"
+            fetchpriority="high"
           />
           <div className="absolute inset-0 bg-black/45" />
         </div>
@@ -326,8 +327,9 @@ export default function Formations() {
         <div className="absolute inset-0">
           <img
             src="/images/section-formation.png"
-            alt="Financement formations"
+            alt="Financement formations beauté CPF OPCO — Maison Beauxlieux"
             className="h-full w-full object-cover"
+            loading="lazy"
           />
           <div className="absolute inset-0 bg-black/55" />
         </div>

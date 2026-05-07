@@ -51,7 +51,7 @@ export default function SpaceDetail() {
         <div className="absolute inset-0">
           <img
             src={imgSrc}
-            alt={space.name}
+            alt={`${space.name} — espace beauté professionnel à louer à Vendeville, Maison Beauxlieux`}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-black/40" />

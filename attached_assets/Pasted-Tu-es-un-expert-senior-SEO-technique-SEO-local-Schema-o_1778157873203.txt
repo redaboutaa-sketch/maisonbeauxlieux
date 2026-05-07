@@ -1,0 +1,111 @@
+Tu es un expert senior SEO technique, SEO local, Schema.org, performance web et optimisation pour moteurs IA.
+
+Contexte :
+Le site maisonbeauxlieux.com a déjà été optimisé une première fois pour le SEO, avec robots.txt, sitemap.xml, llms.txt et potentiellement mcp-context.json.
+
+Je veux maintenant un audit post-implémentation complet et des corrections finales.
+
+Mission :
+Inspecte tout le projet et vérifie que les optimisations SEO sont réellement fonctionnelles en production.
+
+Contrôles obligatoires :
+1. Vérifier que les fichiers suivants existent bien dans le dossier public et sont servis à la racine :
+   - /robots.txt
+   - /sitemap.xml
+   - /llms.txt
+   - /mcp-context.json si présent
+
+2. Vérifier que robots.txt :
+   - autorise Googlebot et les crawlers principaux
+   - ne bloque pas les assets nécessaires au rendu
+   - contient une ligne Sitemap correcte vers https://maisonbeauxlieux.com/sitemap.xml
+
+3. Vérifier que sitemap.xml :
+   - est valide XML
+   - contient toutes les pages importantes
+   - utilise uniquement des URLs en https
+   - ne contient pas d’URL localhost, Replit ou preview
+   - ne contient pas de pages inutiles ou techniques
+
+4. Vérifier les balises SEO de chaque page :
+   - title unique
+   - meta description unique
+   - canonical
+   - Open Graph
+   - Twitter Card
+   - H1 unique
+   - hiérarchie H2/H3 propre
+   - lang="fr"
+   - viewport mobile
+
+5. Vérifier les données structurées JSON-LD :
+   - BeautySalon ou LocalBusiness
+   - Organization
+   - WebSite
+   - FAQPage si une FAQ existe
+   - BreadcrumbList si pertinent
+   Les données doivent être valides, sans information inventée.
+
+6. Renforcer le SEO local autour de :
+   - Maison Beauxlieux
+   - Vendeville
+   - Lille
+   - Seclin
+   - Lesquin
+   - Faches-Thumesnil
+   - Wattignies
+   - location cabine esthétique
+   - espace beauté professionnel
+   - formations beauté professionnelles
+
+7. Vérifier que le contenu explique clairement :
+   - ce qu’est Maison Beauxlieux
+   - à qui le lieu s’adresse
+   - les services proposés
+   - la localisation
+   - comment prendre contact
+   - les avantages pour les professionnelles de la beauté
+
+8. Ajouter ou améliorer une FAQ SEO locale si nécessaire.
+
+9. Vérifier les images :
+   - alt text descriptif
+   - lazy loading
+   - dimensions width/height
+   - formats optimisés
+   - pas d’images trop lourdes
+
+10. Vérifier la performance :
+   - réduire le JavaScript inutile
+   - éviter les layouts shifts
+   - optimiser LCP
+   - vérifier le rendu mobile
+   - vérifier que le contenu principal est visible rapidement
+
+11. Vérifier la compatibilité IA :
+   - llms.txt doit être lisible, structuré et factuel
+   - mcp-context.json doit être du JSON valide
+   - ne pas exposer de données privées
+   - ne pas inventer d’horaires, de tarifs ou de prestations
+
+12. Créer ou mettre à jour un fichier SEO_AUDIT.md avec :
+   - les éléments vérifiés
+   - les problèmes trouvés
+   - les corrections appliquées
+   - les points restant à compléter manuellement
+   - les recommandations Google Search Console
+   - les recommandations Google Business Profile
+
+Contraintes :
+- Ne casse pas le design existant.
+- Ne supprime pas de contenu utile.
+- Ne remplace pas les textes par du contenu générique.
+- Ne crée pas d’informations non confirmées.
+- Le site doit rester élégant, premium, clair et mobile-first.
+- Le build doit fonctionner après modification.
+
+À la fin :
+- Lance le build.
+- Corrige les erreurs éventuelles.
+- Donne-moi la liste exacte des fichiers modifiés.
+- Donne-moi les URLs à tester après déploiement.
