@@ -152,6 +152,17 @@ export const documents = pgTable("documents", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const siteContent = pgTable("site_content", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  section: text("section").notNull(),
+  key: text("key").notNull(),
+  value: text("value").notNull().default(""),
+  label: text("label").notNull().default(""),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type SiteContent = typeof siteContent.$inferSelect;
+
 export const insertForfaitSlotSchema = createInsertSchema(forfaitSlots).omit({ id: true, createdAt: true });
 
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });

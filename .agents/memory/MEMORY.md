@@ -1,0 +1,1 @@
+- [CMS site_content](cms-site-content.md) — table + hook useSiteContent() + onglet admin "Contenu du site" pour textes/images sans code.

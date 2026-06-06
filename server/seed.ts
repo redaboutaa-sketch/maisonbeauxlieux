@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { sql } from "drizzle-orm";
-import { users, spaces, trainings, trainingSessions, bookings } from "@shared/schema";
+import { users, spaces, trainings, trainingSessions, bookings, siteContent } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
@@ -12,6 +12,68 @@ async function runMigrations() {
       ADD COLUMN IF NOT EXISTS price_60h DECIMAL(10,2),
       ADD COLUMN IF NOT EXISTS price_90h DECIMAL(10,2)
   `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS site_content (
+      id SERIAL PRIMARY KEY,
+      section TEXT NOT NULL,
+      key TEXT NOT NULL,
+      value TEXT NOT NULL DEFAULT '',
+      label TEXT NOT NULL DEFAULT '',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS site_content_section_key ON site_content(section, key)
+  `);
+}
+
+async function seedSiteContent() {
+  const existing = await db.select().from(siteContent);
+  if (existing.length > 0) return;
+  await db.insert(siteContent).values([
+    { section: "accueil", key: "hero_title",        label: "Titre hero",          value: "Coworking\n& Formation" },
+    { section: "accueil", key: "hero_subtitle",     label: "Sous-titre hero",     value: "Beauté & Bien-être" },
+    { section: "accueil", key: "welcome_heading",   label: "Titre qui sommes-nous", value: "Qui sommes nous ?" },
+    { section: "accueil", key: "welcome_para1",     label: "Paragraphe accueil 1", value: "Bienvenue chez Maison Beauxlieux, votre havre de paix dédié à la beauté et au bien-être, situé au 21 Bis Rue de Faches à Vendeville, près de Lille." },
+    { section: "accueil", key: "welcome_para2",     label: "Paragraphe accueil 2", value: "Découvrez nos espaces professionnels, conçus pour inspirer tranquillité et créativité. Nos cabines et salles répondent parfaitement aux exigences des professionnelles de la beauté et du bien-être." },
+    { section: "accueil", key: "welcome_para3",     label: "Paragraphe accueil 3", value: "Optez pour une location flexible à la demi-journée, à la journée ou en forfait d'heures. Chez Maison Beauxlieux, chaque détail est soigneusement étudié pour enrichir votre expérience professionnelle." },
+    { section: "accueil", key: "welcome_para4",     label: "Paragraphe accueil 4", value: "Rejoignez la communauté Maison Beauxlieux et redéfinissez votre pratique professionnelle dans un espace où chaque détail est pensé pour votre succès." },
+    { section: "accueil", key: "cabin_title",       label: "Titre section cabine", value: "Un espace qui vous ressemble" },
+    { section: "accueil", key: "cabin_desc",        label: "Desc section cabine",  value: "Maison Beauxlieux a été créé par des professionnelles de la beauté et du bien-être qui connaissent vos besoins." },
+    { section: "accueil", key: "formation_title",   label: "Titre section formation", value: "Un lieu pensé pour vous" },
+    { section: "accueil", key: "f1_title", label: "Point fort 1 — titre", value: "Locations flexibles" },
+    { section: "accueil", key: "f1_desc",  label: "Point fort 1 — desc",  value: "À l'heure, la demi-journée ou la journée" },
+    { section: "accueil", key: "f2_title", label: "Point fort 2 — titre", value: "Cabines équipées" },
+    { section: "accueil", key: "f2_desc",  label: "Point fort 2 — desc",  value: "Tout le matériel professionnel est déjà sur place" },
+    { section: "accueil", key: "f3_title", label: "Point fort 3 — titre", value: "Sans engagement" },
+    { section: "accueil", key: "f3_desc",  label: "Point fort 3 — desc",  value: "Aucune contrainte de bail, totale liberté" },
+    { section: "accueil", key: "f4_title", label: "Point fort 4 — titre", value: "Espaces adaptés" },
+    { section: "accueil", key: "f4_desc",  label: "Point fort 4 — desc",  value: "Conçus spécialement pour les métiers de la beauté" },
+    { section: "accueil", key: "f5_title", label: "Point fort 5 — titre", value: "Accueil cosy" },
+    { section: "accueil", key: "f5_desc",  label: "Point fort 5 — desc",  value: "Des espaces d'accueil chaleureux pour vos clientes" },
+    { section: "accueil", key: "f6_title", label: "Point fort 6 — titre", value: "Tarifs abordables" },
+    { section: "accueil", key: "f6_desc",  label: "Point fort 6 — desc",  value: "Des prix transparents et compétitifs" },
+    { section: "accueil", key: "founder_para1", label: "À propos — paragraphe 1", value: "Maison Beaux Lieux s'adresse à tous.tes les professionnel.les qui souhaitent exercer leur activité sereinement, en bénéficiant d'un cadre de qualité, d'outils adaptés et du soutien d'une communauté bienveillante." },
+    { section: "accueil", key: "founder_para2", label: "À propos — paragraphe 2", value: "Que vous soyez esthéticien.ne, formateur.trice ou praticien.ne du bien-être, vous trouverez ici un espace pensé pour vous — alliant formation professionnelle, location de cabines et co-working dédié aux métiers de la beauté." },
+    { section: "accueil", key: "founder_para3", label: "À propos — paragraphe 3", value: "Parce qu'exercer seul.e ne devrait pas signifier avancer seul.e, Maison Beaux Lieux a été conçue comme un lieu de vie professionnelle : un endroit où chacun peut développer son activité à son rythme, sans les contraintes d'un bail commercial classique, dans un espace pensé avec soin pour les métiers de la beauté." },
+    { section: "accueil", key: "cta_title", label: "CTA — titre",    value: "Contactez-nous" },
+    { section: "accueil", key: "cta_desc",  label: "CTA — sous-titre", value: "Vous souhaitez plus d'informations sur nos offres de locations ou programmer une visite des lieux ?" },
+    { section: "contact",  key: "address",        label: "Adresse",         value: "21 Bis Rue de Faches, 59175 Vendeville" },
+    { section: "contact",  key: "phone",           label: "Téléphone",       value: "03.20.16.09.15" },
+    { section: "contact",  key: "email",           label: "E-mail",          value: "maison.beauxlieux@gmail.com" },
+    { section: "contact",  key: "hours_weekday",   label: "Horaires semaine", value: "Lun - Sam : 9h - 20h" },
+    { section: "contact",  key: "hours_weekend",   label: "Horaires weekend", value: "Dim : sur RDV" },
+    { section: "contact",  key: "location_note",   label: "Note d'accès",    value: "Facilement accessible depuis toute la métropole lilloise." },
+    { section: "images",   key: "hero-main",           label: "Hero principal",      value: "" },
+    { section: "images",   key: "hero-spaces",          label: "Hero Nos Espaces",    value: "" },
+    { section: "images",   key: "hero-formations",      label: "Hero Formations",     value: "" },
+    { section: "images",   key: "section-cabin",        label: "Section cabine",      value: "" },
+    { section: "images",   key: "section-formation",    label: "Section formation",   value: "" },
+    { section: "images",   key: "section-beauty",       label: "Section produits beauté", value: "" },
+    { section: "images",   key: "section-accueil",      label: "Section CTA contact", value: "" },
+    { section: "images",   key: "section-studio",       label: "Section studio",      value: "" },
+  ]);
+  console.log("Patch applied: contenu site initialisé");
 }
 
 export async function seed() {
@@ -168,6 +230,8 @@ export async function seed() {
       await db.update(trainings).set({ cpfPrice: p.cpfPrice }).where(eq(trainings.slug, p.slug));
     }
     console.log("Patch applied: prix CPF synchronisés");
+
+    await seedSiteContent();
 
     return;
   }
@@ -666,5 +730,6 @@ export async function seed() {
     },
   ]);
 
+  await seedSiteContent();
   console.log("Database seeded successfully!");
 }

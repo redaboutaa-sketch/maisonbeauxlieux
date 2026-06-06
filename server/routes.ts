@@ -724,5 +724,51 @@ export async function registerRoutes(
     }
   });
 
+  // ── Site content (public) ──────────────────────────────────────────────
+  app.get("/api/content", async (_req, res) => {
+    try {
+      const content = await storage.getSiteContent();
+      res.json(content);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // ── Update text content (admin) ────────────────────────────────────────
+  app.put("/api/admin/content", requireAdmin, async (req, res) => {
+    try {
+      const { section, key, value, label } = req.body;
+      if (!section || !key) return res.status(400).json({ message: "section et key requis" });
+      const result = await storage.upsertSiteContent(section, key, value ?? "", label ?? key);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // ── Upload image as base64 (admin, max 5 Mo) ───────────────────────────
+  app.post("/api/admin/upload-image", requireAdmin, async (req, res) => {
+    try {
+      const { key, imageData, label } = req.body;
+      if (!key || !imageData) return res.status(400).json({ message: "key et imageData requis" });
+      if (imageData.length > 7_500_000) return res.status(413).json({ message: "Image trop volumineuse (max 5 Mo)" });
+      const result = await storage.upsertSiteContent("images", key, imageData, label ?? key);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // ── Delete custom image (admin) — reverts to static ───────────────────
+  app.delete("/api/admin/upload-image/:key", requireAdmin, async (req, res) => {
+    try {
+      const { key } = req.params;
+      await storage.upsertSiteContent("images", key, "", key);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   return httpServer;
 }

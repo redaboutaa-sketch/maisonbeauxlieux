@@ -2,8 +2,11 @@ import { Link } from "wouter";
 import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
 import { SiInstagram, SiTiktok, SiSnapchat, SiFacebook } from "react-icons/si";
 import logoMbl from "@assets/image_1776263779059.png";
+import { useSiteContent } from "@/lib/site-content";
 
 export function Footer() {
+  const { c } = useSiteContent();
+
   return (
     <footer className="bg-[#2c2c2c] text-white" data-testid="footer">
       <div className="mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-10">
@@ -58,15 +61,15 @@ export function Footer() {
             <ul className="mt-5 space-y-4">
               <li className="flex items-start gap-3 text-sm text-white/50">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>21 Bis Rue de Faches, 59175 Vendeville</span>
+                <span data-testid="text-footer-address">{c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville")}</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Phone className="h-4 w-4 shrink-0 text-primary" />
-                <span>03.20.16.09.15</span>
+                <span data-testid="text-footer-phone">{c("contact", "phone", "03.20.16.09.15")}</span>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Mail className="h-4 w-4 shrink-0 text-primary" />
-                <span>maison.beauxlieux@gmail.com</span>
+                <span data-testid="text-footer-email">{c("contact", "email", "maison.beauxlieux@gmail.com")}</span>
               </li>
             </ul>
           </div>
@@ -76,9 +79,11 @@ export function Footer() {
             <ul className="mt-5 space-y-3">
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Clock className="h-4 w-4 shrink-0 text-primary" />
-                <span>Lun - Sam : 9h - 20h</span>
+                <span data-testid="text-footer-hours-weekday">{c("contact", "hours_weekday", "Lun - Sam : 9h - 20h")}</span>
               </li>
-              <li className="ml-7 text-sm text-white/50">Dim : sur RDV</li>
+              <li className="ml-7 text-sm text-white/50" data-testid="text-footer-hours-weekend">
+                {c("contact", "hours_weekend", "Dim : sur RDV")}
+              </li>
             </ul>
           </div>
         </div>

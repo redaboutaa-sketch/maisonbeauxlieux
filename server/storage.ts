@@ -1,11 +1,11 @@
 import { db } from "./db";
 import { eq, desc, and, isNull, sql, gte, lte, ne, or } from "drizzle-orm";
 import {
-  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens, signatures, forfaitSlots,
+  users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens, signatures, forfaitSlots, siteContent,
   type User, type InsertUser, type Space, type InsertSpace,
   type Training, type InsertTraining, type TrainingSession, type InsertTrainingSession,
   type Booking, type InsertBooking, type ContactMessage, type InsertContactMessage,
-  type Document, type InsertDocument, type Signature,
+  type Document, type InsertDocument, type Signature, type SiteContent,
   type ForfaitSlot, type InsertForfaitSlot,
   FORFAIT_HOURS, isForfait,
 } from "@shared/schema";
@@ -75,6 +75,9 @@ export interface IStorage {
     forfaitSlots: (ForfaitSlot & { booking: Booking; user: Pick<User, "firstName" | "lastName" | "email">; space: Space })[];
   }>;
   getAllForfaitSlotsAdmin(): Promise<(ForfaitSlot & { booking: Booking; user: Pick<User, "firstName" | "lastName" | "email">; space: Space })[]>;
+
+  getSiteContent(): Promise<SiteContent[]>;
+  upsertSiteContent(section: string, key: string, value: string, label: string): Promise<SiteContent>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -401,6 +404,24 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(spaces, eq(forfaitSlots.spaceId, spaces.id))
       .where(eq(forfaitSlots.status, "confirmed"))
       .orderBy(forfaitSlots.date, forfaitSlots.startTime) as any[];
+  }
+
+  async getSiteContent() {
+    return db.select().from(siteContent).orderBy(siteContent.section, siteContent.key);
+  }
+
+  async upsertSiteContent(section: string, key: string, value: string, label: string): Promise<SiteContent> {
+    const existing = await db.select().from(siteContent)
+      .where(and(eq(siteContent.section, section), eq(siteContent.key, key)));
+    if (existing.length > 0) {
+      const [result] = await db.update(siteContent)
+        .set({ value, label, updatedAt: sql`NOW()` })
+        .where(and(eq(siteContent.section, section), eq(siteContent.key, key)))
+        .returning();
+      return result;
+    }
+    const [result] = await db.insert(siteContent).values({ section, key, value, label }).returning();
+    return result;
   }
 }
 

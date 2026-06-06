@@ -13,8 +13,9 @@ import { useToast } from "@/hooks/use-toast";
 import {
   LayoutDashboard, Building2, GraduationCap, CalendarDays, Users, MessageSquare,
   TrendingUp, LogOut, CheckCircle2, XCircle, AlertTriangle, ChevronDown, ChevronUp,
-  UserCheck, Clock, BarChart3, PenLine,
+  UserCheck, Clock, BarChart3, PenLine, Settings2,
 } from "lucide-react";
+import { AdminContentTab } from "@/components/admin-content-tab";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Space, Training, ContactMessage, User as UserType } from "@shared/schema";
@@ -745,6 +746,10 @@ export default function Admin() {
             <CalendarDays className="mr-1.5 h-4 w-4" />
             Planning
           </TabsTrigger>
+          <TabsTrigger value="contenu" data-testid="tab-admin-contenu">
+            <Settings2 className="mr-1.5 h-4 w-4" />
+            Contenu du site
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -1103,6 +1108,16 @@ export default function Admin() {
               );
             })()}
           </div>
+        </TabsContent>
+
+        <TabsContent value="contenu">
+          <div className="space-y-2 mb-6">
+            <h2 className="text-xl font-bold">Contenu du site</h2>
+            <p className="text-sm text-muted-foreground">
+              Modifiez les textes et images affichés sur le site public. Chaque modification est enregistrée instantanément.
+            </p>
+          </div>
+          <AdminContentTab />
         </TabsContent>
       </Tabs>
     </div>

@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
+import { useSiteContent } from "@/lib/site-content";
 
 const contactSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
@@ -23,6 +24,7 @@ type ContactForm = z.infer<typeof contactSchema>;
 
 export default function Contact() {
   const { toast } = useToast();
+  const { c } = useSiteContent();
   const [submitted, setSubmitted] = useState(false);
 
   const form = useForm<ContactForm>({
@@ -185,7 +187,9 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Adresse</p>
-                    <p className="mt-1 text-sm text-[#888]">21 Bis Rue de Faches<br />59175 Vendeville (près de Lille)</p>
+                    <p className="mt-1 text-sm text-[#888]" data-testid="text-contact-address">
+                      {c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville")} (près de Lille)
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
@@ -194,7 +198,9 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Téléphone</p>
-                    <p className="mt-1 text-sm text-[#888]">03.20.16.09.15</p>
+                    <p className="mt-1 text-sm text-[#888]" data-testid="text-contact-phone">
+                      {c("contact", "phone", "03.20.16.09.15")}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
@@ -203,7 +209,9 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">E-mail</p>
-                    <p className="mt-1 text-sm text-[#888]">maison.beauxlieux@gmail.com</p>
+                    <p className="mt-1 text-sm text-[#888]" data-testid="text-contact-email">
+                      {c("contact", "email", "maison.beauxlieux@gmail.com")}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
@@ -212,8 +220,12 @@ export default function Contact() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Horaires</p>
-                    <p className="mt-1 text-sm text-[#888]">Lun - Sam : 9h - 20h</p>
-                    <p className="text-sm text-[#888]">Dim : sur RDV</p>
+                    <p className="mt-1 text-sm text-[#888]" data-testid="text-contact-hours-weekday">
+                      {c("contact", "hours_weekday", "Lun - Sam : 9h - 20h")}
+                    </p>
+                    <p className="text-sm text-[#888]" data-testid="text-contact-hours-weekend">
+                      {c("contact", "hours_weekend", "Dim : sur RDV")}
+                    </p>
                   </div>
                 </div>
               </div>
