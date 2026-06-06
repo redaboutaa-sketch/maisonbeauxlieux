@@ -770,5 +770,48 @@ export async function registerRoutes(
     }
   });
 
+  // ── Update space (admin) ────────────────────────────────────────────────
+  app.put("/api/admin/spaces/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "ID invalide" });
+      const { name, description, surface, capacity, halfDayPrice, dayPrice, price10h, price30h, price60h, price90h, equipment, usageTypes } = req.body;
+      const updated = await storage.updateSpace(id, {
+        name, description,
+        surface: Number(surface),
+        capacity,
+        halfDayPrice: halfDayPrice != null && halfDayPrice !== "" ? String(halfDayPrice) : undefined,
+        dayPrice: dayPrice != null && dayPrice !== "" ? String(dayPrice) : undefined,
+        price10h: price10h != null && price10h !== "" ? String(price10h) : null,
+        price30h: price30h != null && price30h !== "" ? String(price30h) : null,
+        price60h: price60h != null && price60h !== "" ? String(price60h) : null,
+        price90h: price90h != null && price90h !== "" ? String(price90h) : null,
+        equipment: Array.isArray(equipment) ? equipment : [],
+        usageTypes: Array.isArray(usageTypes) ? usageTypes : [],
+      });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // ── Update training (admin) ─────────────────────────────────────────────
+  app.put("/api/admin/trainings/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "ID invalide" });
+      const { title, description, duration, audience, price, cpfPrice, program } = req.body;
+      const updated = await storage.updateTraining(id, {
+        title, description, duration, audience,
+        price: price != null && price !== "" ? String(price) : undefined,
+        cpfPrice: cpfPrice != null && cpfPrice !== "" ? String(cpfPrice) : null,
+        program: Array.isArray(program) ? program : [],
+      });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   return httpServer;
 }

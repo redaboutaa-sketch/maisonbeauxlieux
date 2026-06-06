@@ -4,32 +4,35 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
 import type { Training, Space } from "@shared/schema";
-
-const formationTarifs = [
-  { label: "½ journée", price: "90", unit: "" },
-  { label: "Journée", price: "180", unit: "/ jour" },
-  { label: "2 jours", price: "170", unit: "/ jour" },
-  { label: "5 jours", price: "130", unit: "/ jour" },
-  { label: "7 jours", price: "120", unit: "/ jour" },
-];
+import { useSiteContent } from "@/lib/site-content";
 
 function fmt(val: string | null | undefined) {
   if (!val) return "—";
   return Number(val).toLocaleString("fr-FR") + " €";
 }
 
-const included = [
-  "Connexion WiFi haut débit",
-  "Accès à la kitchenette partagée",
-  "Environnement propre et entretenu",
-];
-
-const options = [
-  { label: "Location de serviettes (lot de 3)", price: "3€ / jour" },
-  { label: "Location de casier sécurisé", price: "2€ / jour" },
-];
-
 export default function Tarifs() {
+  const { c } = useSiteContent();
+
+  const formationTarifs = [
+    { label: c("tarifs", "f0_label", "½ journée"), price: c("tarifs", "f0_price", "90"), unit: c("tarifs", "f0_unit", "") },
+    { label: c("tarifs", "f1_label", "Journée"),   price: c("tarifs", "f1_price", "180"), unit: c("tarifs", "f1_unit", "/ jour") },
+    { label: c("tarifs", "f2_label", "2 jours"),   price: c("tarifs", "f2_price", "170"), unit: c("tarifs", "f2_unit", "/ jour") },
+    { label: c("tarifs", "f3_label", "5 jours"),   price: c("tarifs", "f3_price", "130"), unit: c("tarifs", "f3_unit", "/ jour") },
+    { label: c("tarifs", "f4_label", "7 jours"),   price: c("tarifs", "f4_price", "120"), unit: c("tarifs", "f4_unit", "/ jour") },
+  ];
+
+  const included = [
+    c("tarifs", "included_0", "Connexion WiFi haut débit"),
+    c("tarifs", "included_1", "Accès à la kitchenette partagée"),
+    c("tarifs", "included_2", "Environnement propre et entretenu"),
+  ];
+
+  const options = [
+    { label: c("tarifs", "opt0_label", "Location de serviettes (lot de 3)"), price: c("tarifs", "opt0_price", "3€ / jour") },
+    { label: c("tarifs", "opt1_label", "Location de casier sécurisé"),        price: c("tarifs", "opt1_price", "2€ / jour") },
+  ];
+
   const { data: trainings, isLoading: trainingsLoading } = useQuery<Training[]>({
     queryKey: ["/api/trainings"],
   });

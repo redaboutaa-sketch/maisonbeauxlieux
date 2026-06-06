@@ -72,8 +72,61 @@ async function seedSiteContent() {
     { section: "images",   key: "section-beauty",       label: "Section produits beauté", value: "" },
     { section: "images",   key: "section-accueil",      label: "Section CTA contact", value: "" },
     { section: "images",   key: "section-studio",       label: "Section studio",      value: "" },
+    // Tarifs hardcodés
+    { section: "tarifs", key: "f0_label", label: "Tarif formation 1 — libellé", value: "½ journée" },
+    { section: "tarifs", key: "f0_price", label: "Tarif formation 1 — prix (€)", value: "90" },
+    { section: "tarifs", key: "f0_unit",  label: "Tarif formation 1 — unité",   value: "" },
+    { section: "tarifs", key: "f1_label", label: "Tarif formation 2 — libellé", value: "Journée" },
+    { section: "tarifs", key: "f1_price", label: "Tarif formation 2 — prix (€)", value: "180" },
+    { section: "tarifs", key: "f1_unit",  label: "Tarif formation 2 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "f2_label", label: "Tarif formation 3 — libellé", value: "2 jours" },
+    { section: "tarifs", key: "f2_price", label: "Tarif formation 3 — prix (€)", value: "170" },
+    { section: "tarifs", key: "f2_unit",  label: "Tarif formation 3 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "f3_label", label: "Tarif formation 4 — libellé", value: "5 jours" },
+    { section: "tarifs", key: "f3_price", label: "Tarif formation 4 — prix (€)", value: "130" },
+    { section: "tarifs", key: "f3_unit",  label: "Tarif formation 4 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "f4_label", label: "Tarif formation 5 — libellé", value: "7 jours" },
+    { section: "tarifs", key: "f4_price", label: "Tarif formation 5 — prix (€)", value: "120" },
+    { section: "tarifs", key: "f4_unit",  label: "Tarif formation 5 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "included_0", label: "Service inclus 1", value: "Connexion WiFi haut débit" },
+    { section: "tarifs", key: "included_1", label: "Service inclus 2", value: "Accès à la kitchenette partagée" },
+    { section: "tarifs", key: "included_2", label: "Service inclus 3", value: "Environnement propre et entretenu" },
+    { section: "tarifs", key: "opt0_label", label: "Option 1 — libellé", value: "Location de serviettes (lot de 3)" },
+    { section: "tarifs", key: "opt0_price", label: "Option 1 — prix",    value: "3€ / jour" },
+    { section: "tarifs", key: "opt1_label", label: "Option 2 — libellé", value: "Location de casier sécurisé" },
+    { section: "tarifs", key: "opt1_price", label: "Option 2 — prix",    value: "2€ / jour" },
   ]);
   console.log("Patch applied: contenu site initialisé");
+}
+
+async function seedTarifsSection() {
+  const existing = await db.select().from(siteContent);
+  if (existing.some(e => e.section === "tarifs")) return;
+  await db.insert(siteContent).values([
+    { section: "tarifs", key: "f0_label", label: "Tarif formation 1 — libellé", value: "½ journée" },
+    { section: "tarifs", key: "f0_price", label: "Tarif formation 1 — prix (€)", value: "90" },
+    { section: "tarifs", key: "f0_unit",  label: "Tarif formation 1 — unité",   value: "" },
+    { section: "tarifs", key: "f1_label", label: "Tarif formation 2 — libellé", value: "Journée" },
+    { section: "tarifs", key: "f1_price", label: "Tarif formation 2 — prix (€)", value: "180" },
+    { section: "tarifs", key: "f1_unit",  label: "Tarif formation 2 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "f2_label", label: "Tarif formation 3 — libellé", value: "2 jours" },
+    { section: "tarifs", key: "f2_price", label: "Tarif formation 3 — prix (€)", value: "170" },
+    { section: "tarifs", key: "f2_unit",  label: "Tarif formation 3 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "f3_label", label: "Tarif formation 4 — libellé", value: "5 jours" },
+    { section: "tarifs", key: "f3_price", label: "Tarif formation 4 — prix (€)", value: "130" },
+    { section: "tarifs", key: "f3_unit",  label: "Tarif formation 4 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "f4_label", label: "Tarif formation 5 — libellé", value: "7 jours" },
+    { section: "tarifs", key: "f4_price", label: "Tarif formation 5 — prix (€)", value: "120" },
+    { section: "tarifs", key: "f4_unit",  label: "Tarif formation 5 — unité",   value: "/ jour" },
+    { section: "tarifs", key: "included_0", label: "Service inclus 1", value: "Connexion WiFi haut débit" },
+    { section: "tarifs", key: "included_1", label: "Service inclus 2", value: "Accès à la kitchenette partagée" },
+    { section: "tarifs", key: "included_2", label: "Service inclus 3", value: "Environnement propre et entretenu" },
+    { section: "tarifs", key: "opt0_label", label: "Option 1 — libellé", value: "Location de serviettes (lot de 3)" },
+    { section: "tarifs", key: "opt0_price", label: "Option 1 — prix",    value: "3€ / jour" },
+    { section: "tarifs", key: "opt1_label", label: "Option 2 — libellé", value: "Location de casier sécurisé" },
+    { section: "tarifs", key: "opt1_price", label: "Option 2 — prix",    value: "2€ / jour" },
+  ]);
+  console.log("Patch applied: section tarifs ajoutée");
 }
 
 export async function seed() {
@@ -232,6 +285,7 @@ export async function seed() {
     console.log("Patch applied: prix CPF synchronisés");
 
     await seedSiteContent();
+    await seedTarifsSection();
 
     return;
   }
@@ -731,5 +785,6 @@ export async function seed() {
   ]);
 
   await seedSiteContent();
+  await seedTarifsSection();
   console.log("Database seeded successfully!");
 }

@@ -21,11 +21,13 @@ export interface IStorage {
   getSpaceBySlug(slug: string): Promise<Space | undefined>;
   getSpaceById(id: number): Promise<Space | undefined>;
   createSpace(space: InsertSpace): Promise<Space>;
+  updateSpace(id: number, data: Partial<Omit<Space, "id" | "createdAt" | "slug">>): Promise<Space>;
 
   getTrainings(): Promise<Training[]>;
   getTrainingBySlug(slug: string): Promise<Training | undefined>;
   getTrainingById(id: number): Promise<Training | undefined>;
   createTraining(training: InsertTraining): Promise<Training>;
+  updateTraining(id: number, data: Partial<Omit<Training, "id" | "createdAt" | "slug">>): Promise<Training>;
 
   getTrainingSessions(): Promise<TrainingSession[]>;
   getSessionsByTrainingId(trainingId: number): Promise<TrainingSession[]>;
@@ -124,6 +126,11 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async updateSpace(id: number, data: Partial<Omit<Space, "id" | "createdAt" | "slug">>) {
+    const [updated] = await db.update(spaces).set(data as any).where(eq(spaces.id, id)).returning();
+    return updated;
+  }
+
   async getTrainings() {
     return db.select().from(trainings).where(eq(trainings.isActive, true));
   }
@@ -141,6 +148,11 @@ export class DatabaseStorage implements IStorage {
   async createTraining(training: InsertTraining) {
     const [created] = await db.insert(trainings).values(training).returning();
     return created;
+  }
+
+  async updateTraining(id: number, data: Partial<Omit<Training, "id" | "createdAt" | "slug">>) {
+    const [updated] = await db.update(trainings).set(data as any).where(eq(trainings.id, id)).returning();
+    return updated;
   }
 
   async getTrainingSessions() {

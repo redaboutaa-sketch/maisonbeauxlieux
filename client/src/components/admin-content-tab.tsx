@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,9 +6,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Save, Upload, Trash2, Image, Type, Phone } from "lucide-react";
+import { Save, Upload, Trash2, Image, Type, Phone, Building2, GraduationCap, Euro } from "lucide-react";
+import type { Space, Training } from "@shared/schema";
 
 type ContentItem = { id: number; section: string; key: string; value: string; label: string };
 
@@ -171,7 +173,255 @@ function ImageUploader({ imageKey, label, staticPath }: { imageKey: string; labe
   );
 }
 
+type LocalSpace = {
+  name: string; description: string; surface: string; capacity: string;
+  halfDayPrice: string; dayPrice: string; price10h: string; price30h: string;
+  price60h: string; price90h: string; equipment: string; usageTypes: string;
+};
+
+function toLocalSpace(s: Space): LocalSpace {
+  return {
+    name: s.name,
+    description: s.description,
+    surface: String(s.surface),
+    capacity: s.capacity,
+    halfDayPrice: s.halfDayPrice ?? "",
+    dayPrice: s.dayPrice ?? "",
+    price10h: s.price10h ?? "",
+    price30h: s.price30h ?? "",
+    price60h: s.price60h ?? "",
+    price90h: s.price90h ?? "",
+    equipment: (s.equipment ?? []).join("\n"),
+    usageTypes: (s.usageTypes ?? []).join("\n"),
+  };
+}
+
+function SpaceEditor({ space }: { space: Space }) {
+  const { toast } = useToast();
+  const [vals, setVals] = useState<LocalSpace>(() => toLocalSpace(space));
+
+  const spaceHash = [space.id, space.name, space.halfDayPrice, space.dayPrice, space.price10h, space.description].join("|");
+  useEffect(() => { setVals(toLocalSpace(space)); }, [spaceHash]);
+
+  const orig = toLocalSpace(space);
+  const isDirty = JSON.stringify(vals) !== JSON.stringify(orig);
+
+  function set(k: keyof LocalSpace) {
+    return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setVals(v => ({ ...v, [k]: e.target.value }));
+  }
+
+  const mutation = useMutation({
+    mutationFn: () => apiRequest("PUT", `/api/admin/spaces/${space.id}`, {
+      name: vals.name,
+      description: vals.description,
+      surface: Number(vals.surface) || space.surface,
+      capacity: vals.capacity,
+      halfDayPrice: vals.halfDayPrice || null,
+      dayPrice: vals.dayPrice || null,
+      price10h: vals.price10h || null,
+      price30h: vals.price30h || null,
+      price60h: vals.price60h || null,
+      price90h: vals.price90h || null,
+      equipment: vals.equipment.split("\n").map(s => s.trim()).filter(Boolean),
+      usageTypes: vals.usageTypes.split("\n").map(s => s.trim()).filter(Boolean),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/spaces"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/spaces", space.slug] });
+      toast({ title: "Espace mis à jour ✓", description: vals.name });
+    },
+    onError: () => toast({ title: "Erreur", description: "Impossible de sauvegarder", variant: "destructive" }),
+  });
+
+  const priceFields: [keyof LocalSpace, string][] = [
+    ["halfDayPrice", "½ journée"],
+    ["dayPrice", "Journée"],
+    ["price10h", "Forfait 10h"],
+    ["price30h", "Forfait 30h"],
+    ["price60h", "Forfait 60h"],
+    ["price90h", "Forfait 90h"],
+  ];
+
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">{space.name}</CardTitle>
+          {isDirty && <Badge variant="secondary" className="text-xs">Modifié</Badge>}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nom</label>
+            <Input value={vals.name} onChange={set("name")} className="text-sm" data-testid={`space-name-${space.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Capacité</label>
+            <Input value={vals.capacity} onChange={set("capacity")} className="text-sm" placeholder="ex: 1-2 personnes" data-testid={`space-capacity-${space.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Surface (m²)</label>
+            <Input type="number" value={vals.surface} onChange={set("surface")} className="text-sm" data-testid={`space-surface-${space.id}`} />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Description</label>
+          <Textarea value={vals.description} onChange={set("description")} rows={3} className="resize-y text-sm" data-testid={`space-desc-${space.id}`} />
+        </div>
+
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-3">Tarifs (€)</p>
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+            {priceFields.map(([k, lbl]) => (
+              <div key={k} className="space-y-1.5">
+                <label className="text-xs text-muted-foreground">{lbl}</label>
+                <Input type="number" step="0.01" value={vals[k]} onChange={set(k)} className="text-sm" data-testid={`space-${k}-${space.id}`} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Équipements (un par ligne)</label>
+            <Textarea value={vals.equipment} onChange={set("equipment")} rows={5} className="resize-y text-sm font-mono text-xs" data-testid={`space-equipment-${space.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Types d'usage (un par ligne)</label>
+            <Textarea value={vals.usageTypes} onChange={set("usageTypes")} rows={5} className="resize-y text-sm font-mono text-xs" data-testid={`space-usageTypes-${space.id}`} />
+          </div>
+        </div>
+
+        {isDirty && (
+          <div className="flex items-center gap-2 pt-2 border-t">
+            <Button size="sm" className="h-8 px-4 text-xs" onClick={() => mutation.mutate()} disabled={mutation.isPending} data-testid={`space-save-${space.id}`}>
+              <Save className="h-3 w-3 mr-1.5" />
+              {mutation.isPending ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+            <Button size="sm" variant="ghost" className="h-8 px-3 text-xs text-muted-foreground" onClick={() => setVals(orig)}>
+              Annuler
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+type LocalTraining = {
+  title: string; description: string; duration: string; audience: string;
+  price: string; cpfPrice: string; program: string;
+};
+
+function toLocalTraining(t: Training): LocalTraining {
+  return {
+    title: t.title,
+    description: t.description,
+    duration: t.duration,
+    audience: t.audience,
+    price: t.price ?? "",
+    cpfPrice: t.cpfPrice ?? "",
+    program: (t.program ?? []).join("\n"),
+  };
+}
+
+function TrainingEditor({ training }: { training: Training }) {
+  const { toast } = useToast();
+  const [vals, setVals] = useState<LocalTraining>(() => toLocalTraining(training));
+
+  const trainingHash = [training.id, training.title, training.price, training.cpfPrice, training.description].join("|");
+  useEffect(() => { setVals(toLocalTraining(training)); }, [trainingHash]);
+
+  const orig = toLocalTraining(training);
+  const isDirty = JSON.stringify(vals) !== JSON.stringify(orig);
+
+  function set(k: keyof LocalTraining) {
+    return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setVals(v => ({ ...v, [k]: e.target.value }));
+  }
+
+  const mutation = useMutation({
+    mutationFn: () => apiRequest("PUT", `/api/admin/trainings/${training.id}`, {
+      title: vals.title,
+      description: vals.description,
+      duration: vals.duration,
+      audience: vals.audience,
+      price: vals.price || null,
+      cpfPrice: vals.cpfPrice || null,
+      program: vals.program.split("\n").map(s => s.trim()).filter(Boolean),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trainings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/trainings", training.slug] });
+      toast({ title: "Formation mise à jour ✓", description: vals.title });
+    },
+    onError: () => toast({ title: "Erreur", description: "Impossible de sauvegarder", variant: "destructive" }),
+  });
+
+  return (
+    <Card className="border-0 shadow-sm">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base leading-snug">{training.title}</CardTitle>
+          {isDirty && <Badge variant="secondary" className="text-xs shrink-0 ml-2">Modifié</Badge>}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Titre</label>
+          <Input value={vals.title} onChange={set("title")} className="text-sm" data-testid={`training-title-${training.id}`} />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Description</label>
+          <Textarea value={vals.description} onChange={set("description")} rows={3} className="resize-y text-sm" data-testid={`training-desc-${training.id}`} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Durée</label>
+            <Input value={vals.duration} onChange={set("duration")} className="text-sm" placeholder="ex: 2 jours / 14h" data-testid={`training-duration-${training.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Public cible</label>
+            <Input value={vals.audience} onChange={set("audience")} className="text-sm" data-testid={`training-audience-${training.id}`} />
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prix fonds propres (€)</label>
+            <Input type="number" step="0.01" value={vals.price} onChange={set("price")} className="text-sm" data-testid={`training-price-${training.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prix CPF (€) — laisser vide si non éligible</label>
+            <Input type="number" step="0.01" value={vals.cpfPrice} onChange={set("cpfPrice")} className="text-sm" data-testid={`training-cpf-${training.id}`} />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Programme (un point par ligne)</label>
+          <Textarea value={vals.program} onChange={set("program")} rows={5} className="resize-y text-sm font-mono text-xs" data-testid={`training-program-${training.id}`} />
+        </div>
+
+        {isDirty && (
+          <div className="flex items-center gap-2 pt-2 border-t">
+            <Button size="sm" className="h-8 px-4 text-xs" onClick={() => mutation.mutate()} disabled={mutation.isPending} data-testid={`training-save-${training.id}`}>
+              <Save className="h-3 w-3 mr-1.5" />
+              {mutation.isPending ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+            <Button size="sm" variant="ghost" className="h-8 px-3 text-xs text-muted-foreground" onClick={() => setVals(orig)}>
+              Annuler
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AdminContentTab() {
+  const { data: spaces, isLoading: spacesLoading } = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
+  const { data: trainings, isLoading: trainingsLoading } = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
+
   return (
     <Tabs defaultValue="textes" className="space-y-6">
       <TabsList className="h-auto flex-wrap gap-1">
@@ -186,6 +436,18 @@ export function AdminContentTab() {
         <TabsTrigger value="images" className="gap-1.5">
           <Image className="h-3.5 w-3.5" />
           Images
+        </TabsTrigger>
+        <TabsTrigger value="espaces" className="gap-1.5" data-testid="tab-cms-espaces">
+          <Building2 className="h-3.5 w-3.5" />
+          Espaces
+        </TabsTrigger>
+        <TabsTrigger value="formations" className="gap-1.5" data-testid="tab-cms-formations">
+          <GraduationCap className="h-3.5 w-3.5" />
+          Formations
+        </TabsTrigger>
+        <TabsTrigger value="tarifs" className="gap-1.5" data-testid="tab-cms-tarifs">
+          <Euro className="h-3.5 w-3.5" />
+          Tarifs location
         </TabsTrigger>
       </TabsList>
 
@@ -309,6 +571,94 @@ export function AdminContentTab() {
           <ImageUploader imageKey="section-accueil"   label="Bannière contact (accueil)"  staticPath="/images/section-accueil.png" />
           <ImageUploader imageKey="section-studio"    label="Section studio"              staticPath="/images/section-studio.png" />
         </div>
+      </TabsContent>
+
+      {/* ── ESPACES ─────────────────────────────────────────────────────── */}
+      <TabsContent value="espaces" className="mt-0 space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Modifiez le nom, la description, la surface, les équipements et les tarifs de chaque espace. Le bouton « Enregistrer » apparaît dès qu'un champ est modifié.
+        </p>
+        {spacesLoading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map(i => <Skeleton key={i} className="h-48" />)}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {(spaces ?? []).map(space => (
+              <SpaceEditor key={space.id} space={space} />
+            ))}
+          </div>
+        )}
+      </TabsContent>
+
+      {/* ── FORMATIONS ──────────────────────────────────────────────────── */}
+      <TabsContent value="formations" className="mt-0 space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Modifiez le titre, la description, la durée, le public cible, le programme et les prix de chaque formation.
+        </p>
+        {trainingsLoading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map(i => <Skeleton key={i} className="h-48" />)}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {(trainings ?? []).map(training => (
+              <TrainingEditor key={training.id} training={training} />
+            ))}
+          </div>
+        )}
+      </TabsContent>
+
+      {/* ── TARIFS LOCATION ─────────────────────────────────────────────── */}
+      <TabsContent value="tarifs" className="mt-0 space-y-6">
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Tarifs formations en espace</CardTitle>
+            <p className="text-sm text-muted-foreground">Ces 5 lignes apparaissent dans le tableau de la page Tarifs (section « Formations en espace »).</p>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-6">
+              {[0, 1, 2, 3, 4].map(i => (
+                <div key={i} className="rounded border p-3 bg-muted/30 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Ligne {i + 1}</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <FieldEditor section="tarifs" fieldKey={`f${i}_label`} label="Libellé" fallback={["½ journée","Journée","2 jours","5 jours","7 jours"][i]} />
+                    <FieldEditor section="tarifs" fieldKey={`f${i}_price`} label="Prix (€)" fallback={["90","180","170","130","120"][i]} />
+                    <FieldEditor section="tarifs" fieldKey={`f${i}_unit`}  label="Unité (ex: / jour)" fallback={["","/ jour","/ jour","/ jour","/ jour"][i]} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Services inclus dans chaque réservation</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FieldEditor section="tarifs" fieldKey="included_0" label="Service 1" fallback="Connexion WiFi haut débit" />
+            <FieldEditor section="tarifs" fieldKey="included_1" label="Service 2" fallback="Accès à la kitchenette partagée" />
+            <FieldEditor section="tarifs" fieldKey="included_2" label="Service 3" fallback="Environnement propre et entretenu" />
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Options disponibles en supplément</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {[0, 1].map(i => (
+              <div key={i} className="rounded border p-3 bg-muted/30 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Option {i + 1}</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FieldEditor section="tarifs" fieldKey={`opt${i}_label`} label="Libellé" fallback={["Location de serviettes (lot de 3)","Location de casier sécurisé"][i]} />
+                  <FieldEditor section="tarifs" fieldKey={`opt${i}_price`} label="Prix affiché" fallback={["3€ / jour","2€ / jour"][i]} />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       </TabsContent>
     </Tabs>
   );
