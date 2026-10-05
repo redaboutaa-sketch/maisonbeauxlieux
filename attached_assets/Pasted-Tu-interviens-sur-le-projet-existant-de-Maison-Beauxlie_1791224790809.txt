@@ -1,0 +1,212 @@
+Tu interviens sur le projet existant de Maison Beauxlieux :
+https://maisonbeauxlieux.com/
+
+Ta mission est d’auditer puis d’implémenter les améliorations SEO et GEO pertinentes. Je veux des modifications effectives dans le projet, accompagnées de vérifications, pas uniquement des recommandations.
+
+OBJECTIFS
+
+1. Améliorer la visibilité Google sur les recherches locales liées au coworking beauté, à la location de cabines professionnelles et aux formations esthétiques.
+2. Faciliter la compréhension et la citation du site par les moteurs de réponse IA : ChatGPT Search, Google AI Mode et autres moteurs.
+3. Augmenter les demandes de renseignements, visites, réservations d’espaces et inscriptions aux formations.
+
+CONTEXTE
+
+Maison Beauxlieux présente un espace de coworking beauté et des formations esthétiques à Vendeville, près de Lille.
+
+Les pages existantes comprennent notamment :
+- /
+- /espaces et les fiches individuelles des espaces
+- /formations et les fiches individuelles des formations
+- /tarifs
+- /a-propos
+- /contact
+- /offre-lancement
+
+Constats observés dans le HTML initial du site public, à revérifier :
+- /espaces et /formations renvoient le même title que l’accueil.
+- Leur canonical pointe vers https://maisonbeauxlieux.com/.
+- Le body contient un conteneur root vide, rempli ensuite par JavaScript.
+- robots.txt, sitemap.xml et plusieurs données structurées JSON-LD existent déjà.
+
+Ne considère pas ces constats comme un audit complet. Compare le code, la réponse HTML initiale et le DOM après exécution de JavaScript.
+
+RÈGLES DE TRAVAIL
+
+- Préserve l’identité visuelle, les fonctionnalités, les données et les parcours de réservation.
+- Identifie la stack réelle avant de choisir une solution.
+- Évite une migration de framework si une correction adaptée à l’architecture suffit.
+- Conserve les URL existantes. Si un changement est indispensable, ajoute une redirection permanente vers la page équivalente.
+- N’invente aucun prix, équipement, horaire, avis, diplôme, certification, financement ou résultat.
+- Réutilise les informations vérifiables du projet. Signale les informations manquantes dans le rapport, sans publier de placeholders.
+- Vérifie particulièrement les mentions Qualiopi, CPF, OPCO, FAFCEA et AIF avant de les généraliser à toutes les formations.
+- Avance sur les corrections techniques même si certaines informations commerciales restent à confirmer.
+
+1. AUDIT ET CORRECTIONS TECHNIQUES PRIORITAIRES
+
+Établis un inventaire des pages publiques et contrôle :
+- Statut HTTP et accès direct à chaque URL.
+- HTML initial et contenu rendu.
+- Title, meta description, canonical, H1 et liens internes.
+- Robots, sitemap, données structurées et éventuels doublons.
+- Comportement des URL inexistantes et des pages privées.
+
+Corrige en priorité :
+
+A. Rendu du contenu
+Rends le contenu essentiel des pages publiques disponible dans le HTML initial avec SSR, génération statique ou pré-rendu, selon la stack et les données.
+
+Les titres, descriptions, informations commerciales et liens doivent rester cohérents avec la version interactive. Sers le même contenu aux visiteurs et aux robots.
+
+Vérifie que les mises à jour des prix, formations et espaces se répercutent correctement dans le contenu pré-rendu.
+
+B. Métadonnées par page
+Implémente une gestion centralisée et maintenable :
+- Title distinct, clair et adapté à l’intention de recherche.
+- Meta description spécifique.
+- Canonical absolue vers la page elle-même pour chaque page distincte indexable.
+- Open Graph et métadonnées de partage cohérentes.
+- Langue française déclarée.
+- Un H1 principal explicite et une hiérarchie de titres logique.
+
+Exemples à adapter :
+- Accueil : « Coworking beauté et formations près de Lille | Maison Beauxlieux »
+- Espaces : « Location de cabines beauté à Vendeville, près de Lille »
+- Formations : « Formations esthétiques à Vendeville, près de Lille »
+- Fiche formation : « Formation [intitulé réel] près de Lille | Maison Beauxlieux »
+
+Les métadonnées doivent être correctes dès une requête HTTP directe, et pas seulement après navigation dans l’application.
+
+C. Indexation
+- Conserve un sitemap ne contenant que les URL canoniques publiques, indexables et répondant en 200.
+- Génère-le depuis les routes ou données réelles.
+- Utilise lastmod uniquement lorsqu’une date de modification fiable existe.
+- Vérifie les règles robots.txt existantes avant de les modifier.
+- Prévois une véritable réponse 404 pour les pages inexistantes.
+- Vérifie les redirections HTTPS et les variantes du domaine.
+- Protège les pages privées par authentification ; robots.txt n’est pas une protection.
+- Applique noindex aux pages concernées de manière compatible avec leur exploration.
+
+2. CONTENU ET SEO LOCAL
+
+Construis une carte « intention de recherche → page existante ».
+
+Travaille notamment :
+- Coworking beauté Lille.
+- Location cabine esthétique Lille.
+- Location espace professionnel beauté Vendeville.
+- Formation esthétique Lille.
+- Formation extensions de cils Lille.
+- Formation head spa Lille.
+- Autres formations réellement proposées.
+
+Ces expressions sont des pistes, pas des mots-clés dont le volume serait connu.
+
+Pour chaque espace, présente les informations disponibles :
+- Usage et professionnels concernés.
+- Équipements et capacité.
+- Conditions et modalités de location.
+- Tarifs ou lien vers les tarifs.
+- Photos descriptives.
+- Action claire pour réserver ou demander une visite.
+
+Pour chaque formation, présente les informations vérifiées :
+- Objectifs et compétences travaillées.
+- Public, prérequis, durée et programme.
+- Pratique et modalités d’évaluation.
+- Formateur ou organisme.
+- Prix, sessions et conditions d’inscription.
+- Financements uniquement lorsqu’ils sont confirmés pour cette formation.
+
+Renforce les liens entre fiches, catégories, tarifs et contact avec de vrais liens HTML.
+
+Présente clairement la localisation réelle à Vendeville et la proximité de Lille. Mentionne les communes voisines lorsqu’elles apportent une information utile, sans inventer de temps de trajet.
+
+N’ajoute pas une série de pages presque identiques pour chaque ville.
+
+3. GEO : CONTENU COMPRÉHENSIBLE ET FACILE À CITER
+
+Ajoute des réponses courtes et factuelles aux questions utiles, sur les pages concernées :
+- Où louer une cabine esthétique près de Lille ?
+- À qui s’adresse le coworking beauté ?
+- Comment réserver un espace ?
+- Quels équipements sont inclus ?
+- Quelles formations sont disponibles ?
+- Quels sont les prérequis, durées et tarifs ?
+
+Commence les sections importantes par une réponse directe, puis développe avec les détails vérifiés.
+
+Utilise des listes et tableaux lorsqu’ils facilitent la comparaison. Évite les formulations génériques comme « le meilleur centre » et les répétitions de mots-clés.
+
+Renforce la présentation de l’entreprise : identité, activité, adresse, coordonnées et équipe lorsque ces informations sont disponibles.
+
+Vérifie que les pages publiques sont accessibles à Googlebot, Bingbot et OAI-SearchBot. Si tu ajoutes une règle spécifique pour un robot, conserve les exclusions nécessaires des routes privées.
+
+Distingue OAI-SearchBot, destiné à la recherche ChatGPT, de GPTBot, destiné à l’entraînement. Ne modifie pas la politique d’entraînement existante pour améliorer la visibilité.
+
+Ne présente pas llms.txt comme une condition de référencement. Ne le crée que si un usage concret justifie son entretien, après les corrections prioritaires.
+
+4. DONNÉES STRUCTURÉES
+
+Audite le JSON-LD existant avant d’en ajouter.
+
+- Vérifie si BeautySalon décrit correctement l’activité réelle.
+- Choisis les types les plus appropriés, sans déclarer des activités inexistantes.
+- Relie les entités avec des @id stables.
+- Utilise, selon les pages, Organization, LocalBusiness, WebSite, BreadcrumbList, Service, Course et Offer lorsque pertinents.
+- Vérifie les coordonnées, images, horaires et liens officiels.
+- Renseigne sameAs uniquement avec des profils officiels identifiés.
+- Fais correspondre chaque donnée structurée au contenu visible.
+- Évite les scripts contradictoires ou les doublons.
+- N’ajoute aucun avis ni note inventés.
+- Une FAQ balisée doit être visible sur la page concernée.
+
+Ne promets pas de résultat enrichi Google ou de citation IA grâce au balisage.
+
+5. PERFORMANCE ET CONVERSION
+
+Mesure puis améliore les performances :
+- Images aux dimensions adaptées, formats modernes et compression.
+- Dimensions explicites pour limiter les décalages.
+- Chargement différé des images secondaires.
+- Image principale chargée sans retard inutile.
+- Réduction des scripts et dépendances superflus.
+- Optimisation des polices.
+
+Vise de bons Core Web Vitals : LCP ≤ 2,5 s, INP ≤ 200 ms et CLS ≤ 0,1, sans prétendre disposer de mesures terrain si elles ne sont pas disponibles.
+
+Préserve des boutons clairs :
+- Réserver un espace.
+- Demander une visite.
+- Consulter une formation.
+- Demander des renseignements.
+
+Si un outil analytics existe, vérifie le suivi des conversions. N’ajoute pas de traceur sans examiner la configuration de consentement existante. Ne collecte pas les données personnelles saisies dans les formulaires.
+
+6. VÉRIFICATIONS ET LIVRABLES
+
+Implémente les corrections, puis vérifie :
+- Build et contrôles existants.
+- Accès direct aux pages et navigation interne.
+- Réservations, formulaires et affichage mobile.
+- HTML initial contenant le contenu attendu.
+- Métadonnées distinctes et canonical correcte par page.
+- Sitemap valide et absence de liens cassés.
+- JSON-LD valide et conforme au contenu.
+- Réponse 404 pour une URL inexistante.
+- Absence de régression fonctionnelle.
+
+Livre un rapport comprenant :
+1. Problèmes identifiés et preuves.
+2. Corrections réalisées et fichiers modifiés.
+3. Tableau par URL : title, H1, canonical, statut HTTP et indexabilité.
+4. Mesures de performance avant/après, avec méthode et limites.
+5. Informations commerciales restant à confirmer.
+6. Actions manuelles après republication : Search Console, inspection des pages prioritaires, soumission du sitemap et cohérence de la fiche Google Business Profile.
+7. Plan de suivi sur 30, 60 et 90 jours : impressions, clics, requêtes locales et conversions.
+
+Pour le GEO, propose un petit ensemble fixe de questions à tester périodiquement. Consigne date, moteur, question, mention de Maison Beauxlieux et URL citée. Distingue une mention d’une citation, et ne considère pas un test isolé comme une mesure stable.
+
+Commence par l’audit du projet, puis réalise les corrections dans cet ordre :
+rendu HTML → métadonnées et canonicals → indexation → contenu → données structurées → performance → mesure.
+
+Termine avec une version testée, prête à republier, et un bilan clair.
