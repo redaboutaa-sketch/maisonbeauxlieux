@@ -6,6 +6,8 @@ import { ArrowRight, Clock, Info, CalendarDays } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Training, TrainingSession } from "@shared/schema";
+import { PageFaq } from "@/lib/page-seo";
+import { OptimizedImage } from "@/components/optimized-image";
 
 function TrainingCard({ training }: { training: Training }) {
   return (
@@ -15,12 +17,12 @@ function TrainingCard({ training }: { training: Training }) {
     >
       <div className="p-7 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-4 mb-4">
-          <h3
+          <h2
             className="font-serif text-lg font-bold text-[#2c2c2c] leading-snug"
             data-testid={`text-training-title-${training.id}`}
           >
             {training.title}
-          </h3>
+          </h2>
           {training.duration && training.duration !== "À définir" && (
             <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#999] border border-[#e8e3dc] px-2.5 py-1 mt-0.5">
               <Clock className="h-2.5 w-2.5" />
@@ -46,16 +48,9 @@ function TrainingCard({ training }: { training: Training }) {
               {Number(training.price).toLocaleString("fr-FR")} €
             </p>
           </div>
-          <div className="bg-primary/5 border border-primary/15 p-4 text-center">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-primary/60 mb-1.5">
-              CPF / OPCO / FAFCEA / AIF
-            </p>
-            <p className="font-bold text-primary text-xl leading-none" data-testid={`text-training-price-cpf-${training.id}`}>
-              {training.cpfPrice
-                ? `${Number(training.cpfPrice).toLocaleString("fr-FR")} €`
-                : "—"}
-            </p>
-          </div>
+          <Link href="/contact" className="bg-primary/5 border border-primary/15 p-4 text-center text-xs text-primary flex items-center justify-center">
+            Demander un devis et étudier le financement
+          </Link>
         </div>
 
         <div className="flex gap-3">
@@ -95,7 +90,7 @@ export default function Formations() {
 
   const upcomingSessions = sessions
     ? [...sessions]
-        .filter(s => s.status === "open")
+        .filter(s => s.status === "open" && new Date(s.startDate).getTime() >= Date.now() && trainings?.some(t => t.id === s.trainingId))
         .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
     : [];
 
@@ -103,18 +98,19 @@ export default function Formations() {
     return trainings?.find(t => t.id === id)?.title ?? "—";
   }
   function getTrainingDuration(id: number) {
-    return trainings?.find(t => t.id === id)?.duration ?? "—";
+    const duration = trainings?.find(t => t.id === id)?.duration;
+    return duration && duration !== "À définir" ? duration : "";
   }
 
   return (
     <div>
       <section className="relative h-[60vh] min-h-[400px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src="/images/hero-formations.png"
-            alt="Formations professionnelles esthétique certifiées Qualiopi — Maison Beauxlieux Vendeville"
+            alt="Illustration des formations professionnelles esthétiques à Vendeville"
             className="h-full w-full object-cover"
-            fetchpriority="high"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-black/45" />
         </div>
@@ -124,10 +120,10 @@ export default function Formations() {
               className="font-serif text-4xl font-bold tracking-wide text-white uppercase sm:text-5xl lg:text-6xl"
               data-testid="text-formations-title"
             >
-              Nos formations
+              Formations esthétiques près de Lille
             </h1>
             <p className="mt-6 text-lg text-white/80 leading-relaxed">
-              Des formations professionnelles en esthétique, finançables par vos fonds propres ou via le CPF.
+              À Vendeville, découvrez les programmes, publics, durées, tarifs et sessions de nos formations professionnelles en esthétique.
             </p>
           </div>
         </div>
@@ -150,12 +146,12 @@ export default function Formations() {
             <div className="hidden sm:block w-px h-10 bg-[#ddd]" />
             <div className="flex items-start gap-4">
               <div className="shrink-0 flex h-10 w-10 items-center justify-center bg-primary/5 border border-primary/20">
-                <span className="font-serif text-primary font-bold text-[9px] text-center leading-tight">CPF</span>
+                <span className="font-serif text-primary font-bold text-[9px] text-center leading-tight">DEVIS</span>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-primary">CPF / OPCO / FAFCEA / AIF</p>
+                <p className="text-xs font-semibold uppercase tracking-widest text-primary">Projet de financement</p>
                 <p className="mt-1 text-xs text-[#888] leading-relaxed max-w-xs">
-                  Financement via CPF, OPCO, FAFCEA ou AIF pour les formations éligibles.
+                  Demandez un devis et une confirmation de l’éligibilité de la formation au dispositif envisagé.
                 </p>
               </div>
             </div>
@@ -163,7 +159,7 @@ export default function Formations() {
             <div className="flex items-start gap-3">
               <Info className="h-4 w-4 text-[#bbb] mt-0.5 shrink-0" />
               <p className="text-xs text-[#aaa] leading-relaxed max-w-xs">
-                Pour toute question sur le financement CPF, contactez-nous directement.
+                Un financement n’est pas automatique. Contactez-nous avant votre inscription pour examiner votre situation.
               </p>
             </div>
           </div>
@@ -174,7 +170,7 @@ export default function Formations() {
         <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-10">
           <div className="text-center mb-14">
             <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">
-              {isLoading ? "" : `${trainings?.length ?? 13} formations disponibles`}
+              {isLoading ? "" : `${trainings?.length ?? 0} formations disponibles`}
             </p>
             <div className="mx-auto mt-3 h-px w-16 bg-primary" />
           </div>
@@ -325,9 +321,9 @@ export default function Formations() {
 
       <section className="relative h-[300px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src="/images/section-formation.png"
-            alt="Financement formations beauté CPF OPCO — Maison Beauxlieux"
+            alt="Illustration des formations beauté — Maison Beauxlieux"
             className="h-full w-full object-cover"
             loading="lazy"
           />
@@ -354,6 +350,7 @@ export default function Formations() {
           </div>
         </div>
       </section>
+      <PageFaq />
     </div>
   );
 }

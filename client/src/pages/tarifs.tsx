@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
 import type { Training, Space } from "@shared/schema";
 import { useSiteContent } from "@/lib/site-content";
+import { OptimizedImage } from "@/components/optimized-image";
 
 function fmt(val: string | null | undefined) {
   if (!val) return "—";
@@ -44,10 +45,11 @@ export default function Tarifs() {
     <div>
       <section className="relative h-[60vh] min-h-[400px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src="/images/section-studio.png"
             alt="Tarifs location espace beauté et formations esthétique — Maison Beauxlieux Vendeville"
             className="h-full w-full object-cover"
+            loading="lazy"
           />
           <div className="absolute inset-0 bg-black/45" />
         </div>
@@ -201,7 +203,7 @@ export default function Tarifs() {
             <h2 className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">II. Prestations de formation</h2>
             <div className="mx-auto mt-3 h-px w-16 bg-primary" />
             <p className="mt-5 text-[#888] max-w-xl mx-auto text-sm">
-              Chaque formation est proposée en deux modalités de financement : fonds propres ou via votre Compte Personnel de Formation (CPF).
+              Les tarifs en fonds propres sont présentés ci-dessous. Pour un autre mode de financement, demandez un devis et une confirmation de l’éligibilité de la formation à votre dispositif.
             </p>
           </div>
 
@@ -224,7 +226,7 @@ export default function Tarifs() {
                   <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#bbb]">Fonds propres</span>
                 </div>
                 <div className="col-span-2 text-right">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary/60">CPF</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary/60">Renseignements</span>
                 </div>
               </div>
               {trainings?.map((training) => (
@@ -239,8 +241,10 @@ export default function Tarifs() {
                     </div>
                     <div className="md:col-span-2 md:text-center mt-1 md:mt-0">
                       <div className="flex items-center gap-1 md:justify-center">
-                        <Clock className="h-3 w-3 text-[#bbb]" />
-                        <span className="text-xs text-[#999]">{training.duration}</span>
+                        {training.duration && training.duration !== "À définir" && <>
+                          <Clock className="h-3 w-3 text-[#bbb]" />
+                          <span className="text-xs text-[#999]">{training.duration}</span>
+                        </>}
                       </div>
                     </div>
                     <div className="md:col-span-2 md:text-right mt-2 md:mt-0 flex items-center gap-3 md:block">
@@ -248,14 +252,7 @@ export default function Tarifs() {
                       <span className="font-bold text-[#2c2c2c]">{Number(training.price).toLocaleString("fr-FR")} €</span>
                     </div>
                     <div className="md:col-span-2 md:text-right mt-1 md:mt-0 flex items-center gap-3 md:block">
-                      {training.cpfPrice ? (
-                        <>
-                          <span className="text-xs text-primary/60 md:hidden">CPF :</span>
-                          <span className="font-bold text-primary">{Number(training.cpfPrice).toLocaleString("fr-FR")} €</span>
-                        </>
-                      ) : (
-                        <span className="text-xs text-[#ccc]">—</span>
-                      )}
+                      <Link href="/contact" className="text-xs text-primary underline underline-offset-2">Demander un devis</Link>
                     </div>
                   </div>
                 </div>
@@ -264,8 +261,8 @@ export default function Tarifs() {
           )}
 
           <div className="mt-12 p-6 bg-[#f9f6f2] text-sm text-[#666] leading-relaxed">
-            <p className="font-medium text-[#2c2c2c] mb-2 uppercase tracking-wide text-xs">Financement CPF</p>
-            <p>Le Compte Personnel de Formation (CPF) permet de financer tout ou partie d'une formation certifiante. Les tarifs CPF correspondent aux montants pris en charge dans ce cadre. Pour en savoir plus, rapprochez-vous de votre opérateur de compétences ou contactez-nous.</p>
+            <p className="font-medium text-[#2c2c2c] mb-2 uppercase tracking-wide text-xs">Projet de financement</p>
+            <p>L’éligibilité au CPF, à un OPCO, au FAFCEA ou à l’AIF doit être confirmée pour la formation choisie et votre situation. Une certification qualité de l’organisme ne suffit pas à établir cette éligibilité. <Link href="/contact" className="text-primary underline">Contactez l’équipe avant votre inscription.</Link></p>
           </div>
 
           <div className="mt-10 text-center">

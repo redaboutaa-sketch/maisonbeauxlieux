@@ -108,7 +108,7 @@ export default function Connexion() {
           {showForgot ? (
             <div>
               <button
-                onClick={() => { setShowForgot(false); setResetUrl(null); forgotForm.reset(); }}
+                onClick={() => { setShowForgot(false); forgotForm.reset(); }}
                 className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors"
                 data-testid="button-back-to-login"
               >

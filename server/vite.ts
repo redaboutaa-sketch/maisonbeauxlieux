@@ -5,6 +5,7 @@ import viteConfig from "../vite.config";
 import fs from "fs";
 import path from "path";
 import { nanoid } from "nanoid";
+import { respondWithPage, type RenderModule } from "./seo";
 
 const viteLogger = createLogger();
 
@@ -49,7 +50,9 @@ export async function setupVite(server: Server, app: Express) {
         `src="/src/main.tsx?v=${nanoid()}"`,
       );
       const page = await vite.transformIndexHtml(url, template);
-      res.status(200).set({ "Content-Type": "text/html" }).end(page);
+      await respondWithPage(req, res, page, async () => {
+        return await vite.ssrLoadModule("/src/entry-server.tsx") as RenderModule;
+      });
     } catch (e) {
       vite.ssrFixStacktrace(e as Error);
       next(e);

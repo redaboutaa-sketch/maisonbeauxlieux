@@ -8,6 +8,8 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
+    "seo:check": "tsx script/verify-seo.ts",
+    "seo:browser": "node script/browser-seo-check.mjs",
     "db:push": "drizzle-kit push"
   },
   "dependencies": {

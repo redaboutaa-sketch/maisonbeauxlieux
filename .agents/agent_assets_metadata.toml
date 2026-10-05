@@ -1,0 +1,30 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "WYkUOc1XB2qdcVf-Xlxw_"
+uri = "file://reports/maison-beauxlieux-seo-geo.html"
+type = "html"
+title = "Bilan SEO/GEO — Maison Beauxlieux"
+description = "Rapport final, avec inventaire des 31 URL, mesures avant/après, limites, confirmations commerciales et distinction entre prévisualisation noindex et domaine publié."
+logical_id = "5c4ddd5d-ff29-4320-8f9c-e8ea6a89a0c5"
+content_hash = "sha256:79573e23ecb297b9c811ba5e45d067838549f9fb66d1e8f58f416ed098fcc38a"
+size = 36503
+mtime_ms = 1791229209891
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:67db46ae-cd28-4279-b43b-37b607429427/5c4ddd5d-ff29-4320-8f9c-e8ea6a89a0c5/94f7f21f-c597-4da8-9820-b5a72957ed13"
+storage_version_token = "1791229309973524"
+content_type = "text/html"
+
+[[outputs]]
+id = "JYvW57Z8cfMMlB7CNG4ww"
+uri = "file://reports/geo-journal.csv"
+type = "table"
+title = "Journal de suivi GEO"
+description = "Six questions fixes et colonnes pour consigner date, moteur, mention du nom et URL citée. Aucun résultat IA inventé."
+logical_id = "6fe9857b-9332-4761-aadf-8291aa347f3c"
+content_hash = "sha256:cf4efcd13f97cc6767c1fcaa76e4f23452dc28b675d33c8eaff3fee938f771c5"
+size = 543
+mtime_ms = 1791228679299
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:67db46ae-cd28-4279-b43b-37b607429427/6fe9857b-9332-4761-aadf-8291aa347f3c/43c0ed0f-22c1-47d8-bc01-c7f7247c36f6"
+storage_version_token = "1791228994004553"
+content_type = "text/csv"

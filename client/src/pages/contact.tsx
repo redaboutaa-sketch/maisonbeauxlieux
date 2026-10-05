@@ -11,6 +11,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useSiteContent } from "@/lib/site-content";
+import { OptimizedImage } from "@/components/optimized-image";
 
 const contactSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
@@ -49,11 +50,11 @@ export default function Contact() {
     <div>
       <section className="relative h-[60vh] min-h-[400px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src="/images/section-beauty-products.png"
             alt="Contacter Maison Beauxlieux — coworking beauté Vendeville, près de Lille"
             className="h-full w-full object-cover"
-            fetchpriority="high"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>

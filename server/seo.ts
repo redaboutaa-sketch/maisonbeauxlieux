@@ -1,0 +1,141 @@
+import type { Express, Request, Response } from "express";
+import { storage } from "./storage";
+import { pageSeo, PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, normalizePath, safeJson, contentValue } from "../shared/seo";
+import type { SeoData } from "../shared/seo";
+
+export type RenderModule = {
+  renderPage: (url: string, queries: { queryKey: string[]; data: unknown }[]) => { html: string; state: unknown };
+};
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+export function registerSeoRoutes(app: Express) {
+  app.use((req, res, next) => {
+    if (process.env.NODE_ENV === "production" && (req.hostname === "www.maisonbeauxlieux.com" || (req.hostname === "maisonbeauxlieux.com" && !req.secure))) {
+      return res.redirect(308, `${SITE_URL}${req.originalUrl}`);
+    }
+    next();
+  });
+  app.get("/index.html", (_req, res) => res.redirect(308, "/"));
+  app.get("/sitemap.xml", async (_req, res, next) => {
+    try {
+      const [spaces, trainings] = await Promise.all([storage.getSpaces(), storage.getTrainings()]);
+      const paths = [...Object.keys(PUBLIC_PAGES), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`)];
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Array.from(new Set(paths)).map(path => `  <url><loc>${escapeHtml(`${SITE_URL}${path}`)}</loc></url>`).join("\n")}\n</urlset>\n`;
+      // No lastmod: createdAt does not prove when pricing/programs last changed.
+      res.set("Cache-Control", "no-cache").type("application/xml").send(xml);
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Maintain the existing optional discovery URLs from real, current content.
+  // Neither file is a prerequisite for Google or AI-search indexing.
+  app.get("/llms.txt", async (_req, res, next) => {
+    try {
+      const data = { content: await storage.getSiteContent() };
+      const text = `# Maison Beauxlieux\n\n> Coworking beauté et formations esthétiques à Vendeville, près de Lille.\n\n## Localisation\n${contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville")}\n\n## Pages publiques\n${Object.entries(PUBLIC_PAGES).map(([path, page]) => `- [${page.label}](${SITE_URL}${path}): ${page.description}`).join("\n")}\n\n## Informations à consulter\nLes prix, équipements, programmes et sessions à jour sont publiés dans les fiches et le catalogue. Un financement doit être confirmé pour la formation et la situation concernées.\n\n[Sitemap](${SITE_URL}/sitemap.xml)\n`;
+      res.set("Cache-Control", "no-cache").type("text/plain").send(text);
+    } catch (error) { next(error); }
+  });
+  app.get("/mcp-context.json", async (_req, res, next) => {
+    try {
+      const [content, spaces, trainings] = await Promise.all([storage.getSiteContent(), storage.getSpaces(), storage.getTrainings()]);
+      const data = { content };
+      res.set("Cache-Control", "no-cache").json({
+        name: "Maison Beauxlieux", url: SITE_URL, language: "fr",
+        description: "Coworking beauté et formations esthétiques à Vendeville, près de Lille.",
+        location: { address: contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville") },
+        contact: { phone: contentValue(data, "contact", "phone", "03.20.16.09.15"), email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com") },
+        spaces: spaces.map(s => ({ name: s.name, url: `${SITE_URL}/espaces/${s.slug}` })),
+        trainings: trainings.map(t => ({ title: t.title, url: `${SITE_URL}/formations/${t.slug}` })),
+        importantPages: Object.entries(PUBLIC_PAGES).map(([path, page]) => ({ path, label: page.label })),
+        note: "Document descriptif public, pas un serveur MCP. Consulter les fiches actuelles et confirmer les conditions de financement auprès de l’équipe.",
+      });
+    } catch (error) { next(error); }
+  });
+}
+
+export async function respondWithPage(req: Request, res: Response, template: string, loadRenderer: () => Promise<RenderModule>) {
+  // Express removes the matched mount prefix from req.path in wildcard app.use.
+  // originalUrl retains the actual page, including on /espaces and /formations.
+  const requestedPath = req.originalUrl.split("?")[0] || "/";
+  const path = normalizePath(requestedPath);
+  const privatePage = Object.hasOwn(PRIVATE_PAGES, path);
+  const staticPage = Object.hasOwn(PUBLIC_PAGES, path);
+  const spaceSlug = /^\/espaces\/([^/]+)$/.exec(path)?.[1];
+  const trainingSlug = /^\/formations\/([^/]+)$/.exec(path)?.[1];
+  if (requestedPath !== path && (privatePage || staticPage || spaceSlug || trainingSlug)) {
+    const search = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+    return res.redirect(308, `${path}${search}`);
+  }
+  if (/\.[a-z0-9]+$/i.test(path) || path.startsWith("/assets/") || path.startsWith("/images/")) {
+    return res.status(404).set("X-Robots-Tag", "noindex").type("text/plain").send("Fichier non trouvé");
+  }
+  const data: SeoData = {};
+  const queries: { queryKey: string[]; data: unknown }[] = [];
+  if (!privatePage) {
+    data.content = await storage.getSiteContent();
+    queries.push({ queryKey: ["/api/content"], data: data.content });
+    if (path === "/espaces" || path === "/tarifs") {
+      queries.push({ queryKey: ["/api/spaces"], data: await storage.getSpaces() });
+    }
+    if (path === "/formations" || path === "/tarifs") {
+      data.trainings = await storage.getTrainings();
+      queries.push({ queryKey: ["/api/trainings"], data: data.trainings });
+    }
+    if (path === "/formations") {
+      queries.push({ queryKey: ["/api/training-sessions"], data: await storage.getTrainingSessions() });
+    }
+    if (spaceSlug) {
+      const space = await storage.getSpaceBySlug(spaceSlug);
+      data.space = space?.isActive ? space : null;
+      queries.push({ queryKey: ["/api/spaces", spaceSlug], data: data.space });
+    }
+    if (trainingSlug) {
+      const training = await storage.getTrainingBySlug(trainingSlug);
+      data.training = training?.isActive ? training : null;
+      queries.push({ queryKey: ["/api/trainings", trainingSlug], data: data.training });
+      if (data.training) {
+        queries.push({ queryKey: ["/api/trainings", trainingSlug, "sessions"], data: await storage.getSessionsByTrainingId(data.training.id) });
+      }
+    }
+    let user = null;
+    if (req.session?.userId) {
+      const row = await storage.getUser(req.session.userId);
+      if (row) {
+        user = { id: row.id, firstName: row.firstName, lastName: row.lastName, email: row.email, role: row.role, phone: row.phone, createdAt: row.createdAt };
+      }
+    }
+    queries.push({ queryKey: ["/api/auth/me"], data: user });
+  }
+  const seo = pageSeo(path, data);
+  const status = seo.indexable || privatePage ? 200 : 404;
+  const head = `<title>${escapeHtml(seo.title)}</title>
+    <meta name="description" content="${escapeHtml(seo.description)}" />
+    <meta name="robots" content="${seo.indexable ? "index, follow" : "noindex, nofollow"}" />
+    <link rel="canonical" href="${escapeHtml(seo.canonical)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Maison Beauxlieux" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="${escapeHtml(seo.title)}" />
+    <meta property="og:description" content="${escapeHtml(seo.description)}" />
+    <meta property="og:url" content="${escapeHtml(seo.canonical)}" />
+    <meta property="og:image" content="${escapeHtml(seo.image)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtml(seo.title)}" />
+    <meta name="twitter:description" content="${escapeHtml(seo.description)}" />
+    <meta name="twitter:image" content="${escapeHtml(seo.image)}" />
+    <script id="page-schema" type="application/ld+json">${safeJson(seo.schema)}</script>`;
+  const renderer = privatePage ? null : await loadRenderer();
+  const rendered = renderer?.renderPage(req.originalUrl, queries);
+  const html = template
+    .replace("<!--page-head-->", head)
+    .replace("<!--page-body-->", rendered?.html || "")
+    .replace("<!--page-state-->", rendered ? `<script id="page-state" type="application/json">${safeJson(rendered.state)}</script>` : "");
+  // Public SSR can contain a signed-in navigation bar: never cache across users.
+  res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
+  if (!seo.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
+  return res.send(html);
+}

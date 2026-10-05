@@ -107,6 +107,7 @@ export default function OffreLancement() {
                 Offre parrainage — Formation CPF
               </h3>
             </div>
+            <p className="mb-6 text-xs text-[#666] leading-relaxed">Cette offre ne confirme pas l’éligibilité au CPF de toutes les formations. Faites confirmer l’éligibilité de la formation choisie et les conditions du parrainage auprès de l’équipe avant l’inscription.</p>
 
             <div className="grid gap-6 sm:grid-cols-2">
               <div className="bg-[#f9f6f2] p-6">

@@ -61,6 +61,7 @@ async function seedSiteContent() {
     { section: "contact",  key: "address",        label: "Adresse",         value: "21 Bis Rue de Faches, 59175 Vendeville" },
     { section: "contact",  key: "phone",           label: "Téléphone",       value: "03.20.16.09.15" },
     { section: "contact",  key: "email",           label: "E-mail",          value: "maison.beauxlieux@gmail.com" },
+    { section: "contact",  key: "certificate_note", label: "Titulaire du certificat", value: "Titulaire du certificat : TECH FORMATION NORD — actions de formation." },
     { section: "contact",  key: "hours_weekday",   label: "Horaires semaine", value: "Lun - Sam : 9h - 20h" },
     { section: "contact",  key: "hours_weekend",   label: "Horaires weekend", value: "Dim : sur RDV" },
     { section: "contact",  key: "location_note",   label: "Note d'accès",    value: "Facilement accessible depuis toute la métropole lilloise." },
@@ -750,7 +751,7 @@ export async function seed() {
       endDate: new Date(s.end),
       capacity: 8,
       remainingSeats: 8,
-      status: "open",
+      status: "open" as const,
     }))
   );
 

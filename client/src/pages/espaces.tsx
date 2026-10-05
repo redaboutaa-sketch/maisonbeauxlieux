@@ -5,6 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, Users, Maximize } from "lucide-react";
 import type { Space } from "@shared/schema";
+import { spaceImage } from "@shared/seo";
+import { PageFaq } from "@/lib/page-seo";
+import { OptimizedImage } from "@/components/optimized-image";
 
 const spaceImages: Record<string, string> = {
   "espace-essentiel": "/images/section-cabin.png",
@@ -13,16 +16,17 @@ const spaceImages: Record<string, string> = {
 };
 
 function SpaceCard({ space }: { space: Space }) {
-  const imgSrc = spaceImages[space.slug] || "/images/section-cabin.png";
+  const imgSrc = spaceImage(space);
 
   return (
     <div className="group" data-testid={`card-space-${space.id}`}>
       <div className="relative aspect-[4/3] overflow-hidden">
-        <img
+        <OptimizedImage
           src={imgSrc}
-          alt={`${space.name} — location espace beauté professionnel Vendeville`}
+          alt={`Illustration de ${space.name} — location espace beauté professionnel à Vendeville`}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           loading="lazy"
+          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
         />
         <div className="absolute inset-0 bg-black/20 transition-opacity duration-500 group-hover:bg-black/10" />
       </div>
@@ -37,9 +41,9 @@ function SpaceCard({ space }: { space: Space }) {
             {space.capacity}
           </Badge>
         </div>
-        <h3 className="font-serif text-xl font-bold text-[#2c2c2c]" data-testid={`text-space-name-${space.id}`}>
+        <h2 className="font-serif text-xl font-bold text-[#2c2c2c]" data-testid={`text-space-name-${space.id}`}>
           {space.name}
-        </h3>
+        </h2>
         <p className="mt-2 text-sm text-[#888] line-clamp-2 leading-relaxed">
           {space.description}
         </p>
@@ -75,21 +79,21 @@ export default function Espaces() {
     <div>
       <section className="relative h-[60vh] min-h-[400px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src="/images/hero-spaces.png"
             alt="Espaces professionnels beauté à louer — Maison Beauxlieux Vendeville"
             className="h-full w-full object-cover"
-            fetchpriority="high"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
         <div className="relative flex h-full items-center justify-center text-center">
           <div className="max-w-3xl px-6">
             <h1 className="font-serif text-4xl font-bold tracking-wide text-white uppercase sm:text-5xl lg:text-6xl" data-testid="text-spaces-title">
-              Nos espaces professionnels
+              Cabines beauté près de Lille
             </h1>
             <p className="mt-6 text-lg text-white/80 leading-relaxed">
-              Des cabines et espaces pré-équipés, élégants et fonctionnels, conçus pour les professionnelles de la beauté.
+              À Vendeville, des cabines et espaces pré-équipés pour les professionnels de la beauté et du bien-être. Consultez les équipements, capacités et tarifs de chaque espace.
             </p>
           </div>
         </div>
@@ -117,6 +121,7 @@ export default function Espaces() {
           </div>
         )}
       </section>
+      <PageFaq />
     </div>
   );
 }

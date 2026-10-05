@@ -186,7 +186,7 @@ export async function registerRoutes(
 
   app.get("/api/spaces/:slug", async (req, res) => {
     const space = await storage.getSpaceBySlug(req.params.slug);
-    if (!space) return res.status(404).json({ message: "Espace non trouvé" });
+    if (!space?.isActive) return res.status(404).json({ message: "Espace non trouvé" });
     res.json(space);
   });
 
@@ -197,13 +197,13 @@ export async function registerRoutes(
 
   app.get("/api/trainings/:slug", async (req, res) => {
     const training = await storage.getTrainingBySlug(req.params.slug);
-    if (!training) return res.status(404).json({ message: "Formation non trouvée" });
+    if (!training?.isActive) return res.status(404).json({ message: "Formation non trouvée" });
     res.json(training);
   });
 
   app.get("/api/trainings/:slug/sessions", async (req, res) => {
     const training = await storage.getTrainingBySlug(req.params.slug);
-    if (!training) return res.status(404).json({ message: "Formation non trouvée" });
+    if (!training?.isActive) return res.status(404).json({ message: "Formation non trouvée" });
     const result = await storage.getSessionsByTrainingId(training.id);
     res.json(result);
   });

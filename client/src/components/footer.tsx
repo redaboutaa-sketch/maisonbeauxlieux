@@ -27,11 +27,15 @@ export function Footer() {
             >
               <img
                 src="/images/qualiopi.jpeg"
-                alt="Certification Qualiopi – Actions de formation"
+                alt="Certificat Qualiopi de TECH FORMATION NORD – Actions de formation"
                 className="h-14 w-auto object-contain rounded opacity-90 group-hover:opacity-100 transition-opacity"
+                width={360}
+                height={302}
+                loading="lazy"
               />
               <ExternalLink className="h-3 w-3 text-white/30 group-hover:text-white/60 transition-colors" />
             </a>
+            <p className="mt-2 text-xs text-white/50">{c("contact", "certificate_note", "Titulaire du certificat : TECH FORMATION NORD — actions de formation.")}</p>
           </div>
 
           <div>

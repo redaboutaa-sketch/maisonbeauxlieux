@@ -1,0 +1,207 @@
+import type { SiteContent, Space, Training } from "./schema";
+import { optimizedImageSource } from "./images";
+
+export const SITE_URL = "https://maisonbeauxlieux.com";
+export const PUBLIC_PAGES = {
+  "/": {
+    title: "Coworking beauté et formations près de Lille | Maison Beauxlieux",
+    description: "Maison Beauxlieux à Vendeville, près de Lille : location d’espaces équipés pour les professionnels de la beauté et formations esthétiques. Découvrez les espaces et programmes.",
+    label: "Accueil",
+    image: "/images/hero-main.png",
+  },
+  "/espaces": {
+    title: "Location de cabines beauté près de Lille | Maison Beauxlieux",
+    description: "Louez une cabine ou un espace professionnel beauté à Vendeville, près de Lille. Comparez les équipements, capacités et tarifs, puis réservez ou demandez une visite.",
+    label: "Espaces",
+    image: "/images/hero-spaces.png",
+  },
+  "/formations": {
+    title: "Formations esthétiques près de Lille | Maison Beauxlieux",
+    description: "Découvrez les formations esthétiques de Maison Beauxlieux à Vendeville, près de Lille : programmes, publics concernés, durées, tarifs et sessions disponibles.",
+    label: "Formations",
+    image: "/images/hero-formations.png",
+  },
+  "/tarifs": {
+    title: "Tarifs des espaces beauté et formations | Maison Beauxlieux",
+    description: "Consultez les tarifs des espaces professionnels de Maison Beauxlieux à Vendeville : demi-journées, journées, forfaits d’heures et prix des formations esthétiques.",
+    label: "Tarifs",
+    image: "/images/hero-spaces.png",
+  },
+  "/a-propos": {
+    title: "Coworking beauté à Vendeville : notre lieu | Maison Beauxlieux",
+    description: "Découvrez Maison Beauxlieux, un lieu dédié aux professionnels de la beauté et du bien-être à Vendeville, près de Lille : coworking, cabines et formations.",
+    label: "À propos",
+    image: "/images/section-location.png",
+  },
+  "/contact": {
+    title: "Contact et visite à Vendeville, près de Lille | Maison Beauxlieux",
+    description: "Contactez Maison Beauxlieux pour visiter les espaces à Vendeville, vous renseigner sur une location de cabine ou obtenir des informations sur une formation esthétique.",
+    label: "Contact",
+    image: "/images/section-accueil.png",
+  },
+  "/offre-lancement": {
+    title: "Offre de lancement des espaces beauté | Maison Beauxlieux",
+    description: "Découvrez l’offre de lancement de Maison Beauxlieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",
+    label: "Offre de lancement",
+    image: "/images/hero-spaces.png",
+  },
+} as const;
+
+export const PRIVATE_PAGES: Record<string, string> = {
+  "/connexion": "Connexion",
+  "/reservation": "Réservation",
+  "/paiement": "Paiement",
+  "/paiement-succes": "Confirmation du paiement",
+  "/reinitialiser-mot-de-passe": "Réinitialisation du mot de passe",
+  "/mon-compte": "Mon compte",
+  "/admin": "Administration",
+};
+
+export interface SeoData {
+  content?: Pick<SiteContent, "section" | "key" | "value">[];
+  space?: Space | null;
+  training?: Training | null;
+  trainings?: Training[];
+}
+
+export interface FaqAnswer {
+  question: string;
+  answer: string;
+}
+
+export function normalizePath(path: string) {
+  return path.split("?")[0].replace(/\/+$/, "") || "/";
+}
+
+export function contentValue(data: SeoData, section: string, key: string, fallback: string) {
+  return data.content?.find(item => item.section === section && item.key === key)?.value || fallback;
+}
+
+export function absoluteUrl(url: string) {
+  // Sharing metadata must use a fetchable image, not a CMS data URI.
+  return url.startsWith("data:") ? `${SITE_URL}/images/hero-main.webp` : new URL(optimizedImageSource(url), SITE_URL).href;
+}
+
+export function spaceImage(space: Space) {
+  return space.imageUrl || ({
+    "espace-essentiel": "/images/section-cabin.png",
+    "cabine-essentielle": "/images/section-cabin.png",
+    "studio-beaute": "/images/section-studio.png",
+    "salle-formation": "/images/section-formation.png",
+  } as Record<string, string>)[space.slug] || "/images/section-cabin.png";
+}
+
+export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
+  const address = contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
+  if (path === "/" || path === "/espaces") {
+    return [
+      { question: "Où louer une cabine beauté près de Lille ?", answer: `Maison Beauxlieux propose des espaces professionnels au ${address}, à Vendeville, près de Lille. Les fiches des espaces présentent leurs usages, équipements et tarifs.` },
+      { question: "À qui s’adresse le coworking beauté ?", answer: "Le coworking s’adresse aux professionnels de l’esthétique, de l’onglerie et du bien-être, ainsi qu’aux formateurs. Choisissez un espace adapté à votre activité en consultant ses usages et sa capacité." },
+      { question: "Comment réserver un espace ?", answer: "Consultez les espaces, choisissez une cabine puis utilisez le bouton de réservation. Le parcours vous permet de choisir votre formule et votre créneau. Vous pouvez aussi demander une visite via la page Contact." },
+      { question: "Quels équipements sont inclus ?", answer: "Les équipements varient selon l’espace. Consultez la liste publiée sur chaque fiche avant de réserver et contactez l’équipe pour tout besoin de matériel complémentaire." },
+    ];
+  }
+  if (path === "/formations") {
+    return [
+      { question: "Quelles formations esthétiques sont disponibles près de Lille ?", answer: data.trainings?.length ? `Les formations actuellement proposées à Vendeville sont : ${data.trainings.map(t => t.title).join(" ; ")}. Chaque fiche présente le programme, le public, la durée et le tarif.` : "Le catalogue présente les formations actuellement proposées à Vendeville. Chaque fiche détaille le programme, le public concerné, la durée et le tarif." },
+      { question: "Comment connaître les prérequis et s’inscrire ?", answer: "Consultez le public indiqué sur la fiche de la formation, puis contactez l’équipe pour confirmer les prérequis et les modalités d’inscription. Les sessions disponibles sont présentées dans le calendrier." },
+      { question: "Une formation est-elle automatiquement finançable ?", answer: "Non. Une certification qualité de l’organisme ou un tarif affiché ne confirme pas l’éligibilité d’une formation au CPF, à un OPCO, au FAFCEA ou à l’AIF. Demandez une confirmation pour la formation choisie et votre situation avant toute inscription." },
+    ];
+  }
+  if (data.space) {
+    const s = data.space;
+    return [
+      { question: `À quels usages convient ${s.name} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m² et sa capacité est : ${s.capacity}.` },
+      { question: "Quel matériel est indiqué pour cet espace ?", answer: `Les équipements publiés sont : ${s.equipment.join(", ")}. Consultez l’équipe si votre activité nécessite d’autres équipements.` },
+      { question: "Comment connaître le tarif et réserver ?", answer: `Le tarif de la demi-journée est de ${Number(s.halfDayPrice).toLocaleString("fr-FR")} € et celui de la journée de ${Number(s.dayPrice).toLocaleString("fr-FR")} €. Les forfaits disponibles sont présentés sur cette fiche et sur la page Tarifs. Utilisez le bouton de réservation ou demandez une visite via Contact.` },
+    ];
+  }
+  if (data.training) {
+    const t = data.training;
+    const duration = t.duration && t.duration !== "À définir" ? ` La durée publiée est de ${t.duration}.` : "";
+    return [
+      { question: `À qui s’adresse la formation ${t.title} ?`, answer: `Le public indiqué est : ${t.audience}.${duration} Contactez l’équipe pour confirmer les prérequis avant de vous inscrire.` },
+      { question: "Quel est le tarif de cette formation ?", answer: `Le tarif en fonds propres publié est de ${Number(t.price).toLocaleString("fr-FR")} €. Consultez les sessions disponibles et demandez confirmation des conditions d’inscription et d’un éventuel financement.` },
+    ];
+  }
+  return [];
+}
+
+export function pageSeo(pathname: string, data: SeoData = {}) {
+  const path = normalizePath(pathname);
+  const fixed = PUBLIC_PAGES[path as keyof typeof PUBLIC_PAGES];
+  const space = path.startsWith("/espaces/") ? data.space : undefined;
+  const training = path.startsWith("/formations/") ? data.training : undefined;
+  const indexable = !!(fixed || space?.isActive || training?.isActive);
+  const title = fixed?.title
+    || (space?.isActive ? `Location ${space.name} à Vendeville | Maison Beauxlieux` : undefined)
+    || (training?.isActive ? `Formation ${training.title} près de Lille | Maison Beauxlieux` : undefined)
+    || `${PRIVATE_PAGES[path] || "Page non trouvée"} | Maison Beauxlieux`;
+  const description = fixed?.description
+    || (space?.isActive ? `Louez ${space.name} à Vendeville, près de Lille : ${space.surface} m², ${space.capacity}. Consultez les équipements et tarifs et réservez votre espace beauté.` : undefined)
+    || (training?.isActive ? `Formation ${training.title} à Vendeville, près de Lille. Découvrez le programme, le public concerné, la durée, le tarif et les sessions disponibles.` : undefined)
+    || "Maison Beauxlieux, coworking beauté et formations à Vendeville, près de Lille.";
+  const canonical = `${SITE_URL}${path}`;
+  const image = absoluteUrl(space ? spaceImage(space) : training?.imageUrl || fixed?.image || "/images/hero-main.png");
+  const faq = pageFaq(path, data);
+  const orgId = `${SITE_URL}/#organization`;
+  const graph: Record<string, unknown>[] = [];
+  const breadcrumbs = [{ name: "Accueil", url: `${SITE_URL}/` }];
+  if (path !== "/") {
+    if (space) breadcrumbs.push({ name: "Espaces", url: `${SITE_URL}/espaces` });
+    if (training) breadcrumbs.push({ name: "Formations", url: `${SITE_URL}/formations` });
+    breadcrumbs.push({ name: fixed?.label || space?.name || training?.title || PRIVATE_PAGES[path] || "Page non trouvée", url: canonical });
+  }
+  if (indexable) {
+    const address = contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
+    const parsedAddress = address.match(/^(.+?),\s*(\d{5})\s+(.+)$/);
+    graph.push({
+      "@type": ["Organization", "LocalBusiness"], "@id": orgId,
+      name: "Maison Beauxlieux", url: `${SITE_URL}/`,
+      description: "Coworking beauté et formations esthétiques à Vendeville, près de Lille.",
+      logo: `${SITE_URL}/favicon.png`,
+      telephone: contentValue(data, "contact", "phone", "03.20.16.09.15"),
+      email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com"),
+      address: parsedAddress ? { "@type": "PostalAddress", streetAddress: parsedAddress[1], postalCode: parsedAddress[2], addressLocality: parsedAddress[3], addressCountry: "FR" } : address,
+    }, {
+      "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: "Maison Beauxlieux",
+      url: `${SITE_URL}/`, inLanguage: "fr-FR", publisher: { "@id": orgId },
+    }, {
+      "@type": "WebPage", "@id": `${canonical}#webpage`, url: canonical,
+      name: title, description, inLanguage: "fr-FR",
+      isPartOf: { "@id": `${SITE_URL}/#website` }, about: { "@id": orgId },
+    });
+    if (path !== "/") graph.push({
+      "@type": "BreadcrumbList", "@id": `${canonical}#breadcrumbs`,
+      itemListElement: breadcrumbs.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url })),
+    });
+    if (space) graph.push({
+      "@type": "Service", "@id": `${canonical}#service`, name: space.name,
+      description: space.description, url: canonical, image, provider: { "@id": orgId },
+      serviceType: "Location d’espace professionnel beauté",
+      offers: [
+        ["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice],
+        ["Forfait 10 h", space.price10h], ["Forfait 30 h", space.price30h],
+        ["Forfait 60 h", space.price60h], ["Forfait 90 h", space.price90h],
+      ].filter(([, price]) => price !== null && price !== undefined).map(([name, price]) => ({
+        "@type": "Offer", name, price, priceCurrency: "EUR", url: canonical,
+      })),
+    });
+    if (training) graph.push({
+      "@type": "Course", "@id": `${canonical}#course`, name: training.title,
+      description: training.description, url: canonical,
+      audience: { "@type": "EducationalAudience", educationalRole: training.audience },
+      ...(training.program?.length ? { teaches: training.program } : {}),
+      offers: { "@type": "Offer", name: "Fonds propres", price: training.price, priceCurrency: "EUR", url: canonical },
+    });
+    if (faq.length) graph.push({
+      "@type": "FAQPage", "@id": `${canonical}#faq`,
+      mainEntity: faq.map(item => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })),
+    });
+  }
+  return { path, title, description, canonical, image, indexable, breadcrumbs, faq, schema: { "@context": "https://schema.org", "@graph": graph } };
+}
+
+export function safeJson(value: unknown) {
+  return JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}

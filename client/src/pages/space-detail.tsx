@@ -6,6 +6,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, Users, Maximize, CheckCircle2, ArrowLeft } from "lucide-react";
 import type { Space } from "@shared/schema";
+import { spaceImage } from "@shared/seo";
+import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
+import { OptimizedImage } from "@/components/optimized-image";
 
 const spaceImages: Record<string, string> = {
   "cabine-essentielle": "/images/section-cabin.png",
@@ -43,16 +46,17 @@ export default function SpaceDetail() {
     );
   }
 
-  const imgSrc = spaceImages[space.slug] || "/images/section-cabin.png";
+  const imgSrc = spaceImage(space);
 
   return (
     <div>
       <section className="relative h-[50vh] min-h-[350px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src={imgSrc}
-            alt={`${space.name} — espace beauté professionnel à louer à Vendeville, Maison Beauxlieux`}
+            alt={`Illustration de ${space.name} — espace beauté professionnel à louer à Vendeville`}
             className="h-full w-full object-cover"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
@@ -83,6 +87,8 @@ export default function SpaceDetail() {
 
       <section className="py-20 bg-white">
         <div className="mx-auto max-w-5xl px-6">
+          <PageBreadcrumbs />
+          <p className="mb-8 text-sm text-[#666]">Location d’un espace professionnel beauté à Vendeville, près de Lille. Les équipements, usages et tarifs ci-dessous correspondent à cet espace.</p>
           <div className="grid gap-12 lg:grid-cols-5">
             <div className="lg:col-span-3">
               <p className="text-[#666] leading-[1.9] text-base" data-testid="text-space-detail-description">
@@ -116,7 +122,7 @@ export default function SpaceDetail() {
             <div className="lg:col-span-2">
               <Card className="sticky top-28 border border-[#eee] shadow-none">
                 <CardContent className="p-8">
-                  <h3 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarifs</h3>
+                  <h2 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarifs</h2>
                   <div className="mt-6 space-y-2" data-testid="table-space-pricing">
                     <div className="flex items-center justify-between py-3 border-b border-[#eee]">
                       <span className="text-sm text-[#888]">½ journée</span>
@@ -163,6 +169,7 @@ export default function SpaceDetail() {
           </div>
         </div>
       </section>
+      <PageFaq />
     </div>
   );
 }

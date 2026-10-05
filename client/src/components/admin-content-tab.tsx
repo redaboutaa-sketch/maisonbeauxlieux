@@ -550,6 +550,8 @@ export function AdminContentTab() {
             <FieldEditor section="contact" fieldKey="email"         label="E-mail de contact"  fallback="maison.beauxlieux@gmail.com" />
             <FieldEditor section="contact" fieldKey="hours_weekday" label="Horaires — semaine"  fallback="Lun - Sam : 9h - 20h" />
             <FieldEditor section="contact" fieldKey="hours_weekend" label="Horaires — dimanche" fallback="Dim : sur RDV" />
+            <FieldEditor section="contact" fieldKey="certificate_note" label="Titulaire du certificat" multiline rows={2}
+              fallback="Titulaire du certificat : TECH FORMATION NORD — actions de formation." />
             <FieldEditor section="contact" fieldKey="location_note" label="Note d'accès (sous l'adresse)" multiline rows={2}
               fallback="Facilement accessible depuis toute la métropole lilloise." />
           </CardContent>

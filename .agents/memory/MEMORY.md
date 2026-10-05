@@ -1,1 +1,4 @@
-- [CMS site_content](cms-site-content.md) — table + hook useSiteContent() + onglet admin "Contenu du site" pour textes/images sans code.
+- [Textes modifiables par CMS](cms-site-content.md) — les nouveaux textes d’accueil, pied de page et contact restent éditables sans code.
+- [Chemins Express et SSR](express-ssr-paths.md) — classifier une page depuis son URL originale, pas le chemin amputé par un middleware monté.
+- [Prudence certification et financement](training-claims.md) — certificat d’organisme et tarif de financement ne prouvent pas l’éligibilité d’une formation.
+- [Indexation et prévisualisation](seo-verification.md) — distinguer la directive de l’application des en-têtes noindex de l’environnement de test.

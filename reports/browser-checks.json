@@ -1,0 +1,101 @@
+{
+  "date": "2026-10-05T19:21:40.323Z",
+  "origin": "https://67db46ae-cd28-4279-b43b-37b607429427-00-1lyi3sth8c7do.worf.replit.dev",
+  "snapshots": [
+    {
+      "label": "Espaces après hydratation",
+      "path": "/espaces",
+      "title": "Location de cabines beauté près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/espaces",
+      "h1": [
+        "Cabines beauté près de Lille"
+      ],
+      "schemas": 1,
+      "width": 780,
+      "scrollWidth": 765
+    },
+    {
+      "label": "Navigation interne vers formations",
+      "path": "/formations",
+      "title": "Formations esthétiques près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/formations",
+      "h1": [
+        "Formations esthétiques près de Lille"
+      ],
+      "schemas": 1,
+      "width": 780,
+      "scrollWidth": 765
+    },
+    {
+      "label": "Fiche formation après navigation",
+      "path": "/formations/lissage-bresilien-botox-capillaire",
+      "title": "Formation Lissage brésilien & Soin Botox Capillaire près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/formations/lissage-bresilien-botox-capillaire",
+      "h1": [
+        "Lissage brésilien & Soin Botox Capillaire"
+      ],
+      "schemas": 1,
+      "width": 780,
+      "scrollWidth": 765
+    },
+    {
+      "label": "Lien d’inscription intact, aucune réservation ni transaction effectuée",
+      "path": "/reservation"
+    },
+    {
+      "label": "Contact : validation client du formulaire vide, sans envoi de message",
+      "passed": true
+    },
+    {
+      "label": "Mobile /",
+      "path": "/",
+      "title": "Coworking beauté et formations près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/",
+      "h1": [
+        "Coworking & Formation"
+      ],
+      "schemas": 1,
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "label": "Mobile /espaces",
+      "path": "/espaces",
+      "title": "Location de cabines beauté près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/espaces",
+      "h1": [
+        "Cabines beauté près de Lille"
+      ],
+      "schemas": 1,
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "label": "Mobile /formations",
+      "path": "/formations",
+      "title": "Formations esthétiques près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/formations",
+      "h1": [
+        "Formations esthétiques près de Lille"
+      ],
+      "schemas": 1,
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "label": "Mobile /contact",
+      "path": "/contact",
+      "title": "Contact et visite à Vendeville, près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/contact",
+      "h1": [
+        "Contactez-nous"
+      ],
+      "schemas": 1,
+      "width": 390,
+      "scrollWidth": 390
+    }
+  ],
+  "hydrationErrors": [],
+  "errors": [],
+  "limitations": "Navigateur anonyme. Pas de paiement, de réservation enregistrée ni de vérification des écrans signés."
+}

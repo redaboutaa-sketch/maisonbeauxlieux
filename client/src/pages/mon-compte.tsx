@@ -528,16 +528,16 @@ export default function MonCompte() {
     );
   }
 
-  if (!authLoading && !user) {
+  if (!user) {
     setLocation("/connexion");
     return null;
   }
 
   const now = new Date();
   const spaceBookings = (bookings || []).filter(b => !!b.spaceId);
-  const trainingBookings = (bookings || []).filter(b => !!b.trainingSessionId);
+  const trainingBookings = (bookings || []).filter((b): b is typeof b & { date: Date } => !!b.trainingSessionId && b.date !== null);
   // Forfait bookings have no date — they are shown in the Forfaits tab
-  const nonForfaitSpaceBookings = spaceBookings.filter(b => !isForfait(b.bookingType) && !!b.date);
+  const nonForfaitSpaceBookings = spaceBookings.filter((b): b is typeof b & { date: Date } => !isForfait(b.bookingType) && b.date !== null);
 
   const upcomingSpace = nonForfaitSpaceBookings
     .filter(b => isFuture(new Date(b.date!)) && b.status !== "cancelled")

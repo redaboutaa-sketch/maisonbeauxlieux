@@ -46,6 +46,8 @@ export function Navbar() {
             src={logoMbl}
             alt="Maison Beauxlieux"
             className="h-16 w-auto object-contain rounded-lg"
+            width={503}
+            height={283}
           />
         </Link>
 

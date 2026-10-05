@@ -1,4 +1,6 @@
 # SEO Audit — Maison Beauxlieux
+> **Historique, remplacé le 05/10/2026.** Ce document du 07/05/2026 n’établit pas que le HTML initial, les canonicals ou l’indexation étaient corrects. Consulter le bilan testé dans `reports/maison-beauxlieux-seo-geo.html`, sa source `reports/SEO_GEO_REPORT.md` et l’inventaire `reports/seo-inventory.md`. Ne pas reprendre les anciennes affirmations de financement/certification comme preuves.
+
 Réalisé le : 07/05/2026
 
 ## Résumé des éléments vérifiés

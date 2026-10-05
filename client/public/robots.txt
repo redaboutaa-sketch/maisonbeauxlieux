@@ -1,7 +1,8 @@
 User-agent: *
 Allow: /
 
-# Pages privées — exclues de l'indexation
+# Routes privées : l’accès aux données est protégé par l’authentification.
+# Les réponses HTML de ces routes portent aussi noindex.
 Disallow: /admin
 Disallow: /mon-compte
 Disallow: /paiement
@@ -12,3 +13,24 @@ Disallow: /connexion
 
 # Sitemap
 Sitemap: https://maisonbeauxlieux.com/sitemap.xml
+
+# Google et Bing doivent pouvoir lire noindex sur les écrans de connexion,
+# réservation et compte. Leurs données restent protégées par les API authentifiées.
+# Ce groupe ne change pas la politique générique applicable à GPTBot.
+User-agent: Googlebot
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+
+# Recherche ChatGPT (distincte de GPTBot, destiné à l’entraînement).
+# GPTBot conserve la politique du groupe générique ci-dessus.
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /mon-compte
+Disallow: /paiement
+Disallow: /paiement-succes
+Disallow: /reinitialiser-mot-de-passe
+Disallow: /reservation
+Disallow: /connexion

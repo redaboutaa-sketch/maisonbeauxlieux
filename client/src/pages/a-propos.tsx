@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { OptimizedImage } from "@/components/optimized-image";
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 
@@ -14,11 +15,11 @@ export default function APropos() {
     <div>
       <section className="relative h-[60vh] min-h-[400px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src="/images/section-accueil.png"
             alt="À propos de Maison Beauxlieux — espace beauté professionnel à Vendeville"
             className="h-full w-full object-cover"
-            fetchpriority="high"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
@@ -58,7 +59,7 @@ export default function APropos() {
 
       <section className="relative h-[350px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src="/images/section-beauty-products.png"
             alt="Les valeurs de Maison Beauxlieux — excellence, bienveillance, flexibilité"
             className="h-full w-full object-cover"

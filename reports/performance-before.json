@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-05T19:27:30.193Z",
+  "viewport": "390×844",
+  "runs": 1,
+  "cache": "disabled",
+  "throttling": "none",
+  "measurements": [
+    {
+      "url": "https://maisonbeauxlieux.com/",
+      "title": "Maison Beauxlieux | Coworking Beauté & Formations Esthétique — Vendeville, près de Lille",
+      "canonical": "https://maisonbeauxlieux.com/",
+      "h1": "Coworking & Formation",
+      "lcpMs": 976,
+      "cls": 0,
+      "ttfbMs": 240.79999999981374,
+      "htmlBytes": 9276
+    },
+    {
+      "url": "https://maisonbeauxlieux.com/espaces",
+      "title": "Maison Beauxlieux | Coworking Beauté & Formations Esthétique — Vendeville, près de Lille",
+      "canonical": "https://maisonbeauxlieux.com/",
+      "h1": "Nos espaces professionnels",
+      "lcpMs": 836,
+      "cls": 0,
+      "ttfbMs": 62.09999999962747,
+      "htmlBytes": 9276
+    },
+    {
+      "url": "https://maisonbeauxlieux.com/formations",
+      "title": "Maison Beauxlieux | Coworking Beauté & Formations Esthétique — Vendeville, près de Lille",
+      "canonical": "https://maisonbeauxlieux.com/",
+      "h1": "Nos formations",
+      "lcpMs": 700,
+      "cls": 0,
+      "ttfbMs": 57.10000000055879,
+      "htmlBytes": 9276
+    }
+  ],
+  "limitations": "Mesures de laboratoire ponctuelles, pas CrUX. Avant : site publié. Après : développement Vite, pas une comparaison des versions de production. INP non mesuré."
+}

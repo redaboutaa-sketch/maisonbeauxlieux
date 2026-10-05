@@ -163,15 +163,15 @@ export const siteContent = pgTable("site_content", {
 
 export type SiteContent = typeof siteContent.$inferSelect;
 
-export const insertForfaitSlotSchema = createInsertSchema(forfaitSlots).omit({ id: true, createdAt: true });
+export const insertForfaitSlotSchema = createInsertSchema(forfaitSlots).omit({ createdAt: true });
 
-export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
-export const insertSpaceSchema = createInsertSchema(spaces).omit({ id: true, createdAt: true });
-export const insertTrainingSchema = createInsertSchema(trainings).omit({ id: true, createdAt: true });
-export const insertTrainingSessionSchema = createInsertSchema(trainingSessions).omit({ id: true, createdAt: true });
-export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, createdAt: true });
-export const insertContactMessageSchema = createInsertSchema(contactMessages).omit({ id: true, createdAt: true });
-export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, createdAt: true });
+export const insertUserSchema = createInsertSchema(users).omit({ createdAt: true });
+export const insertSpaceSchema = createInsertSchema(spaces).omit({ createdAt: true });
+export const insertTrainingSchema = createInsertSchema(trainings).omit({ createdAt: true });
+export const insertTrainingSessionSchema = createInsertSchema(trainingSessions).omit({ createdAt: true });
+export const insertBookingSchema = createInsertSchema(bookings).omit({ createdAt: true });
+export const insertContactMessageSchema = createInsertSchema(contactMessages).omit({ createdAt: true });
+export const insertDocumentSchema = createInsertSchema(documents).omit({ createdAt: true });
 
 export const loginSchema = z.object({
   email: z.string().email(),

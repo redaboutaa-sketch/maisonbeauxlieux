@@ -1,6 +1,8 @@
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, useLocation, Router as LocationRouter } from "wouter";
+import { lazy, Suspense } from "react";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { PageSeo } from "@/lib/page-seo";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
@@ -14,13 +16,13 @@ import TrainingDetail from "@/pages/training-detail";
 import Tarifs from "@/pages/tarifs";
 import APropos from "@/pages/a-propos";
 import Contact from "@/pages/contact";
-import Connexion from "@/pages/connexion";
-import Reservation from "@/pages/reservation";
-import MonCompte from "@/pages/mon-compte";
-import Admin from "@/pages/admin";
-import Paiement from "@/pages/paiement";
-import PaiementSucces from "@/pages/paiement-succes";
-import ReinitialiserMotDePasse from "@/pages/reinitialiser-mot-de-passe";
+const Connexion = lazy(() => import("@/pages/connexion"));
+const Reservation = lazy(() => import("@/pages/reservation"));
+const MonCompte = lazy(() => import("@/pages/mon-compte"));
+const Admin = lazy(() => import("@/pages/admin"));
+const Paiement = lazy(() => import("@/pages/paiement"));
+const PaiementSucces = lazy(() => import("@/pages/paiement-succes"));
+const ReinitialiserMotDePasse = lazy(() => import("@/pages/reinitialiser-mot-de-passe"));
 import OffreLancement from "@/pages/offre-lancement";
 import NotFound from "@/pages/not-found";
 
@@ -56,24 +58,29 @@ function AppContent() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <PageSeo />
       <Navbar />
       <main className={`flex-1 ${hasHero ? "" : "pt-20"}`}>
-        <Router />
+        <Suspense fallback={<div role="status" className="py-24 text-center text-[#666]">Chargement…</div>}>
+          <Router />
+        </Suspense>
       </main>
       <Footer />
     </div>
   );
 }
 
-function App() {
+function App({ client = queryClient, ssrPath }: { client?: QueryClient; ssrPath?: string } = {}) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <AuthProvider>
-          <AppContent />
-          <Toaster />
-        </AuthProvider>
-      </TooltipProvider>
+    <QueryClientProvider client={client}>
+      <LocationRouter ssrPath={ssrPath}>
+        <TooltipProvider>
+          <AuthProvider>
+            <AppContent />
+            <Toaster />
+          </AuthProvider>
+        </TooltipProvider>
+      </LocationRouter>
     </QueryClientProvider>
   );
 }

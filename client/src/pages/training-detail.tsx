@@ -8,6 +8,8 @@ import { ArrowRight, Clock, CheckCircle2, ArrowLeft, CalendarDays } from "lucide
 import type { Training, TrainingSession } from "@shared/schema";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
+import { OptimizedImage } from "@/components/optimized-image";
 
 export default function TrainingDetail() {
   const [, params] = useRoute("/formations/:slug");
@@ -20,6 +22,7 @@ export default function TrainingDetail() {
     queryKey: ["/api/trainings", params?.slug, "sessions"],
     enabled: !!training,
   });
+  const upcomingSessions = (sessions || []).filter(s => s.status === "open" && new Date(s.startDate).getTime() >= Date.now());
 
   if (isLoading) {
     return (
@@ -48,10 +51,11 @@ export default function TrainingDetail() {
     <div>
       <section className="relative h-[50vh] min-h-[350px] overflow-hidden">
         <div className="absolute inset-0">
-          <img
-            src="/images/hero-formations.png"
-            alt={`${training.title} — formation professionnelle esthétique certifiée Qualiopi, Maison Beauxlieux`}
+          <OptimizedImage
+            src={training.imageUrl || "/images/hero-formations.png"}
+            alt={`Illustration de la formation ${training.title} à Vendeville, près de Lille`}
             className="h-full w-full object-cover"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
@@ -67,10 +71,12 @@ export default function TrainingDetail() {
               {training.title}
             </h1>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
-                <Clock className="mr-1 h-3 w-3" />
-                {training.duration}
-              </Badge>
+              {training.duration && training.duration !== "À définir" && (
+                <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
+                  <Clock className="mr-1 h-3 w-3" />
+                  {training.duration}
+                </Badge>
+              )}
               <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
                 {training.audience}
               </Badge>
@@ -81,6 +87,8 @@ export default function TrainingDetail() {
 
       <section className="py-20 bg-white">
         <div className="mx-auto max-w-5xl px-6">
+          <PageBreadcrumbs />
+          <p className="mb-8 text-sm text-[#666]">Formation esthétique à Vendeville, près de Lille. Consultez le programme et les informations publiées pour cette formation, puis contactez l’équipe pour confirmer les prérequis et les conditions d’inscription.</p>
           <div className="grid gap-12 lg:grid-cols-5">
             <div className="lg:col-span-3">
               <p className="text-[#666] leading-[1.9] text-base" data-testid="text-training-detail-description">
@@ -89,7 +97,7 @@ export default function TrainingDetail() {
 
               {training.program && training.program.length > 0 && (
                 <div className="mt-12">
-                  <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">Programme</h2>
+                  <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">Compétences et programme</h2>
                   <div className="mt-2 h-px w-12 bg-primary mb-6" />
                   <ul className="space-y-3">
                     {training.program.map((item, i) => (
@@ -106,7 +114,7 @@ export default function TrainingDetail() {
             <div className="lg:col-span-2">
               <Card className="sticky top-28 border border-[#eee] shadow-none">
                 <CardContent className="p-8">
-                  <h3 className="font-serif text-lg font-bold text-[#2c2c2c] mb-5">Tarifs</h3>
+                  <h2 className="font-serif text-lg font-bold text-[#2c2c2c] mb-5">Tarifs</h2>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between border border-[#eee] rounded-sm p-3">
                       <div>
@@ -114,22 +122,16 @@ export default function TrainingDetail() {
                       </div>
                       <span className="text-xl font-bold text-[#2c2c2c]">{Number(training.price).toLocaleString("fr-FR")} €</span>
                     </div>
-                    {training.cpfPrice && (
-                      <div className="flex items-center justify-between bg-primary/5 border border-primary/20 rounded-sm p-3">
-                        <div>
-                          <p className="text-xs uppercase tracking-wider text-primary font-medium">CPF / OPCO / FAFCEA / AIF</p>
-                          <p className="text-[10px] text-[#aaa] mt-0.5">Financement éligible</p>
-                        </div>
-                        <span className="text-xl font-bold text-primary">{Number(training.cpfPrice).toLocaleString("fr-FR")} €</span>
-                      </div>
-                    )}
+                    <p className="text-xs text-[#888] leading-relaxed">
+                      Pour un projet de financement, <Link href="/contact" className="text-primary underline">demandez un devis et une confirmation d’éligibilité</Link> pour cette formation et votre situation.
+                    </p>
                   </div>
 
-                  {sessions && sessions.length > 0 && (
+                  {upcomingSessions.length > 0 && (
                     <div className="mt-8">
-                      <h4 className="text-xs font-semibold uppercase tracking-[0.15em] text-[#888] mb-4">Prochaines sessions</h4>
+                      <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-[#888] mb-4">Prochaines sessions</h3>
                       <div className="space-y-3">
-                        {sessions.filter(s => s.status === "open").map((session) => (
+                        {upcomingSessions.map((session) => (
                           <div key={session.id} className="flex items-center justify-between border border-[#eee] rounded-sm p-3">
                             <div className="flex items-center gap-2">
                               <CalendarDays className="h-4 w-4 text-primary" />
@@ -158,6 +160,7 @@ export default function TrainingDetail() {
           </div>
         </div>
       </section>
+      <PageFaq />
     </div>
   );
 }

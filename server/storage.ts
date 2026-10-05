@@ -415,7 +415,7 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(users, eq(bookings.userId, users.id))
       .innerJoin(spaces, eq(forfaitSlots.spaceId, spaces.id))
       .where(eq(forfaitSlots.status, "confirmed"))
-      .orderBy(forfaitSlots.date, forfaitSlots.startTime) as any[];
+      .orderBy(forfaitSlots.date, forfaitSlots.startTime);
   }
 
   async getSiteContent() {

@@ -4,6 +4,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { seed } from "./seed";
 import { getStripeSync } from "./stripeClient";
+import { registerSeoRoutes } from "./seo";
 
 const app = express();
 const httpServer = createServer(app);
@@ -67,7 +68,7 @@ app.use((req, res, next) => {
 async function initStripe() {
   try {
     const { runMigrations } = await import('stripe-replit-sync');
-    await runMigrations({ databaseUrl: process.env.DATABASE_URL!, schema: 'stripe' });
+    await runMigrations({ databaseUrl: process.env.DATABASE_URL! });
     const sync = await getStripeSync();
     const domains = (process.env.REPLIT_DOMAINS || '').split(',').filter(Boolean);
     if (domains.length > 0) {
@@ -84,6 +85,10 @@ async function initStripe() {
 (async () => {
   await seed().catch(e => console.error("Seed error:", e));
   await registerRoutes(httpServer, app);
+  registerSeoRoutes(app);
+  app.use("/api", (_req, res) => {
+    res.status(404).set("X-Robots-Tag", "noindex").json({ message: "Route API non trouvée" });
+  });
   initStripe().catch(e => console.error("Stripe init error:", e));
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {

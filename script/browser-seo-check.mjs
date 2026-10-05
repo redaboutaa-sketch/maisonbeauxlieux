@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import WebSocket from "ws";
+
+const origin = process.argv.slice(2).find(arg => /^https?:/.test(arg)) || `https://${process.env.REPLIT_DEV_DOMAIN}`;
+const profile = await mkdtemp(path.join(tmpdir(), "mbl-browser-"));
+const browser = spawn("/repl/tools/bin/chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--remote-debugging-port=9222", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+let socket;
+try {
+  let targets;
+  for (let i = 0; i < 60; i++) {
+    try { targets = await (await fetch("http://127.0.0.1:9222/json/list")).json(); if (targets.length) break; } catch {}
+    await pause(200);
+  }
+  assert.ok(targets?.length, "Chromium démarré");
+  socket = new WebSocket(targets.find(t => t.type === "page").webSocketDebuggerUrl);
+  await new Promise(resolve => socket.once("open", resolve));
+  const pending = new Map();
+  const errors = [];
+  const hydrationErrors = [];
+  let id = 0;
+  socket.on("message", raw => {
+    const message = JSON.parse(raw.toString());
+    if (message.id && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
+    }
+    if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails.text);
+    if (message.method === "Runtime.consoleAPICalled") {
+      const text = message.params.args.map(a => a.value ?? a.description ?? "").join(" ");
+      if (/hydration failed|did not match|server HTML was replaced|error #4(18|23|25)/i.test(text)) hydrationErrors.push(text);
+    }
+  });
+  const command = (method, params = {}) => new Promise((resolve, reject) => {
+    const requestId = ++id;
+    pending.set(requestId, { resolve, reject });
+    socket.send(JSON.stringify({ id: requestId, method, params }));
+  });
+  const evaluate = async expression => {
+    const result = await command("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    return result.result.value;
+  };
+  const waitFor = async expression => {
+    for (let i = 0; i < 60; i++) { if (await evaluate(expression)) return; await pause(200); }
+    throw new Error(`Timeout : ${expression}`);
+  };
+  await command("Page.enable");
+  await command("Runtime.enable");
+  if (process.argv.includes("--measure")) {
+    await command("Network.enable");
+    await command("Network.setCacheDisabled", { cacheDisabled: true });
+    await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await command("Page.addScriptToEvaluateOnNewDocument", { source: `
+      window.__lab = {lcp: null, cls: 0};
+      new PerformanceObserver(list => { for (const e of list.getEntries()) window.__lab.lcp = e.startTime; }).observe({type:'largest-contentful-paint', buffered:true});
+      new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.__lab.cls += e.value; }).observe({type:'layout-shift', buffered:true});
+    ` });
+    const measurements = [];
+    for (const route of ["/", "/espaces", "/formations"]) {
+      await command("Page.navigate", { url: `${origin}${route}` });
+      await waitFor(`location.pathname === ${JSON.stringify(route)} && document.readyState === 'complete' && !!document.querySelector('h1')`);
+      await pause(3000);
+      measurements.push(await evaluate(`({
+        url: location.href, title: document.title,
+        canonical: document.querySelector('link[rel="canonical"]')?.href,
+        h1: document.querySelector('h1')?.textContent.trim(),
+        lcpMs: window.__lab.lcp, cls: window.__lab.cls,
+        ttfbMs: performance.getEntriesByType('navigation')[0].responseStart,
+        htmlBytes: performance.getEntriesByType('navigation')[0].decodedBodySize
+      })`));
+    }
+    await mkdir("reports", { recursive: true });
+    const label = origin === "https://maisonbeauxlieux.com" ? "before" : "after-dev";
+    await writeFile(`reports/performance-${label}.json`, JSON.stringify({ date: new Date().toISOString(), viewport: "390×844", runs: 1, cache: "disabled", throttling: "none", measurements, limitations: "Mesures de laboratoire ponctuelles, pas CrUX. Avant : site publié. Après : développement Vite, pas une comparaison des versions de production. INP non mesuré." }, null, 2));
+    console.log(JSON.stringify({ label, measurements }, null, 2));
+  } else {
+  const snapshots = [];
+  const inspect = async label => {
+    const result = await evaluate(`({
+      path: location.pathname,
+      title: document.title,
+      canonical: document.querySelector('link[rel="canonical"]')?.href,
+      h1: [...document.querySelectorAll('h1')].map(e => e.textContent.trim()),
+      schemas: document.querySelectorAll('script[type="application/ld+json"]').length,
+      width: innerWidth, scrollWidth: document.documentElement.scrollWidth
+    })`);
+    snapshots.push({ label, ...result });
+    assert.equal(result.schemas, 1);
+    if (result.scrollWidth > result.width + 1) {
+      console.log(result, await evaluate(`[...document.querySelectorAll('body *')].filter(e => e.children.length === 0 && e.getBoundingClientRect().right > innerWidth + 1).map(e => ({tag: e.tagName, cls: e.className, right: e.getBoundingClientRect().right, text: e.textContent?.slice(0,60)})).slice(0,12)`));
+    }
+    assert.ok(result.scrollWidth <= result.width + 1, `${label} sans débordement horizontal`);
+    return result;
+  };
+  await command("Page.navigate", { url: `${origin}/espaces` });
+  await waitFor(`document.readyState === 'complete' && !!document.querySelector('[data-testid="grid-spaces"] a')`);
+  await pause(1000);
+  const initial = await inspect("Espaces après hydratation");
+  assert.equal(initial.h1.length, 1);
+  assert.equal(initial.canonical, "https://maisonbeauxlieux.com/espaces");
+
+  await evaluate(`document.querySelector('[data-testid="link-nav-formations"]').click()`);
+  await waitFor(`location.pathname === '/formations' && !!document.querySelector('[data-testid="grid-trainings"] a') && document.title.includes('Formations esthétiques')`);
+  assert.equal((await inspect("Navigation interne vers formations")).canonical, "https://maisonbeauxlieux.com/formations");
+  await evaluate(`document.querySelector('a[href^="/formations/"]').click()`);
+  await waitFor(`location.pathname.startsWith('/formations/') && !!document.querySelector('[data-testid="text-training-detail-title"]') && document.title.startsWith('Formation ')`);
+  const detail = await inspect("Fiche formation après navigation");
+  assert.equal(detail.canonical, `https://maisonbeauxlieux.com${detail.path}`);
+  assert.equal(detail.h1.length, 1);
+  await evaluate(`document.querySelector('details summary').click()`);
+  assert.ok(await evaluate(`document.querySelector('details').open`), "FAQ utilisable");
+  await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').click()`);
+  await waitFor(`location.pathname === '/reservation' || location.pathname === '/connexion'`);
+  await pause(1000);
+  snapshots.push({ label: "Lien d’inscription intact, aucune réservation ni transaction effectuée", path: await evaluate("location.pathname") });
+
+  await command("Page.navigate", { url: `${origin}/contact` });
+  await waitFor(`!!document.querySelector('form button[type="submit"]')`);
+  await pause(300);
+  await evaluate(`document.querySelector('form button[type="submit"]').click()`);
+  await pause(500);
+  assert.ok(await evaluate(`document.querySelectorAll('form .text-destructive').length > 0`), "Validation visible du formulaire vide");
+  snapshots.push({ label: "Contact : validation client du formulaire vide, sans envoi de message", passed: true });
+
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  for (const route of ["/", "/espaces", "/formations", "/contact"]) {
+    await command("Page.navigate", { url: `${origin}${route}` });
+    await waitFor(`!!document.querySelector('h1') && document.readyState === 'complete'`);
+    await pause(500);
+    assert.equal((await inspect(`Mobile ${route}`)).h1.length, 1);
+  }
+  assert.deepEqual(hydrationErrors, [], "Aucune erreur d’hydratation");
+  assert.deepEqual(errors, [], "Aucune exception JavaScript");
+  await mkdir("reports", { recursive: true });
+  await writeFile("reports/browser-checks.json", JSON.stringify({ date: new Date().toISOString(), origin, snapshots, hydrationErrors, errors, limitations: "Navigateur anonyme. Pas de paiement, de réservation enregistrée ni de vérification des écrans signés." }, null, 2));
+  console.log("Contrôles navigateur réussis : hydratation, navigation/metadonnées, FAQ, lien d’inscription, validation contact, mobile. Aucun envoi ni paiement.");
+  }
+} finally {
+  socket?.send(JSON.stringify({ id: 999999, method: "Browser.close" }));
+  await pause(200);
+  socket?.close();
+  browser.kill("SIGTERM");
+  await pause(300);
+  await rm(profile, { recursive: true, force: true }).catch(() => {});
+}

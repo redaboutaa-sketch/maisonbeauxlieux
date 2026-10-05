@@ -3,6 +3,8 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { LaunchOfferModal } from "@/components/launch-offer-modal";
 import { useSiteContent } from "@/lib/site-content";
+import { PageFaq } from "@/lib/page-seo";
+import { OptimizedImage } from "@/components/optimized-image";
 import {
   ArrowRight,
   CheckCircle2,
@@ -10,12 +12,6 @@ import {
   Phone,
   Mail,
 } from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 
 export default function Home() {
   const [showOffer, setShowOffer] = useState(false);
@@ -37,11 +33,11 @@ export default function Home() {
     <div>
       <section className="relative h-screen min-h-[600px] overflow-hidden" data-testid="section-hero">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src={img("hero-main", "/images/hero-main.png")}
             alt="Maison Beauxlieux — espace coworking beauté et bien-être à Vendeville, près de Lille"
             className="h-full w-full object-cover"
-            fetchpriority="high"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
@@ -114,7 +110,7 @@ export default function Home() {
 
       <section className="relative h-[500px] overflow-hidden" data-testid="section-image-spaces">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src={img("section-cabin", "/images/section-cabin.png")}
             alt="Cabine professionnelle Maison Beauxlieux — espace dédié aux métiers de la beauté"
             className="h-full w-full object-cover"
@@ -162,9 +158,9 @@ export default function Home() {
 
       <section className="relative h-[500px] overflow-hidden" data-testid="section-image-formations">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src={img("section-formation", "/images/section-formation.png")}
-            alt="Formations professionnelles beauté certifiées Qualiopi — Maison Beauxlieux"
+            alt="Illustration des formations professionnelles beauté — Maison Beauxlieux"
             className="h-full w-full object-cover"
             loading="lazy"
           />
@@ -198,7 +194,7 @@ export default function Home() {
           <div className="grid gap-12 items-center md:grid-cols-5">
             <div className="md:col-span-2">
               <div className="aspect-[3/4] overflow-hidden rounded-sm">
-                <img
+                <OptimizedImage
                   src={img("section-beauty", "/images/section-beauty-products.png")}
                   alt="Maison Beauxlieux — espace professionnel beauté et bien-être à Vendeville"
                   className="h-full w-full object-cover"
@@ -251,64 +247,11 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-24 bg-white" data-testid="section-faq">
-        <div className="mx-auto max-w-3xl px-6">
-          <div className="text-center mb-12">
-            <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">
-              FAQ
-            </h2>
-            <h3 className="mt-4 font-serif text-3xl font-bold text-[#2c2c2c] sm:text-4xl">
-              Questions fréquentes
-            </h3>
-          </div>
-          <Accordion type="single" collapsible className="space-y-2">
-            <AccordionItem value="localisation" className="border border-[#e8e0d8] rounded-sm px-6">
-              <AccordionTrigger className="font-serif text-base font-semibold text-[#2c2c2c] hover:no-underline py-5" data-testid="faq-trigger-localisation">
-                Où se situe Maison Beauxlieux ?
-              </AccordionTrigger>
-              <AccordionContent className="text-[#666] leading-relaxed pb-5">
-                Maison Beauxlieux est situé au {c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville")}, dans la métropole lilloise. L'adresse est facilement accessible en voiture depuis toute la région.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="soins" className="border border-[#e8e0d8] rounded-sm px-6">
-              <AccordionTrigger className="font-serif text-base font-semibold text-[#2c2c2c] hover:no-underline py-5" data-testid="faq-trigger-soins">
-                Quels types de soins et formations sont proposés ?
-              </AccordionTrigger>
-              <AccordionContent className="text-[#666] leading-relaxed pb-5">
-                Maison Beauxlieux propose des espaces de coworking dédiés aux professionnels de l'esthétique et du bien-être, ainsi que des formations professionnelles certifiées Qualiopi : extensions de cils, réhaussement, hydra face, lissage brésilien, blanchiment dentaire cosmétique, madérothérapie, pose gel, maquillage permanent, head spa, drainage lymphatique et plus encore.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="lille" className="border border-[#e8e0d8] rounded-sm px-6">
-              <AccordionTrigger className="font-serif text-base font-semibold text-[#2c2c2c] hover:no-underline py-5" data-testid="faq-trigger-lille">
-                Maison Beauxlieux est-il proche de Lille ?
-              </AccordionTrigger>
-              <AccordionContent className="text-[#666] leading-relaxed pb-5">
-                Oui, Maison Beauxlieux est situé à Vendeville, à quelques minutes de Lille. Le lieu est également proche de Seclin, Lesquin, Faches-Thumesnil et Wattignies — idéalement positionné au cœur de la métropole lilloise.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="rendez-vous" className="border border-[#e8e0d8] rounded-sm px-6">
-              <AccordionTrigger className="font-serif text-base font-semibold text-[#2c2c2c] hover:no-underline py-5" data-testid="faq-trigger-rdv">
-                Comment prendre rendez-vous ou réserver un espace ?
-              </AccordionTrigger>
-              <AccordionContent className="text-[#666] leading-relaxed pb-5">
-                Vous pouvez réserver un espace directement depuis notre site via la section <Link href="/espaces" className="text-primary underline underline-offset-2">Nos espaces</Link>. Pour toute question ou pour organiser une visite, n'hésitez pas à nous contacter par téléphone au {c("contact", "phone", "03.20.16.09.15")} ou via notre <Link href="/contact" className="text-primary underline underline-offset-2">formulaire de contact</Link>.
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="acces" className="border border-[#e8e0d8] rounded-sm px-6">
-              <AccordionTrigger className="font-serif text-base font-semibold text-[#2c2c2c] hover:no-underline py-5" data-testid="faq-trigger-acces">
-                L'espace est-il accessible depuis Seclin, Lesquin, Faches-Thumesnil ou Wattignies ?
-              </AccordionTrigger>
-              <AccordionContent className="text-[#666] leading-relaxed pb-5">
-                Absolument. Situé à Vendeville, Maison Beauxlieux est à quelques minutes en voiture de Seclin, Lesquin, Faches-Thumesnil et Wattignies. Son emplacement central dans la métropole lilloise en fait un lieu facilement accessible pour tous les professionnels de la région.
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </div>
-      </section>
+      <PageFaq />
 
       <section className="relative h-[400px] overflow-hidden" data-testid="section-cta">
         <div className="absolute inset-0">
-          <img
+          <OptimizedImage
             src={img("section-accueil", "/images/section-accueil.png")}
             alt="Contacter Maison Beauxlieux — coworking beauté Vendeville"
             className="h-full w-full object-cover"

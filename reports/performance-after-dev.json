@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-05T19:27:44.257Z",
+  "viewport": "390×844",
+  "runs": 1,
+  "cache": "disabled",
+  "throttling": "none",
+  "measurements": [
+    {
+      "url": "https://67db46ae-cd28-4279-b43b-37b607429427-00-1lyi3sth8c7do.worf.replit.dev/",
+      "title": "Coworking beauté et formations près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/",
+      "h1": "Coworking & Formation",
+      "lcpMs": 1280,
+      "cls": 0,
+      "ttfbMs": 346.20000000018626,
+      "htmlBytes": 117969
+    },
+    {
+      "url": "https://67db46ae-cd28-4279-b43b-37b607429427-00-1lyi3sth8c7do.worf.replit.dev/espaces",
+      "title": "Location de cabines beauté près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/espaces",
+      "h1": "Cabines beauté près de Lille",
+      "lcpMs": 1100,
+      "cls": 0,
+      "ttfbMs": 42.299999999813735,
+      "htmlBytes": 137941
+    },
+    {
+      "url": "https://67db46ae-cd28-4279-b43b-37b607429427-00-1lyi3sth8c7do.worf.replit.dev/formations",
+      "title": "Formations esthétiques près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/formations",
+      "h1": "Formations esthétiques près de Lille",
+      "lcpMs": 1060,
+      "cls": 0,
+      "ttfbMs": 54.59999999962747,
+      "htmlBytes": 165613
+    }
+  ],
+  "limitations": "Mesures de laboratoire ponctuelles, pas CrUX. Avant : site publié. Après : développement Vite, pas une comparaison des versions de production. INP non mesuré."
+}
