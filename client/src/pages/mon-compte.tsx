@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
+import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -709,8 +710,8 @@ export default function MonCompte() {
               <CardContent className="py-12 text-center">
                 <CalendarDays className="mx-auto h-10 w-10 text-muted-foreground/40 mb-3" />
                 <p className="text-muted-foreground mb-4">Aucune réservation à venir</p>
-                <Link href="/reservation">
-                  <Button variant="outline" data-testid="button-book-new">Faire une réservation</Button>
+                <Link href={bookingHref()}>
+                  <Button variant="outline" data-testid="button-book-new">{bookingLabel("Faire une réservation")}</Button>
                 </Link>
               </CardContent>
             </Card>
@@ -816,8 +817,8 @@ export default function MonCompte() {
               <CardContent className="py-12 text-center">
                 <Clock className="mx-auto h-10 w-10 text-muted-foreground/40 mb-3" />
                 <p className="text-muted-foreground mb-4">Aucun forfait horaire actif</p>
-                <Link href="/reservation">
-                  <Button variant="outline" data-testid="button-buy-forfait">Acheter un forfait</Button>
+                <Link href={bookingHref()}>
+                  <Button variant="outline" data-testid="button-buy-forfait">{bookingLabel("Acheter un forfait")}</Button>
                 </Link>
               </CardContent>
             </Card>

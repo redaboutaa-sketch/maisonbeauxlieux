@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
+import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { LaunchOfferModal } from "@/components/launch-offer-modal";
 import { useSiteContent } from "@/lib/site-content";
@@ -61,7 +62,7 @@ export default function Home() {
                 data-testid="button-hero-reserve"
                 onClick={() => setShowOffer(true)}
               >
-                Réserver Un Espace
+                {bookingLabel("Réserver Un Espace", "Découvrir nos offres")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
               <Link href="/formations">
@@ -142,13 +143,13 @@ export default function Home() {
             ))}
           </div>
           <div className="mt-16 text-center">
-            <Link href="/reservation">
+            <Link href={bookingHref()}>
               <Button
                 size="lg"
                 className="uppercase tracking-widest text-xs"
                 data-testid="button-features-reserve"
               >
-                Réserver
+                {bookingLabel("Réserver")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
@@ -278,14 +279,14 @@ export default function Home() {
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/reservation">
+              <Link href={bookingHref()}>
                 <Button
                   variant="outline"
                   size="lg"
                   className="border-white/60 text-white no-default-hover-elevate hover:bg-white/10 uppercase tracking-widest text-xs"
                   data-testid="button-cta-reserve"
                 >
-                  Réserver
+                  {bookingLabel("Réserver")}
                 </Button>
               </Link>
             </div>

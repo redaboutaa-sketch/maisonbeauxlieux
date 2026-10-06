@@ -8,8 +8,7 @@ import { sendPasswordResetEmail } from "./email";
 import { storage } from "./storage";
 import { insertContactMessageSchema, registerSchema, loginSchema } from "@shared/schema";
 import { z } from "zod";
-import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
-import { WebhookHandlers } from "./webhookHandlers";
+import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "../shared/payment-policy";
 
 declare module "express-session" {
   interface SessionData {
@@ -47,6 +46,19 @@ export async function registerRoutes(
     }
     next();
   }
+
+  function requireOnlinePayments(_req: any, res: any, next: any) {
+    if (!ONLINE_PAYMENTS_ENABLED) {
+      return res.status(503).set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }).json({
+        code: "ONLINE_PAYMENTS_DISABLED",
+        message: PAYMENTS_UNAVAILABLE_MESSAGE,
+      });
+    }
+    next();
+  }
+
+  // Reject payment/webhook requests before any credential access or data writes.
+  app.use(["/api/payments", "/api/stripe"], requireOnlinePayments);
 
   async function requireAdmin(req: any, res: any, next: any) {
     if (!req.session.userId) {
@@ -213,7 +225,7 @@ export async function registerRoutes(
     res.json(result);
   });
 
-  app.post("/api/bookings", requireAuth, async (req, res) => {
+  app.post("/api/bookings", requireOnlinePayments, requireAuth, async (req, res) => {
     try {
       const { bookingType, spaceId, trainingSessionId, date, startTime, endTime, amount, notes } = req.body;
 
@@ -568,6 +580,7 @@ export async function registerRoutes(
     const sig = Array.isArray(signature) ? signature[0] : signature;
     const rawBody = req.rawBody as Buffer;
     try {
+      const { WebhookHandlers } = await import("./webhookHandlers");
       await WebhookHandlers.processWebhook(rawBody, sig);
     } catch (err: any) {
       console.error("Webhook processing error:", err.message);
@@ -578,6 +591,7 @@ export async function registerRoutes(
   // — Payment routes —
   app.get("/api/payments/publishable-key", async (_req, res) => {
     try {
+      const { getStripePublishableKey } = await import("./stripeClient");
       const key = await getStripePublishableKey();
       res.json({ key });
     } catch (err: any) {
@@ -650,6 +664,7 @@ export async function registerRoutes(
         lineDescription = "Solde restant à régler";
       }
 
+      const { getUncachableStripeClient } = await import("./stripeClient");
       const stripe = await getUncachableStripeClient();
       const baseUrl = `${req.protocol}://${req.get("host")}`;
 
@@ -691,6 +706,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Réservation introuvable" });
       }
 
+      const { getUncachableStripeClient } = await import("./stripeClient");
       const stripe = await getUncachableStripeClient();
       const session = await stripe.checkout.sessions.retrieve(sessionId);
 

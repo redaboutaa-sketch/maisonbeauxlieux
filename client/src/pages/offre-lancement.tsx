@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Gift, Users, GraduationCap, CheckCircle2 } from "lucide-react";
 
@@ -180,9 +181,9 @@ export default function OffreLancement() {
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/reservation">
+              <Link href={bookingHref()}>
                 <Button variant="outline" className="uppercase tracking-widest text-xs px-10" size="lg" data-testid="button-offre-reserver">
-                  Réserver un espace
+                  {bookingLabel("Réserver un espace")}
                 </Button>
               </Link>
             </div>

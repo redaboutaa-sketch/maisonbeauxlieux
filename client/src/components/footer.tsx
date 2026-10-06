@@ -1,3 +1,4 @@
+import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 import { Link } from "wouter";
 import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
 import { SiInstagram, SiTiktok, SiSnapchat, SiFacebook } from "react-icons/si";
@@ -45,7 +46,7 @@ export function Footer() {
                 { href: "/espaces", label: "Nos espaces" },
                 { href: "/formations", label: "Formations" },
                 { href: "/tarifs", label: "Tarifs" },
-                { href: "/reservation", label: "Réserver" },
+                ...(ONLINE_PAYMENTS_ENABLED ? [{ href: "/reservation", label: "Réserver" }] : []),
                 { href: "/a-propos", label: "À propos" },
                 { href: "/contact", label: "Contact" },
               ].map((l) => (

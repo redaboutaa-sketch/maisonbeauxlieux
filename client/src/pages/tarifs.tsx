@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
+import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
@@ -132,9 +133,9 @@ export default function Tarifs() {
                 ))}
               </div>
               <div className="mt-8 flex gap-3 flex-wrap">
-                <Link href="/reservation">
+                <Link href={bookingHref()}>
                   <Button className="uppercase tracking-widest text-xs" data-testid="button-prestation-reserve">
-                    Réserver un espace
+                    {bookingLabel("Réserver un espace")}
                     <ArrowRight className="ml-2 h-3.5 w-3.5" />
                   </Button>
                 </Link>

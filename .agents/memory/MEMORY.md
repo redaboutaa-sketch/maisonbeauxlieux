@@ -2,3 +2,4 @@
 - [Chemins Express et SSR](express-ssr-paths.md) — classifier une page depuis son URL originale, pas le chemin amputé par un middleware monté.
 - [Prudence certification et financement](training-claims.md) — certificat d’organisme et tarif de financement ne prouvent pas l’éligibilité d’une formation.
 - [Indexation et prévisualisation](seo-verification.md) — distinguer la directive de l’application des en-têtes noindex de l’environnement de test.
+- [Publication sans paiement](payment-rollout.md) — suspension volontaire pour publier le SEO ; réactivation uniquement après validation de Stripe Live.

@@ -3,7 +3,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { seed } from "./seed";
-import { getStripeSync } from "./stripeClient";
+import { ONLINE_PAYMENTS_ENABLED } from "../shared/payment-policy";
 import { registerSeoRoutes } from "./seo";
 
 const app = express();
@@ -66,7 +66,12 @@ app.use((req, res, next) => {
 });
 
 async function initStripe() {
+  if (!ONLINE_PAYMENTS_ENABLED) {
+    log("Catalogue mode: online payments disabled; Stripe initialization skipped");
+    return;
+  }
   try {
+    const { getStripeSync } = await import("./stripeClient");
     const { runMigrations } = await import('stripe-replit-sync');
     await runMigrations({ databaseUrl: process.env.DATABASE_URL! });
     const sync = await getStripeSync();

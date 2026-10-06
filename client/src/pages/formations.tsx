@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
+import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, Clock, Info, CalendarDays } from "lucide-react";
@@ -64,13 +65,13 @@ function TrainingCard({ training }: { training: Training }) {
               Programme
             </Button>
           </Link>
-          <Link href={`/reservation?type=formation&trainingId=${training.id}`}>
+          <Link href={bookingHref(`/reservation?type=formation&trainingId=${training.id}`)}>
             <Button
               size="sm"
               className="uppercase tracking-widest text-[10px]"
               data-testid={`button-training-reserve-${training.id}`}
             >
-              S'inscrire
+              {bookingLabel("S'inscrire", "Se renseigner")}
               <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </Link>
@@ -308,9 +309,9 @@ export default function Formations() {
             </div>
 
             <div className="mt-8 text-center">
-              <Link href="/reservation">
+              <Link href={bookingHref()}>
                 <Button className="uppercase tracking-widest text-xs px-8" data-testid="button-calendar-reserve">
-                  S'inscrire à une session
+                  {bookingLabel("S'inscrire à une session", "Se renseigner sur les sessions")}
                   <ArrowRight className="ml-2 h-3.5 w-3.5" />
                 </Button>
               </Link>

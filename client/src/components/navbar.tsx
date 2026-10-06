@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User } from "lucide-react";
@@ -105,7 +106,7 @@ export function Navbar() {
               </Button>
             </Link>
           )}
-          <Link href="/reservation">
+          <Link href={bookingHref()}>
             <Button
               size="sm"
               className={`text-xs uppercase tracking-widest ${
@@ -115,7 +116,7 @@ export function Navbar() {
               }`}
               data-testid="button-reserve-nav"
             >
-              Réserver
+              {bookingLabel("Réserver", "Contact")}
             </Button>
           </Link>
         </div>
@@ -162,9 +163,9 @@ export function Navbar() {
                 </Link>
               )}
               <div className="px-5 pt-3">
-                <Link href="/reservation" onClick={() => setOpen(false)}>
+                <Link href={bookingHref()} onClick={() => setOpen(false)}>
                   <Button className="w-full uppercase tracking-widest text-xs" data-testid="button-reserve-mobile">
-                    Réserver
+                    {bookingLabel("Réserver", "Contact")}
                   </Button>
                 </Link>
               </div>

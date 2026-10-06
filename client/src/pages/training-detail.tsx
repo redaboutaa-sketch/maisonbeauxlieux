@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
+import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -148,9 +149,9 @@ export default function TrainingDetail() {
                     </div>
                   )}
 
-                  <Link href={`/reservation?type=formation&trainingId=${training?.id}`}>
+                  <Link href={bookingHref(`/reservation?type=formation&trainingId=${training?.id}`)}>
                     <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-training">
-                      S'inscrire à cette formation
+                      {bookingLabel("S'inscrire à cette formation", "Se renseigner sur cette formation")}
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />
                     </Button>
                   </Link>

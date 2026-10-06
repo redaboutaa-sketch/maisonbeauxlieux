@@ -2,6 +2,8 @@
 
 Audit et implémentation du 5 octobre 2026. Site concerné : https://maisonbeauxlieux.com/. Les corrections sont dans le projet, pas encore publiées.
 
+**Mise à jour du 6 octobre 2026 :** le propriétaire a choisi une publication temporaire sans paiement pour ne pas attendre Stripe Live. Les réservations payantes et paiements en ligne sont suspendus ; les actions dirigent vers Contact, les données et les historiques sont conservés. Le mode catalogue passe 461 vérifications HTTP/SSR sur 24 pages publiques et 37 liens/assets, ainsi que les tests navigateur. Voir `reports/PUBLICATION_SANS_PAIEMENT.md` pour l’action de déconnexion de l’intégration avant republication. Le bilan et les mesures du 5 octobre ci-dessous constituent le relevé initial, avant cette suspension volontaire.
+
 ## Bilan de livraison
 
 Le rendu public utilise désormais les composants React existants côté serveur, avec hydratation dans le navigateur. Aucun changement de framework, d’URL commerciale, de base de données ou de prestataire de paiement. Les tarifs et le catalogue sont lus depuis les données actuelles, sans catalogue statique séparé.

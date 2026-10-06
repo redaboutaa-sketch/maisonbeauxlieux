@@ -3,6 +3,7 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, pageSeo } from "../shared/seo";
+import { ONLINE_PAYMENTS_ENABLED } from "../shared/payment-policy";
 import type { SiteContent, Space, Training } from "../shared/schema";
 
 const origin = process.argv[2] || `https://${process.env.REPLIT_DEV_DOMAIN}`;
@@ -94,7 +95,18 @@ for (const href of links) {
 for (const route of ["/api/admin/planning", "/api/bookings/my", "/api/documents"]) {
   check((await request(route)).status === 401, `${route} : authentification requise`);
 }
-check((await request("/api/bookings", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status === 401, "Réservation impossible sans authentification");
+check((await request("/api/bookings", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status === (ONLINE_PAYMENTS_ENABLED ? 401 : 503), ONLINE_PAYMENTS_ENABLED ? "Réservation impossible sans authentification" : "Nouvelle réservation désactivée en mode catalogue");
+if (!ONLINE_PAYMENTS_ENABLED) {
+  for (const [route, method] of [
+    ["/api/payments/publishable-key", "GET"],
+    ["/api/payments/create-checkout", "POST"],
+    ["/api/payments/verify", "POST"],
+    ["/api/stripe/webhook", "POST"],
+  ]) {
+    const res = await request(route, { method, ...(method === "POST" ? { headers: { "Content-Type": "application/json" }, body: "{}" } : {}) });
+    check(res.status === 503 && (await res.json()).code === "ONLINE_PAYMENTS_DISABLED", `${route} : désactivé sans appel Stripe`);
+  }
+}
 check((await request("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status === 400, "Formulaire contact invalide rejeté sans création de message");
 const robots = await (await request("/robots.txt")).text();
 check(robots.includes("User-agent: Googlebot") && robots.includes("User-agent: Bingbot") && robots.includes("User-agent: OAI-SearchBot"), "Robots : accès de recherche explicite");

@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-05T19:21:40.323Z",
+  "date": "2026-10-06T15:15:09.142Z",
   "origin": "https://67db46ae-cd28-4279-b43b-37b607429427-00-1lyi3sth8c7do.worf.replit.dev",
   "snapshots": [
     {
@@ -28,19 +28,31 @@
     },
     {
       "label": "Fiche formation après navigation",
-      "path": "/formations/lissage-bresilien-botox-capillaire",
-      "title": "Formation Lissage brésilien & Soin Botox Capillaire près de Lille | Maison Beauxlieux",
-      "canonical": "https://maisonbeauxlieux.com/formations/lissage-bresilien-botox-capillaire",
+      "path": "/formations/maderotherapie-visage-corps",
+      "title": "Formation Madérothérapie visage et corps près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/formations/maderotherapie-visage-corps",
       "h1": [
-        "Lissage brésilien & Soin Botox Capillaire"
+        "Madérothérapie visage et corps"
       ],
       "schemas": 1,
       "width": 780,
       "scrollWidth": 765
     },
     {
-      "label": "Lien d’inscription intact, aucune réservation ni transaction effectuée",
+      "label": "Mode catalogue : demande de formation vers Contact",
+      "path": "/contact"
+    },
+    {
+      "label": "Mode catalogue : /reservation?type=formation&trainingId=1 sans formulaire ni paiement",
       "path": "/reservation"
+    },
+    {
+      "label": "Mode catalogue : /paiement?bookingId=1 sans formulaire ni paiement",
+      "path": "/paiement"
+    },
+    {
+      "label": "Mode catalogue : /paiement-succes?bookingId=1&session_id=test sans formulaire ni paiement",
+      "path": "/paiement-succes"
     },
     {
       "label": "Contact : validation client du formulaire vide, sans envoi de message",
@@ -96,6 +108,7 @@
     }
   ],
   "hydrationErrors": [],
+  "renderWarnings": [],
   "errors": [],
   "limitations": "Navigateur anonyme. Pas de paiement, de réservation enregistrée ni de vérification des écrans signés."
 }

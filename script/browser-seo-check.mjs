@@ -22,6 +22,7 @@ try {
   const pending = new Map();
   const errors = [];
   const hydrationErrors = [];
+   const renderWarnings = [];
   let id = 0;
   socket.on("message", raw => {
     const message = JSON.parse(raw.toString());
@@ -34,6 +35,7 @@ try {
     if (message.method === "Runtime.consoleAPICalled") {
       const text = message.params.args.map(a => a.value ?? a.description ?? "").join(" ");
       if (/hydration failed|did not match|server HTML was replaced|error #4(18|23|25)/i.test(text)) hydrationErrors.push(text);
+       if (/Encountered two children with the same key|Invalid hook call/i.test(text)) renderWarnings.push(text);
     }
   });
   const command = (method, params = {}) => new Promise((resolve, reject) => {
@@ -115,10 +117,20 @@ try {
   assert.equal(detail.h1.length, 1);
   await evaluate(`document.querySelector('details summary').click()`);
   assert.ok(await evaluate(`document.querySelector('details').open`), "FAQ utilisable");
-  await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').click()`);
-  await waitFor(`location.pathname === '/reservation' || location.pathname === '/connexion'`);
+   const signupHref = await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').closest('a').getAttribute('href')`);
+   const catalogueMode = signupHref === "/contact";
+   await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').click()`);
+   await waitFor(catalogueMode ? `location.pathname === '/contact'` : `location.pathname === '/reservation' || location.pathname === '/connexion'`);
   await pause(1000);
-  snapshots.push({ label: "Lien d’inscription intact, aucune réservation ni transaction effectuée", path: await evaluate("location.pathname") });
+   snapshots.push({ label: catalogueMode ? "Mode catalogue : demande de formation vers Contact" : "Lien d’inscription intact, aucune réservation ni transaction effectuée", path: await evaluate("location.pathname") });
+   if (catalogueMode) {
+     for (const route of ["/reservation?type=formation&trainingId=1", "/paiement?bookingId=1", "/paiement-succes?bookingId=1&session_id=test"]) {
+       await command("Page.navigate", { url: `${origin}${route}` });
+       await waitFor(`document.readyState === 'complete' && !!document.querySelector('[data-testid="online-booking-unavailable"]')`);
+       assert.equal(await evaluate(`document.querySelectorAll('form, [data-testid="button-proceed-payment"]').length`), 0);
+       snapshots.push({ label: `Mode catalogue : ${route} sans formulaire ni paiement`, path: await evaluate("location.pathname") });
+     }
+   }
 
   await command("Page.navigate", { url: `${origin}/contact` });
   await waitFor(`!!document.querySelector('form button[type="submit"]')`);
@@ -136,9 +148,10 @@ try {
     assert.equal((await inspect(`Mobile ${route}`)).h1.length, 1);
   }
   assert.deepEqual(hydrationErrors, [], "Aucune erreur d’hydratation");
+   assert.deepEqual(renderWarnings, [], "Aucun avertissement de clés dupliquées ou de hooks");
   assert.deepEqual(errors, [], "Aucune exception JavaScript");
   await mkdir("reports", { recursive: true });
-  await writeFile("reports/browser-checks.json", JSON.stringify({ date: new Date().toISOString(), origin, snapshots, hydrationErrors, errors, limitations: "Navigateur anonyme. Pas de paiement, de réservation enregistrée ni de vérification des écrans signés." }, null, 2));
+   await writeFile("reports/browser-checks.json", JSON.stringify({ date: new Date().toISOString(), origin, snapshots, hydrationErrors, renderWarnings, errors, limitations: "Navigateur anonyme. Pas de paiement, de réservation enregistrée ni de vérification des écrans signés." }, null, 2));
   console.log("Contrôles navigateur réussis : hydratation, navigation/metadonnées, FAQ, lien d’inscription, validation contact, mobile. Aucun envoi ni paiement.");
   }
 } finally {
