@@ -1,6 +1,6 @@
 {
-  "date": "2026-10-06T15:15:09.142Z",
-  "origin": "https://67db46ae-cd28-4279-b43b-37b607429427-00-1lyi3sth8c7do.worf.replit.dev",
+  "date": "2026-10-06T15:59:53.720Z",
+  "origin": "https://maisonbeauxlieux.com",
   "snapshots": [
     {
       "label": "Espaces après hydratation",
@@ -28,11 +28,11 @@
     },
     {
       "label": "Fiche formation après navigation",
-      "path": "/formations/maderotherapie-visage-corps",
-      "title": "Formation Madérothérapie visage et corps près de Lille | Maison Beauxlieux",
-      "canonical": "https://maisonbeauxlieux.com/formations/maderotherapie-visage-corps",
+      "path": "/formations/lissage-bresilien-botox-capillaire",
+      "title": "Formation Lissage brésilien & Soin Botox Capillaire près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/formations/lissage-bresilien-botox-capillaire",
       "h1": [
-        "Madérothérapie visage et corps"
+        "Lissage brésilien & Soin Botox Capillaire"
       ],
       "schemas": 1,
       "width": 780,
