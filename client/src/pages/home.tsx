@@ -52,14 +52,6 @@ export default function Home() {
               {c("accueil", "hero_subtitle", "Beauté & Bien-être")}
             </p>
             <div className="mt-10 flex flex-wrap justify-center gap-4">
-              <Link href="/espaces"><Button
-                size="lg"
-                className="bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90 uppercase tracking-widest text-xs"
-                data-testid="button-hero-reserve"
-              >
-                {c("accueil", "hero_primary_cta", "Découvrez Nos Espaces")}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button></Link>
               <Link href="/formations">
                 <Button
                   variant="outline"
@@ -70,6 +62,14 @@ export default function Home() {
                   Découvrir nos formations
                 </Button>
               </Link>
+              <Link href="/espaces"><Button
+                size="lg"
+                className="bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90 uppercase tracking-widest text-xs"
+                data-testid="button-hero-reserve"
+              >
+                {c("accueil", "hero_primary_cta", "Découvrez Nos Espaces")}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button></Link>
             </div>
           </div>
         </div>
