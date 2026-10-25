@@ -816,12 +816,21 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "ID invalide" });
-      const { title, description, duration, audience, price, cpfPrice, program } = req.body;
+      const { title, description, duration, audience, price, cpfPrice, program, priceOptions, kitIncluded } = req.body;
+      const pricing = z.object({
+        priceOptions: z.array(z.object({
+          label: z.string().trim().min(1).max(100),
+          price: z.string().regex(/^\d+(\.\d{1,2})?$/),
+        })).max(6).optional(),
+        kitIncluded: z.boolean().optional(),
+      }).safeParse({ priceOptions, kitIncluded });
+      if (!pricing.success) return res.status(400).json({ message: "Forfaits ou kit invalides" });
       const updated = await storage.updateTraining(id, {
         title, description, duration, audience,
         price: price != null && price !== "" ? String(price) : undefined,
         cpfPrice: cpfPrice != null && cpfPrice !== "" ? String(cpfPrice) : null,
         program: Array.isArray(program) ? program : [],
+        ...pricing.data,
       });
       res.json(updated);
     } catch (err: any) {

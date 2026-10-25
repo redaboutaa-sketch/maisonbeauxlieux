@@ -43,7 +43,7 @@ export function Footer() {
             <h4 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">Navigation</h4>
             <ul className="mt-5 space-y-3">
               {[
-                { href: "/espaces", label: "Nos espaces" },
+                { href: "/espaces", label: "Espaces Coworking" },
                 { href: "/formations", label: "Formations" },
                 { href: "/tarifs", label: "Tarifs" },
                 ...(ONLINE_PAYMENTS_ENABLED ? [{ href: "/reservation", label: "Réserver" }] : []),

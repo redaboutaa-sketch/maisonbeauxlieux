@@ -9,7 +9,7 @@ import logoMbl from "@assets/image_1776263779059.png";
 
 const navLinks = [
   { href: "/", label: "Accueil" },
-  { href: "/espaces", label: "Nos espaces" },
+  { href: "/espaces", label: "Espaces Coworking" },
   { href: "/formations", label: "Formations" },
   { href: "/tarifs", label: "Tarifs" },
   { href: "/offre-lancement", label: "Offre de lancement" },

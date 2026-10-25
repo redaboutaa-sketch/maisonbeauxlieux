@@ -9,6 +9,7 @@ import { fr } from "date-fns/locale";
 import type { Training, TrainingSession } from "@shared/schema";
 import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
+import { TrainingPrice } from "@/components/training-price";
 
 function TrainingCard({ training }: { training: Training }) {
   return (
@@ -46,7 +47,7 @@ function TrainingCard({ training }: { training: Training }) {
               Fonds propres
             </p>
             <p className="font-bold text-[#2c2c2c] text-xl leading-none" data-testid={`text-training-price-fp-${training.id}`}>
-              {Number(training.price).toLocaleString("fr-FR")} €
+              <TrainingPrice training={training} />
             </p>
           </div>
           <Link href="/contact" className="bg-primary/5 border border-primary/15 p-4 text-center text-xs text-primary flex items-center justify-center">

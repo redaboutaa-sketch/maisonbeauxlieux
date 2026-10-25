@@ -1,3 +1,4 @@
+import { TrainingPrice } from "@/components/training-price";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { bookingHref, bookingLabel } from "@shared/payment-policy";
@@ -121,7 +122,7 @@ export default function TrainingDetail() {
                       <div>
                         <p className="text-xs uppercase tracking-wider text-[#888] font-medium">Fonds propres</p>
                       </div>
-                      <span className="text-xl font-bold text-[#2c2c2c]">{Number(training.price).toLocaleString("fr-FR")} €</span>
+                      <span className="text-xl font-bold text-[#2c2c2c] text-right"><TrainingPrice training={training} /></span>
                     </div>
                     <p className="text-xs text-[#888] leading-relaxed">
                       Pour un projet de financement, <Link href="/contact" className="text-primary underline">demandez un devis et une confirmation d’éligibilité</Link> pour cette formation et votre situation.

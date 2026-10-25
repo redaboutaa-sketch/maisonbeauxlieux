@@ -60,9 +60,16 @@ export const trainings = pgTable("trainings", {
   program: text("program").array(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
   cpfPrice: decimal("cpf_price", { precision: 10, scale: 2 }),
+  priceOptions: jsonb("price_options").$type<{ label: string; price: string }[]>().notNull().default([]),
+  kitIncluded: boolean("kit_included").notNull().default(false),
   imageUrl: text("image_url"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const appContentUpdates = pgTable("app_content_updates", {
+  id: text("id").primaryKey(),
+  appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const trainingSessions = pgTable("training_sessions", {
@@ -167,7 +174,9 @@ export const insertForfaitSlotSchema = createInsertSchema(forfaitSlots).omit({ c
 
 export const insertUserSchema = createInsertSchema(users).omit({ createdAt: true });
 export const insertSpaceSchema = createInsertSchema(spaces).omit({ createdAt: true });
-export const insertTrainingSchema = createInsertSchema(trainings).omit({ createdAt: true });
+export const insertTrainingSchema = createInsertSchema(trainings, {
+  priceOptions: z.array(z.object({ label: z.string(), price: z.string() })).optional(),
+}).omit({ createdAt: true });
 export const insertTrainingSessionSchema = createInsertSchema(trainingSessions).omit({ createdAt: true });
 export const insertBookingSchema = createInsertSchema(bookings).omit({ createdAt: true });
 export const insertContactMessageSchema = createInsertSchema(contactMessages).omit({ createdAt: true });

@@ -1,4 +1,5 @@
 import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "./payment-policy";
+import { trainingPriceLabel, trainingPriceOptions } from "./training-pricing";
 import type { SiteContent, Space, Training } from "./schema";
 import { optimizedImageSource } from "./images";
 
@@ -122,7 +123,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
     const duration = t.duration && t.duration !== "À définir" ? ` La durée publiée est de ${t.duration}.` : "";
     return [
       { question: `À qui s’adresse la formation ${t.title} ?`, answer: `Le public indiqué est : ${t.audience}.${duration} Contactez l’équipe pour confirmer les prérequis avant de vous inscrire.` },
-      { question: "Quel est le tarif de cette formation ?", answer: `Le tarif en fonds propres publié est de ${Number(t.price).toLocaleString("fr-FR")} €. Consultez les sessions disponibles et demandez confirmation des conditions d’inscription et d’un éventuel financement.` },
+      { question: "Quel est le tarif de cette formation ?", answer: `Le tarif en fonds propres publié est de ${trainingPriceLabel(t)}${t.priceOptions?.length ? " (deux forfaits possibles)" : ""}.${t.kitIncluded ? " Le kit de démarrage est offert." : ""} Consultez les sessions disponibles et demandez confirmation des conditions d’inscription et d’un éventuel financement.` },
     ];
   }
   return [];
@@ -193,7 +194,9 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       description: training.description, url: canonical,
       audience: { "@type": "EducationalAudience", educationalRole: training.audience },
       ...(training.program?.length ? { teaches: training.program } : {}),
-      offers: { "@type": "Offer", name: "Fonds propres", price: training.price, priceCurrency: "EUR", url: canonical },
+      offers: training.priceOptions?.length
+        ? trainingPriceOptions(training).map(option => ({ "@type": "Offer", name: option.label, price: option.price, priceCurrency: "EUR", url: canonical }))
+        : { "@type": "Offer", name: "Fonds propres", price: training.price, priceCurrency: "EUR", url: canonical },
     });
     if (faq.length) graph.push({
       "@type": "FAQPage", "@id": `${canonical}#faq`,

@@ -1,6 +1,6 @@
 {
-  "date": "2026-10-06T15:59:53.720Z",
-  "origin": "https://maisonbeauxlieux.com",
+  "date": "2026-10-25T16:26:17.193Z",
+  "origin": "https://67db46ae-cd28-4279-b43b-37b607429427-00-1lyi3sth8c7do.worf.replit.dev",
   "snapshots": [
     {
       "label": "Espaces après hydratation",
@@ -28,11 +28,11 @@
     },
     {
       "label": "Fiche formation après navigation",
-      "path": "/formations/lissage-bresilien-botox-capillaire",
-      "title": "Formation Lissage brésilien & Soin Botox Capillaire près de Lille | Maison Beauxlieux",
-      "canonical": "https://maisonbeauxlieux.com/formations/lissage-bresilien-botox-capillaire",
+      "path": "/formations/extensions-de-cils",
+      "title": "Formation Extensions de cils près de Lille | Maison Beauxlieux",
+      "canonical": "https://maisonbeauxlieux.com/formations/extensions-de-cils",
       "h1": [
-        "Lissage brésilien & Soin Botox Capillaire"
+        "Extensions de cils"
       ],
       "schemas": 1,
       "width": 780,
@@ -64,7 +64,7 @@
       "title": "Coworking beauté et formations près de Lille | Maison Beauxlieux",
       "canonical": "https://maisonbeauxlieux.com/",
       "h1": [
-        "Coworking & Formation"
+        "Centre de Formation"
       ],
       "schemas": 1,
       "width": 390,

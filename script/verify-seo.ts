@@ -123,10 +123,14 @@ if (spaces.length) {
   check(pageSeo(`/espaces/${changed.slug}`, { content, space: changed }).title.includes(changed.name), "Métadonnées espace synchronisées avec le nom réel");
 }
 if (trainings.length) {
-  const changed = { ...trainings[0], price: "8765.43", title: "Vérification formation non persistée" };
+  const changed = { ...trainings[0], price: "8765.43", priceOptions: [], title: "Vérification formation non persistée" };
   const output = renderer.renderPage(`/formations/${changed.slug}`, [...baseQueries, { queryKey: ["/api/trainings", changed.slug], data: changed }, { queryKey: ["/api/trainings", changed.slug, "sessions"], data: [] }]);
   check(decode(output.html).includes(Number(changed.price).toLocaleString("fr-FR")), "Production SSR : prix de formation mis à jour");
   check(pageSeo(`/formations/${changed.slug}`, { content, training: changed }).title.includes(changed.title), "Métadonnées formation synchronisées");
+  const variants = { ...changed, priceOptions: [{ label: "Forfait 1", price: "690.00" }, { label: "Forfait 2", price: "850.00" }] };
+  const variantOutput = renderer.renderPage(`/formations/${changed.slug}`, [...baseQueries, { queryKey: ["/api/trainings", changed.slug], data: variants }, { queryKey: ["/api/trainings", changed.slug, "sessions"], data: [] }]);
+  check(decode(variantOutput.html).includes("850") && decode(variantOutput.html).includes("Deux forfaits possibles"), "Production SSR : les deux forfaits sont affichés");
+  check(JSON.stringify(pageSeo(`/formations/${changed.slug}`, { content, training: variants })).includes('"850.00"'), "SEO : le deuxième forfait est présent dans les offres");
 }
 const changedContent = content.filter(item => !(item.section === "accueil" && item.key === "hero_title"));
 changedContent.push({ section: "accueil", key: "hero_title", value: "Vérification CMS non persistée" } as SiteContent);

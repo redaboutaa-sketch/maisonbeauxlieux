@@ -7,6 +7,7 @@ import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
 import type { Training, Space } from "@shared/schema";
 import { useSiteContent } from "@/lib/site-content";
 import { OptimizedImage } from "@/components/optimized-image";
+import { TrainingPrice } from "@/components/training-price";
 
 function fmt(val: string | null | undefined) {
   if (!val) return "—";
@@ -250,7 +251,7 @@ export default function Tarifs() {
                     </div>
                     <div className="md:col-span-2 md:text-right mt-2 md:mt-0 flex items-center gap-3 md:block">
                       <span className="text-xs text-[#999] md:hidden">Fonds propres :</span>
-                      <span className="font-bold text-[#2c2c2c]">{Number(training.price).toLocaleString("fr-FR")} €</span>
+                      <span className="font-bold text-[#2c2c2c]"><TrainingPrice training={training} /></span>
                     </div>
                     <div className="md:col-span-2 md:text-right mt-1 md:mt-0 flex items-center gap-3 md:block">
                       <Link href="/contact" className="text-xs text-primary underline underline-offset-2">Demander un devis</Link>

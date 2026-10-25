@@ -3,8 +3,20 @@ import { sql } from "drizzle-orm";
 import { users, spaces, trainings, trainingSessions, bookings, siteContent } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import { applyOwnerContentUpdate } from "./owner-content-update";
 
 async function runMigrations() {
+  await db.execute(sql`
+    ALTER TABLE trainings
+      ADD COLUMN IF NOT EXISTS price_options JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS kit_included BOOLEAN NOT NULL DEFAULT false
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS app_content_updates (
+      id TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
   await db.execute(sql`
     ALTER TABLE spaces
       ADD COLUMN IF NOT EXISTS price_10h DECIMAL(10,2),
@@ -31,7 +43,8 @@ async function seedSiteContent() {
   const existing = await db.select().from(siteContent);
   if (existing.length > 0) return;
   await db.insert(siteContent).values([
-    { section: "accueil", key: "hero_title",        label: "Titre hero",          value: "Coworking\n& Formation" },
+    { section: "accueil", key: "hero_title",        label: "Titre hero",          value: "Centre de Formation" },
+    { section: "accueil", key: "hero_primary_cta", label: "Bouton principal — libellé", value: "Découvrez Nos Espaces" },
     { section: "accueil", key: "hero_subtitle",     label: "Sous-titre hero",     value: "Beauté & Bien-être" },
     { section: "accueil", key: "welcome_heading",   label: "Titre qui sommes-nous", value: "Qui sommes nous ?" },
     { section: "accueil", key: "welcome_para1",     label: "Paragraphe accueil 1", value: "Bienvenue chez Maison Beauxlieux, votre havre de paix dédié à la beauté et au bien-être, situé au 21 Bis Rue de Faches à Vendeville, près de Lille." },
@@ -287,6 +300,7 @@ export async function seed() {
 
     await seedSiteContent();
     await seedTarifsSection();
+    await applyOwnerContentUpdate();
 
     return;
   }
@@ -787,5 +801,6 @@ export async function seed() {
 
   await seedSiteContent();
   await seedTarifsSection();
+  await applyOwnerContentUpdate();
   console.log("Database seeded successfully!");
 }

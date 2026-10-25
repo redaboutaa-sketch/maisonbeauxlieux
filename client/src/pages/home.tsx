@@ -1,8 +1,6 @@
-import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
-import { LaunchOfferModal } from "@/components/launch-offer-modal";
 import { useSiteContent } from "@/lib/site-content";
 import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
@@ -15,11 +13,9 @@ import {
 } from "lucide-react";
 
 export default function Home() {
-  const [showOffer, setShowOffer] = useState(false);
-  const [, navigate] = useLocation();
   const { c, img } = useSiteContent();
 
-  const heroTitleLines = c("accueil", "hero_title", "Coworking\n& Formation").split("\n");
+  const heroTitleLines = c("accueil", "hero_title", "Centre de Formation").split("\n");
 
   const features = [
     { title: c("accueil", "f1_title", "Locations flexibles"),  desc: c("accueil", "f1_desc", "À l'heure, la demi-journée ou la journée") },
@@ -56,15 +52,14 @@ export default function Home() {
               {c("accueil", "hero_subtitle", "Beauté & Bien-être")}
             </p>
             <div className="mt-10 flex flex-wrap justify-center gap-4">
-              <Button
+              <Link href="/espaces"><Button
                 size="lg"
                 className="bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90 uppercase tracking-widest text-xs"
                 data-testid="button-hero-reserve"
-                onClick={() => setShowOffer(true)}
               >
-                {bookingLabel("Réserver Un Espace", "Découvrir nos offres")}
+                {c("accueil", "hero_primary_cta", "Découvrez Nos Espaces")}
                 <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
+              </Button></Link>
               <Link href="/formations">
                 <Button
                   variant="outline"
@@ -293,7 +288,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <LaunchOfferModal open={showOffer} onClose={() => { setShowOffer(false); navigate("/espaces"); }} />
     </div>
   );
 }

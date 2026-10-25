@@ -459,9 +459,10 @@ export function AdminContentTab() {
           </CardHeader>
           <CardContent className="space-y-4">
             <FieldEditor section="accueil" fieldKey="hero_title" label="Titre principal" multiline rows={2}
-              fallback="Coworking\n& Formation" />
+              fallback="Centre de Formation" />
             <p className="text-xs text-muted-foreground -mt-1">Astuce : utilisez une nouvelle ligne pour couper le titre en deux.</p>
             <FieldEditor section="accueil" fieldKey="hero_subtitle" label="Sous-titre" fallback="Beauté & Bien-être" />
+            <FieldEditor section="accueil" fieldKey="hero_primary_cta" label="Libellé du bouton Espaces" fallback="Découvrez Nos Espaces" />
           </CardContent>
         </Card>
 
