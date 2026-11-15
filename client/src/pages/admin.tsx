@@ -13,9 +13,10 @@ import { useToast } from "@/hooks/use-toast";
 import {
   LayoutDashboard, Building2, GraduationCap, CalendarDays, Users, MessageSquare,
   TrendingUp, LogOut, CheckCircle2, XCircle, AlertTriangle, ChevronDown, ChevronUp,
-  UserCheck, Clock, BarChart3, PenLine, Settings2,
+  UserCheck, Clock, BarChart3, PenLine, Settings2, FileText,
 } from "lucide-react";
 import { AdminContentTab } from "@/components/admin-content-tab";
+import { AdminDocumentsTab } from "@/components/admin-documents-tab";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Space, Training, ContactMessage, User as UserType } from "@shared/schema";
@@ -738,6 +739,10 @@ export default function Admin() {
             <MessageSquare className="mr-1.5 h-4 w-4" />
             Messages ({messages.length})
           </TabsTrigger>
+          <TabsTrigger value="documents" data-testid="tab-admin-documents">
+            <FileText className="mr-1.5 h-4 w-4" />
+            Documents clients
+          </TabsTrigger>
           <TabsTrigger value="signatures" data-testid="tab-admin-signatures">
             <PenLine className="mr-1.5 h-4 w-4" />
             Signatures ({sigs.length})
@@ -925,6 +930,10 @@ export default function Admin() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="documents">
+          <AdminDocumentsTab />
         </TabsContent>
 
         <TabsContent value="signatures">

@@ -569,8 +569,40 @@ export async function registerRoutes(
   });
 
   app.get("/api/admin/documents", requireAdmin, async (_req, res) => {
-    const docs = await storage.getAllDocumentsWithUsers();
-    res.json(docs);
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const docs = await storage.getAllDocumentsWithUsers();
+      res.json(docs);
+    } catch {
+      res.status(500).json({ message: "Impossible de charger les documents" });
+    }
+  });
+
+  app.get("/api/admin/documents/:id/download", requireAdmin, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ message: "Identifiant de document invalide" });
+      }
+      const doc = await storage.getDocumentById(id);
+      if (!doc) {
+        return res.status(404).json({ message: "Document introuvable" });
+      }
+      const separator = doc.fileData.indexOf(",");
+      if (separator < 0) {
+        return res.status(500).json({ message: "Fichier illisible" });
+      }
+      const buffer = Buffer.from(doc.fileData.slice(separator + 1), "base64");
+      const filename = encodeURIComponent(doc.originalName).replace(/['()*]/g, c =>
+        `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+      res.setHeader("Content-Type", ALLOWED_MIME_TYPES.includes(doc.mimeType) ? doc.mimeType : "application/octet-stream");
+      res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${filename}`);
+      res.send(buffer);
+    } catch {
+      res.status(500).json({ message: "Impossible de télécharger le document" });
+    }
   });
 
   // — Stripe webhook (uses rawBody stored by express.json verify) —
