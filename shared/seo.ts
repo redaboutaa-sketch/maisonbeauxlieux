@@ -80,11 +80,13 @@ export const PRIVATE_PAGES: Record<string, string> = {
   "/admin": "Administration",
 };
 
+export const TRAINING_SESSION_DISPLAY_LIMIT = 4;
 export interface SeoData {
   content?: Pick<SiteContent, "section" | "key" | "value">[];
   space?: Space | null;
   training?: Training | null;
   trainings?: Training[];
+  sessions?: import("./agenda").PublicSession[];
 }
 
 export interface FaqAnswer {
@@ -210,9 +212,16 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
         "@type": "Offer", name, price, priceCurrency: "EUR", url: canonical,
       })),
     });
+    const instances = training ? data.sessions?.slice(0, TRAINING_SESSION_DISPLAY_LIMIT)
+      .filter(s => s.trainingId === training.id && s.availability !== "cancelled" && s.slots.length > 0 && s.location)
+      .map(s => ({ "@type": "CourseInstance", "@id": `${canonical}#session-${s.id}`,
+        startDate: s.slots[0].start, endDate: s.slots[s.slots.length - 1].end, location: { "@type": "Place", name: s.location },
+      })) : undefined;
     if (training) graph.push({
       "@type": "Course", "@id": `${canonical}#course`, name: training.title,
       description: training.description, url: canonical,
+      provider: { "@id": orgId },
+      ...(instances?.length && { hasCourseInstance: instances }),
       audience: { "@type": "EducationalAudience", educationalRole: training.audience },
       ...(training.program?.length ? { teaches: training.program } : {}),
       offers: training.priceOptions?.length

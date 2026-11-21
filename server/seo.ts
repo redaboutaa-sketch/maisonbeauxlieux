@@ -127,7 +127,8 @@ export async function respondWithPage(req: Request, res: Response, template: str
       data.training = training?.isActive ? training : null;
       queries.push({ queryKey: ["/api/trainings", trainingSlug], data: data.training });
       if (data.training) {
-        queries.push({ queryKey: [`/api/agenda/training/${data.training.id}`], data: await publicSessions({ id: data.training.id }) });
+        data.sessions = await publicSessions({ id: data.training.id });
+        queries.push({ queryKey: [`/api/agenda/training/${data.training.id}`], data: data.sessions });
         queries.push({ queryKey: [reviewApiKey("training", data.training.id, 0, true)],
           data: await publicReviews({ kind: "training", item: data.training.id, page: 0, excerpt: "1" }) });
       }
@@ -145,7 +146,10 @@ export async function respondWithPage(req: Request, res: Response, template: str
   const filteredPage = (path === "/calendrier" && calendarFilterKeys.some(param => params.has(param))) ||
     (path === "/temoignages" && (params.has("type") || params.has("page")));
   const status = seo.indexable || privatePage ? 200 : 404;
+  const verification = path === "/" && req.hostname === new URL(SITE_URL).hostname && /^[A-Za-z0-9_-]{16,160}$/.test(process.env.GOOGLE_SITE_VERIFICATION ?? "")
+    ? `<meta name="google-site-verification" content="${escapeHtml(process.env.GOOGLE_SITE_VERIFICATION!)}" />` : "";
   const head = `<title>${escapeHtml(seo.title)}</title>
+    ${verification}
     <meta name="description" content="${escapeHtml(seo.description)}" />
     <meta name="robots" content="${filteredPage ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"}" />
     <link rel="canonical" href="${escapeHtml(seo.canonical)}" />

@@ -16,11 +16,11 @@ import { TrainingPrice } from "@/components/training-price";
 function TrainingCard({ training }: { training: Training }) {
   return (
     <div
-      className="flex flex-col border border-[#ece8e2] bg-white hover:border-[#d4c9bc] transition-colors duration-300"
+      className="flex min-w-0 flex-col border border-[#ece8e2] bg-white hover:border-[#d4c9bc] transition-colors duration-300"
       data-testid={`card-training-${training.id}`}
     >
-      <div className="p-7 flex flex-col flex-1">
-        <div className="flex items-start justify-between gap-4 mb-4">
+      <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-7">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <h2
             className="font-serif text-lg font-bold text-[#2c2c2c] leading-snug"
             data-testid={`text-training-title-${training.id}`}
@@ -57,27 +57,22 @@ function TrainingCard({ training }: { training: Training }) {
           </Link>
         </div>
 
-        <div className="flex gap-3">
-          <Link href={`/formations/${training.slug}`}>
-            <Button
+        <div className="flex flex-wrap gap-3">
+            <Button asChild
               variant="outline"
               size="sm"
               className="uppercase tracking-widest text-[10px]"
               data-testid={`button-training-detail-${training.id}`}
             >
-              Programme
+              <Link href={`/formations/${training.slug}`}>Programme</Link>
             </Button>
-          </Link>
-          <Link href={enrollmentHref(training.id)}>
-            <Button
+            <Button asChild
               size="sm"
-              className="uppercase tracking-widest text-[10px]"
+              className="h-auto max-w-full whitespace-normal py-2 text-left text-[10px] uppercase tracking-widest"
               data-testid={`button-training-reserve-${training.id}`}
             >
-              Demander une inscription
-              <ArrowRight className="ml-1 h-3 w-3" />
+              <Link href={enrollmentHref(training.id)}>Demander une inscription <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link>
             </Button>
-          </Link>
         </div>
       </div>
     </div>

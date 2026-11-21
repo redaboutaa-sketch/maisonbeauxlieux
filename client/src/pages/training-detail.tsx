@@ -14,6 +14,8 @@ import type { Training } from "@shared/schema";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
 
+import { useAudienceView } from "@/lib/audience";
+
 export default function TrainingDetail() {
   const [, params] = useRoute("/formations/:slug");
   const { data: training, isLoading } = useQuery<Training>({
@@ -21,6 +23,8 @@ export default function TrainingDetail() {
     enabled: !!params?.slug,
   });
 
+  useAudienceView("view_formation", training?.id, { trainingId: training?.id });
+  useAudienceView("page_view", training?.id, { trainingId: training?.id });
   if (isLoading) {
     return (
       <div className="pt-20">

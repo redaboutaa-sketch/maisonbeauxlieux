@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
+import { AudiencePreferences } from "@/components/audience-preferences";
 import Home from "@/pages/home";
 import Espaces from "@/pages/espaces";
 import SpaceDetail from "@/pages/space-detail";
@@ -73,13 +74,15 @@ function AppContent() {
   return (
     <div className="flex min-h-screen flex-col">
       <PageSeo />
+      <a href="#contenu-principal" className="sr-only z-[80] rounded bg-card p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Aller au contenu principal</a>
       <Navbar />
-      <main className={`flex-1 ${hasHero ? "" : "pt-20"}`}>
+      <main id="contenu-principal" tabIndex={-1} className={`flex-1 ${hasHero ? "" : "pt-20"}`}>
         <Suspense fallback={<div role="status" className="py-24 text-center text-[#666]">Chargement…</div>}>
           <Router />
         </Suspense>
       </main>
       <Footer />
+      <AudiencePreferences />
     </div>
   );
 }

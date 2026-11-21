@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AdminIndicators } from "@/components/admin-indicators";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -596,7 +597,8 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
 export default function Admin() {
   const [, setLocation] = useLocation();
   const search = new URLSearchParams(useSearch());
-  const initialTab = search.get("vue") === "messagerie" ? "inbox" : "overview";
+  const view = search.get("vue");
+  const initialTab = view === "messagerie" ? "inbox" : view === "indicateurs" ? "indicators" : "overview";
   const selectedDossier = search.get("dossier");
   const { user, isLoading: authLoading, logout } = useAuth();
   const { toast } = useToast();
@@ -732,6 +734,7 @@ export default function Admin() {
           <TabsTrigger value="agenda-dossiers" data-testid="tab-admin-agenda-dossiers">Demandes</TabsTrigger>
           <TabsTrigger value="agenda-planning" data-testid="tab-admin-agenda-planning">Planning partagé</TabsTrigger>
           <TabsTrigger value="reviews" data-testid="tab-admin-reviews">Avis</TabsTrigger>
+          <TabsTrigger value="indicators" data-testid="tab-admin-indicators">Indicateurs</TabsTrigger>
           <TabsTrigger value="cancellations" data-testid="tab-admin-cancellations">
             <XCircle className="mr-1.5 h-4 w-4" />
             Annulations ({cancellationCount})
@@ -783,6 +786,8 @@ export default function Admin() {
             <DashboardOverview bookings={bookings} messages={messages} sessions={sessions} />
           )}
         </TabsContent>
+
+        <TabsContent value="indicators"><AdminIndicators /></TabsContent>
 
         <TabsContent value="bookings">
           {bLoading ? (

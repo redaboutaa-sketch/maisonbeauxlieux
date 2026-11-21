@@ -51,6 +51,9 @@ export default function Contact() {
                     <p className="mt-1 text-sm text-[#888]" data-testid="text-contact-address">
                       {c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville")} (près de Lille)
                     </p>
+                    <a className="text-sm font-medium underline" data-audience-click="click_directions" data-audience-placement="contact"
+                      href={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination: c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville") })}`}
+                      target="_blank" rel="noreferrer">Itinéraire sur Google Maps (nouvel onglet)</a>
                   </div>
                 </div>
                 <div className="flex items-start gap-4">
@@ -60,7 +63,7 @@ export default function Contact() {
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">Téléphone</p>
                     <p className="mt-1 text-sm text-[#888]" data-testid="text-contact-phone">
-                      {c("contact", "phone", "03.20.16.09.15")}
+                      <a className="underline" data-audience-click="click_phone" data-audience-placement="contact" href={`tel:${c("contact", "phone", "03.20.16.09.15").replace(/[^\d+]/g, "")}`}>{c("contact", "phone", "03.20.16.09.15")}</a>
                     </p>
                   </div>
                 </div>
@@ -71,7 +74,7 @@ export default function Contact() {
                   <div>
                     <p className="text-sm font-semibold text-[#2c2c2c] uppercase tracking-wider">E-mail</p>
                     <p className="mt-1 text-sm text-[#888]" data-testid="text-contact-email">
-                      {c("contact", "email", "maison.beauxlieux@gmail.com")}
+                      <a className="break-all underline" data-audience-click="click_email" data-audience-placement="contact" href={`mailto:${c("contact", "email", "maison.beauxlieux@gmail.com")}`}>{c("contact", "email", "maison.beauxlieux@gmail.com")}</a>
                     </p>
                   </div>
                 </div>

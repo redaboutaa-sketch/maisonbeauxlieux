@@ -6,6 +6,8 @@ import type { Training } from "@shared/schema";
 import { Choice, ErrorText, Field, RequestShell } from "@/components/agenda/forms";
 import { availabilityLabels, SessionCard } from "@/components/agenda/public-sessions";
 
+import { useAudienceView } from "@/lib/audience";
+
 export default function Calendrier() {
   const [, navigate] = useLocation();
   const query = new URLSearchParams(useSearch());
@@ -23,6 +25,7 @@ export default function Calendrier() {
   const selected = trainingList.data?.find(t => t.slug === training);
   const api = new URLSearchParams({ month, ...(training ? { training } : {}), ...(available ? { availability: available } : {}) });
   const listing = useQuery<PublicSession[]>({ queryKey: [`/api/agenda/calendar?${api}`], staleTime: 0 });
+  useAudienceView("view_calendar", listing.isSuccess ? "calendar" : undefined, { placement: "calendar" });
   const [year, monthNumber] = month.split("-").map(Number);
   const start = new Date(Date.UTC(year, monthNumber - 1, 1));
   const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();

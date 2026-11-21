@@ -1,3 +1,4 @@
+import { issueConversion } from "../measurement";
 import type { Express, Request, RequestHandler } from "express";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
@@ -47,11 +48,13 @@ async function actor(req: Request, team = false, admin = false): Promise<Actor> 
   return member;
 }
 
-export function registerSupportRoutes(app: Express) {
+export function registerSupportRoutes(app: Express, ticket = issueConversion) {
   app.post("/api/contact", safe(async req => {
-    const contact = await createContact(contactRequest.parse(req.body), req.ip ?? "unknown");
+    const input = contactRequest.parse(req.body);
+    const contact = await createContact(input, req.ip ?? "unknown");
     const mail = mailHealth();
-    return { ...contact, emailEnabled: mail.enabled && mail.smtpConfigured && mail.siteConfigured };
+    const audienceTicket = contact.created ? ticket(req, { name: input.training || input.space ? "send_first_message" : "submit_contact" }) : undefined;
+    return { ...contact, audienceTicket, emailEnabled: mail.enabled && mail.smtpConfigured && mail.siteConfigured };
   }));
   app.get("/api/support/access", safe(async req => {
     const team = req.session.userId ? await getActor(req.session.userId, true) : null;

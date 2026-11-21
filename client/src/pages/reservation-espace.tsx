@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formulas, type AgendaQuote, type Slot } from "@shared/agenda";
 import type { Space } from "@shared/schema";
 import { supportApi } from "@/lib/support-api";
+import { optionalMeasureId, useAudienceStart } from "@/lib/audience";
 import { Area, blankPerson, Choice, Coordinates, Dates, ErrorText, Field, PrivacyNotice, QuoteDisplay, RequestReceipt, RequestShell, useSendRequest } from "@/components/agenda/forms";
 
 export default function ReservationEspace() {
@@ -22,11 +23,12 @@ export default function ReservationEspace() {
   const selection = { spaceId: Number(spaceId), slot, formula, guests: Number(guests), offer };
   const quote = useMutation({ mutationFn: () => supportApi<AgendaQuote>("/api/agenda/rental/quote", "POST", selection) });
   const request = useSendRequest("rental");
+  const start = useAudienceStart("start_space_request");
   return <RequestShell heading="Demander un créneau" paragraph="Demande soumise à confirmation — aucun paiement en ligne." step={request.data ? undefined : step}>
     {request.data ? <RequestReceipt data={request.data}>L’équipe doit valider le créneau et le tarif. Aucun montant n’a été débité.</RequestReceipt>
       : <form className="space-y-5 rounded-xl border bg-card p-5 sm:p-7" onSubmit={e => {
         e.preventDefault();
-        if (step < 2) { if (step === 1) quote.mutate(); setStep(step + 1); }
+        if (step < 2) { if (step === 0) start({ spaceId: optionalMeasureId(spaceId) }); else quote.mutate(); setStep(step + 1); }
         else if (quote.data) request.send({ ...selection, ...person, use, needs, quote: quote.data.fingerprint });
       }}>
         <h2 className="font-serif text-xl font-bold">{["Espace et créneau souhaité", "Votre activité et vos coordonnées", "Vérifier la demande"][step]}</h2>

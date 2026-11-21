@@ -9,15 +9,20 @@ const origin = process.argv.slice(2).find(arg => /^https?:/.test(arg)) || `https
 const supportFixtureOnly = process.argv.includes("--support-fixture");
 const agendaFixtureOnly = process.argv.includes("--agenda-fixture");
 const reviewFixtureOnly = process.argv.includes("--review-fixture");
-if ((supportFixtureOnly || agendaFixtureOnly || reviewFixtureOnly) && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Utiliser uniquement un aperçu local isolé.");
+const indicatorsFixtureOnly = process.argv.includes("--indicators-fixture");
+if ((supportFixtureOnly || agendaFixtureOnly || reviewFixtureOnly || indicatorsFixtureOnly) && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Utiliser uniquement un aperçu local isolé.");
 const profile = await mkdtemp(path.join(tmpdir(), "mbl-browser-"));
-const browser = spawn("/repl/tools/bin/chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--remote-debugging-port=9222", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const browser = spawn("/repl/tools/bin/chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 let socket;
 try {
   let targets;
   for (let i = 0; i < 60; i++) {
-    try { targets = await (await fetch("http://127.0.0.1:9222/json/list")).json(); if (targets.length) break; } catch {}
+    try {
+      const port = (await readFile(path.join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0];
+      targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      if (targets.length) break;
+    } catch {}
     await pause(200);
   }
   assert.ok(targets?.length, "Chromium démarré");
@@ -27,6 +32,7 @@ try {
   const errors = [];
   const hydrationErrors = [];
    const renderWarnings = [];
+  const externalHosts = new Set();
   let id = 0;
   socket.on("message", raw => {
     const message = JSON.parse(raw.toString());
@@ -36,6 +42,10 @@ try {
       if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
     }
     if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails.text);
+    if (message.method === "Network.requestWillBeSent") {
+      const url = new URL(message.params.request.url);
+      if (/^https?:$/.test(url.protocol) && url.origin !== origin) externalHosts.add(url.hostname);
+    }
     if (message.method === "Runtime.consoleAPICalled") {
       const text = message.params.args.map(a => a.value ?? a.description ?? "").join(" ");
       if (/hydration failed|did not match|server HTML was replaced|error #4(18|23|25)/i.test(text)) hydrationErrors.push(text);
@@ -58,7 +68,55 @@ try {
   };
   await command("Page.enable");
   await command("Runtime.enable");
-  if (reviewFixtureOnly) {
+  if (indicatorsFixtureOnly) {
+    const file = process.argv[process.argv.indexOf("--indicators-fixture") + 1];
+    if (!file?.startsWith("/tmp/")) throw new Error("Compte synthétique uniquement.");
+    const { adminEmail, password } = JSON.parse(await readFile(file, "utf8"));
+    const readCount = () => evaluate(`fetch("/__fixture/size").then(r => r.json())`);
+    const visit = async route => {
+      await command("Page.navigate", { url: `${origin}${route}` });
+      await waitFor(`location.pathname === ${JSON.stringify(route.split("?")[0])} && document.readyState === 'complete'`);
+    };
+    const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    await command("Network.enable");
+    await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 960, deviceScaleFactor: 1, mobile: true });
+    await visit("/contact");
+    await waitFor(`document.querySelector('[data-testid="audience-refuse"]')`);
+    const before = await readCount();
+    await click('[data-testid="audience-refuse"]');
+    await waitFor(`!document.querySelector('[data-testid="audience-refuse"]')`);
+    await visit("/calendrier");
+    assert.equal(await readCount(), before);
+    assert.ok(!await evaluate(`document.querySelector('[data-testid="audience-refuse"]')`));
+    await click('[data-testid="audience-preferences"]');
+    await waitFor(`document.querySelector('[data-testid="audience-accept"]')`);
+    await click('[data-testid="audience-accept"]');
+    await waitFor(`fetch("/__fixture/size").then(r=>r.json()).then(n=>n>${before})`);
+    await visit("/contact?test=sensitive-synthetic-query");
+    await click('[data-testid="audience-preferences"]');
+    await waitFor(`document.querySelector('[data-testid="audience-refuse"]')?.textContent.includes('Retirer')`);
+    await click('[data-testid="audience-refuse"]');
+    await waitFor(`!document.querySelector('[data-testid="audience-refuse"]')`);
+    const withdrawn = await readCount();
+    await visit("/donner-un-avis?token=synthetic-no-disclosure");
+    await visit("/contact");
+    assert.equal(await readCount(), withdrawn);
+    assert.ok(![...externalHosts].some(host => /google-analytics|googletagmanager|doubleclick/.test(host)));
+    assert.equal(await evaluate(`fetch('/api/auth/login',{method:'POST', headers:{'Content-Type':'application/json','X-Site-Request':'1'},
+      body:JSON.stringify(${JSON.stringify({ email: adminEmail, password })})}).then(r=>r.status)`), 200);
+    await visit("/admin");
+    await waitFor(`document.querySelector('[data-testid="tab-admin-indicators"]')`);
+    await evaluate(`document.querySelector('[data-testid="tab-admin-indicators"]').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0}))`);
+    await waitFor(`document.querySelector('[data-testid="download-indicators"]')`);
+    assert.ok(await evaluate(`document.body.textContent.includes('Indicateurs métier') && document.body.textContent.includes('Parcours web mesuré')`));
+    assert.ok(await evaluate(`document.documentElement.scrollWidth <= 391`), "pas de débordement du tableau de bord");
+    const exported = await evaluate(`fetch(document.querySelector('[data-testid="download-indicators"]').href).then(r=>[r.status, r.headers.get('content-disposition')])`);
+    assert.equal(exported[0], 200);
+    assert.match(exported[1], /attachment/);
+    assert.deepEqual(hydrationErrors, []);
+    assert.deepEqual(errors, []);
+    console.log("Navigateur : choix persistant, retrait, aucune balise GA4, tableau admin accessible sur mobile, export téléchargeable.");
+  } else if (reviewFixtureOnly) {
     const fixtureFile = process.argv[process.argv.indexOf("--review-fixture") + 1];
     if (!fixtureFile?.startsWith("/tmp/")) throw new Error("Fichier d’invitation synthétique uniquement.");
     const { token, admin, password, room, training } = JSON.parse(await readFile(fixtureFile, "utf8"));
@@ -258,6 +316,46 @@ try {
     assert.deepEqual(hydrationErrors, []);
     assert.deepEqual(errors, []);
     console.log("Navigateur : demande contextualisée par un visiteur, connexion, bon onglet, accès mobile et confidentialité des notes.");
+  } else if (process.argv.includes("--audit-network")) {
+    await command("Network.enable");
+    const paths = ["/", "/formations", "/espaces", "/contact"];
+    const summary = [];
+    for (const route of paths) {
+      externalHosts.clear();
+      const result = await command("Page.navigate", { url: `${origin}${route}` });
+      assert.equal(result.errorText, undefined);
+      await waitFor(`location.pathname === ${JSON.stringify(route)} && document.readyState === 'complete' && !!document.querySelector('h1')`);
+      await pause(700);
+      const tags = [...externalHosts].sort();
+      assert.ok(!tags.some(host => /google-analytics|googletagmanager|doubleclick|matomo|plausible|hotjar|clarity\.ms/i.test(host)), `Mesure non consentie sur ${route}: ${tags}`);
+      summary.push({ route, external: tags });
+    }
+    console.log(JSON.stringify(summary, null, 2));
+  } else if (process.argv.includes("--responsive")) {
+    for (const width of [360, 390, 768, 1440]) {
+      await command("Emulation.setDeviceMetricsOverride", { width, height: 960, deviceScaleFactor: 1, mobile: width <= 768 });
+      for (const route of ["/", "/espaces", "/espaces/espace-equilibre", "/formations", "/formations/lissage-bresilien-botox-capillaire", "/calendrier", "/inscription-formation", "/reservation-espace", "/contact", "/temoignages"]) {
+        await command("Page.navigate", { url: `${origin}${route}` });
+        await waitFor(`location.pathname === ${JSON.stringify(route)} && document.readyState === 'complete' && !!document.querySelector('h1')`);
+        const layout = await evaluate(`({width: innerWidth, viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth,
+          h1: document.querySelector('h1').textContent.trim()})`);
+        assert.ok(layout.viewport <= width && layout.viewport >= width - 20, `${route} : largeur visible, barre de défilement comprise`);
+        if (layout.document > width + 1) console.error(await evaluate(`[...document.querySelectorAll('body *')].filter(e=>e.children.length===0 && e.getBoundingClientRect().right > document.documentElement.clientWidth+1).slice(0,10).map(e=>[e.tagName,e.className,e.textContent?.slice(0,50)])`));
+        assert.ok(layout.document <= width + 1, `${route} à ${width}px : ${JSON.stringify(layout)}`);
+        assert.ok(layout.h1);
+      }
+    }
+    await command("Page.navigate", { url: `${origin}/contact` });
+    await waitFor(`location.pathname === '/contact' && document.readyState === 'complete'`);
+    await command("Input.dispatchKeyEvent", { type: "keyDown", windowsVirtualKeyCode: 9, code: "Tab", key: "Tab" });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", windowsVirtualKeyCode: 9, code: "Tab", key: "Tab" });
+    assert.equal(await evaluate(`document.activeElement.textContent.trim()`), "Aller au contenu principal");
+    await command("Input.dispatchKeyEvent", { type: "keyDown", windowsVirtualKeyCode: 13, code: "Enter", key: "Enter" });
+    assert.equal(await evaluate(`document.activeElement.id`), "contenu-principal");
+    assert.deepEqual(hydrationErrors, []);
+    assert.deepEqual(renderWarnings, []);
+    assert.deepEqual(errors, []);
+    console.log("40 écrans contrôlés à 360, 390, 768 et 1440 px ; lien d’accès direct fonctionnel au clavier.");
   } else if (process.argv.includes("--measure")) {
     await command("Network.enable");
     await command("Network.setCacheDisabled", { cacheDisabled: true });

@@ -5,6 +5,8 @@ import { calendarHref, enrollmentHref, formatParis, type PublicSession } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "./forms";
+import { emitAudience } from "@/lib/audience";
+import { TRAINING_SESSION_DISPLAY_LIMIT } from "@shared/seo";
 
 export const availabilityLabels = { open: "Places disponibles", waitlist: "Complet · Liste d’attente", closed: "Inscriptions closes", cancelled: "Annulée" } as const;
 export function SessionCard({ session }: { session: PublicSession }) {
@@ -20,7 +22,9 @@ export function SessionCard({ session }: { session: PublicSession }) {
     </ul>
     {session.variant && <p className="text-sm">Variante : {session.variant}</p>}
     {session.deadline && session.availability !== "cancelled" && <p className="text-sm text-muted-foreground">Clôture : {formatParis(session.deadline)}</p>}
-    {(open || session.availability === "waitlist") && <Button size="sm" asChild><Link href={enrollmentHref(session.trainingId, session.id)}>{open ? "Demander une inscription" : "Demander la liste d’attente"}</Link></Button>}
+    {(open || session.availability === "waitlist") && <Button size="sm" asChild><Link href={enrollmentHref(session.trainingId, session.id)} onClick={() => emitAudience("select_session", {
+      trainingId: session.trainingId, sessionId: session.id, placement: window.location.pathname === "/calendrier" ? "calendar" : "next_sessions",
+    })}>{open ? "Demander une inscription" : "Demander la liste d’attente"}</Link></Button>}
   </li>;
 }
 export function UpcomingSessions({ trainingId, slug }: { trainingId?: number; slug?: string }) {
@@ -31,7 +35,7 @@ export function UpcomingSessions({ trainingId, slug }: { trainingId?: number; sl
     {sessions.isPending && <p role="status" className="text-sm text-muted-foreground">Chargement des sessions…</p>}
     <ErrorText error={sessions.error} />
     {sessions.data?.length === 0 && <p className="text-sm text-muted-foreground">Les prochaines dates seront annoncées prochainement.</p>}
-    {Boolean(sessions.data?.length) && <ul className="grid gap-3 sm:grid-cols-2">{sessions.data?.slice(0, trainingId ? 4 : 2).map(s => <SessionCard key={s.id} session={s} />)}</ul>}
+    {Boolean(sessions.data?.length) && <ul className="grid gap-3 sm:grid-cols-2">{sessions.data?.slice(0, trainingId ? TRAINING_SESSION_DISPLAY_LIMIT : 2).map(s => <SessionCard key={s.id} session={s} />)}</ul>}
     <div className="flex flex-wrap items-center gap-4">
       <Link href={calendarHref(slug)} className="text-sm font-medium underline">Voir le calendrier des formations</Link>
       {sessions.data?.length === 0 && <Link href={enrollmentHref(trainingId)} className="text-sm font-medium underline">Être informé des prochaines dates</Link>}

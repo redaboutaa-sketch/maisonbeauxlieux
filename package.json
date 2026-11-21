@@ -13,6 +13,7 @@
     "support:check": "bash script/verify-support-isolated.sh",
     "agenda:check": "bash script/verify-support-isolated.sh --agenda",
     "reviews:check": "bash script/verify-support-isolated.sh --reviews",
+    "indicators:check": "bash script/verify-support-isolated.sh --indicators",
     "db:push": "drizzle-kit push",
     "db:support": "tsx script/sync-support-dev.ts",
     "db:agenda": "tsx script/sync-support-dev.ts agenda",

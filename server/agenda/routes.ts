@@ -1,3 +1,4 @@
+import { issueConversion } from "../measurement";
 import type { Express, Request, RequestHandler } from "express";
 import { z } from "zod";
 import { agendaId, dateKey, fundingModes, keys, monthKey, rentalForm, rentalQuoteInput, scheduleInput, sessionInput, slotInput, trainingForm, trainingQuoteInput, yyyyMm } from "@shared/agenda";
@@ -35,7 +36,7 @@ function api(run: (req: Request) => Promise<unknown>, shared = false): RequestHa
   };
 }
 
-export function registerAgendaRoutes(app: Express) {
+export function registerAgendaRoutes(app: Express, ticket = issueConversion) {
   app.get("/api/agenda/calendar", api(async req => {
     const filter = z.object({ month: monthKey.optional(), training: z.string().regex(/^[a-z0-9-]{1,100}$/).optional(),
       availability: z.enum(["open", "waitlist", "closed", "cancelled"]).optional(), upcoming: z.literal("1").optional(),
@@ -56,8 +57,19 @@ export function registerAgendaRoutes(app: Express) {
     const data = rentalQuoteInput.parse(req.body);
     return assessRental(db, data, validSlot(data.slot));
   }));
-  app.post("/api/agenda/training", api(async req => submitAgenda("training", trainingForm.parse(req.body), req.ip ?? "unknown")));
-  app.post("/api/agenda/rental", api(async req => submitAgenda("rental", rentalForm.parse(req.body), req.ip ?? "unknown")));
+  app.post("/api/agenda/training", api(async req => {
+    const input = trainingForm.parse(req.body);
+    const receipt = await submitAgenda("training", input, req.ip ?? "unknown");
+    return { ...receipt, audienceTicket: receipt.created ? ticket(req, {
+      name: input.sessionId ? "submit_training_application" : "submit_training_date_interest",
+      trainingId: input.trainingId, sessionId: input.sessionId ?? undefined,
+    }) : undefined };
+  }));
+  app.post("/api/agenda/rental", api(async req => {
+    const input = rentalForm.parse(req.body);
+    const receipt = await submitAgenda("rental", input, req.ip ?? "unknown");
+    return { ...receipt, audienceTicket: receipt.created ? ticket(req, { name: "submit_space_request", spaceId: input.spaceId }) : undefined };
+  }));
   app.get("/api/agenda/my/:threadId", api(async req => dossierDetail(uuid.parse(req.params.threadId), await actor(req, "client"))));
   app.post("/api/agenda/my/:threadId/proposal", api(async req => {
     const data = z.object({ version: z.string().regex(/^\d{1,10}$/), accept: z.boolean() }).strict().parse(req.body);

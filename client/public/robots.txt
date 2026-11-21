@@ -10,6 +10,9 @@ Disallow: /paiement-succes
 Disallow: /reinitialiser-mot-de-passe
 Disallow: /reservation
 Disallow: /connexion
+Disallow: /inscription-formation
+Disallow: /donner-un-avis
+Disallow: /api/
 
 # Sitemap
 Sitemap: https://maisonbeauxlieux.com/sitemap.xml
@@ -34,3 +37,5 @@ Disallow: /paiement-succes
 Disallow: /reinitialiser-mot-de-passe
 Disallow: /reservation
 Disallow: /connexion
+Disallow: /inscription-formation
+Disallow: /donner-un-avis

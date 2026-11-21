@@ -4,6 +4,7 @@ import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
 import { SiInstagram, SiTiktok, SiSnapchat, SiFacebook } from "react-icons/si";
 import logoMbl from "@assets/image_1776263779059.png";
 import { useSiteContent } from "@/lib/site-content";
+import { openAudiencePreferences } from "@/components/audience-preferences";
 
 export function Footer() {
   const { c } = useSiteContent();
@@ -63,6 +64,7 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li><button type="button" className="text-left text-sm text-white/70 underline" onClick={openAudiencePreferences} data-testid="audience-preferences">Préférences de mesure</button></li>
             </ul>
           </div>
 
@@ -75,11 +77,11 @@ export function Footer() {
               </li>
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Phone className="h-4 w-4 shrink-0 text-primary" />
-                <span data-testid="text-footer-phone">{c("contact", "phone", "03.20.16.09.15")}</span>
+                <a className="break-all underline" href={`tel:${c("contact", "phone", "03.20.16.09.15").replace(/[^\d+]/g, "")}`} data-audience-click="click_phone" data-audience-placement="footer" data-testid="text-footer-phone">{c("contact", "phone", "03.20.16.09.15")}</a>
               </li>
               <li className="flex items-center gap-3 text-sm text-white/50">
                 <Mail className="h-4 w-4 shrink-0 text-primary" />
-                <span data-testid="text-footer-email">{c("contact", "email", "maison.beauxlieux@gmail.com")}</span>
+                <a className="break-all underline" href={`mailto:${c("contact", "email", "maison.beauxlieux@gmail.com")}`} data-audience-click="click_email" data-audience-placement="footer" data-testid="text-footer-email">{c("contact", "email", "maison.beauxlieux@gmail.com")}</a>
               </li>
             </ul>
           </div>

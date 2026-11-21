@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { useSiteContent } from "@/lib/site-content";
+import { openAudiencePreferences } from "@/components/audience-preferences";
 
 export default function Confidentialite() {
   const { c } = useSiteContent();
@@ -28,6 +29,12 @@ export default function Confidentialite() {
         <h2 className="font-serif text-xl font-bold">Conservation et exercice de vos droits</h2>
         <p>Les échanges sont conservés pour le suivi de la demande et les obligations applicables. Vous pouvez contacter l’équipe pour connaître les conditions de conservation et demander, selon votre situation, l’accès, la rectification, l’effacement ou la limitation du traitement. Vous pouvez aussi adresser une réclamation à la CNIL.</p>
         <p className="break-words">Contact : <a href={`mailto:${email}`} className="font-medium underline">{email}</a> · {address}</p>
+      </section>
+      <section className="space-y-2">
+        <h2 className="font-serif text-xl font-bold">Mesure d’audience facultative</h2>
+        <p>Si elle est configurée, la mesure n’est envoyée à Google Analytics qu’après votre accord. Elle porte sur les pages et actions publiques, avec un identifiant aléatoire. Aucun nom, moyen de contact, texte saisi ou lien privé n’est envoyé. La personnalisation publicitaire n’est pas utilisée.</p>
+        <p>Le site mémorise votre choix pendant 180 jours. Vous pouvez le modifier ou retirer votre accord à tout moment. Le retrait arrête les transmissions futures ; il ne supprime pas les événements déjà reçus.</p>
+        <button type="button" className="font-medium underline" onClick={openAudiencePreferences}>Gérer mes préférences de mesure</button>
       </section>
       <Link href="/contact" className="inline-block font-medium underline">Retour à la page Contact</Link>
     </article>

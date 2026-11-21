@@ -19,6 +19,8 @@ const spaceImages: Record<string, string> = {
   "salle-formation": "/images/section-formation.png",
 };
 
+import { useAudienceView } from "@/lib/audience";
+
 export default function SpaceDetail() {
   const [, params] = useRoute("/espaces/:slug");
   const { data: space, isLoading } = useQuery<Space>({
@@ -26,6 +28,8 @@ export default function SpaceDetail() {
     enabled: !!params?.slug,
   });
 
+  useAudienceView("view_espace", space?.id, { spaceId: space?.id });
+  useAudienceView("page_view", space?.id, { spaceId: space?.id });
   if (isLoading) {
     return (
       <div className="pt-20">

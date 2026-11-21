@@ -6,6 +6,7 @@ import { calendarHref, formatParis, fundingModes, situations, type AgendaQuote, 
 import type { Training } from "@shared/schema";
 import { trainingPriceOptions } from "@shared/training-pricing";
 import { supportApi } from "@/lib/support-api";
+import { emitAudience, useAudienceStart } from "@/lib/audience";
 import { blankPerson, Choice, Coordinates, ErrorText, PrivacyNotice, QuoteDisplay, RequestReceipt, RequestShell, useSendRequest } from "@/components/agenda/forms";
 
 export default function InscriptionFormation() {
@@ -28,6 +29,7 @@ export default function InscriptionFormation() {
   const selection = { trainingId: Number(trainingId), sessionId: sessionId === "interest" ? null : sessionId, variant: selectedVariant };
   const quote = useMutation({ mutationFn: () => supportApi<AgendaQuote>("/api/agenda/training/quote", "POST", selection) });
   const request = useSendRequest("training");
+  const start = useAudienceStart("start_training_application");
   const go = (index: number) => { setStep(index); request.reset(); };
   useEffect(() => { if (step) stepHead.current?.focus(); }, [step]);
 
@@ -35,7 +37,7 @@ export default function InscriptionFormation() {
     {request.data ? <RequestReceipt data={request.data}>{sessionId === "interest" ? "Votre intérêt pour les prochaines dates a été enregistré. Il ne vaut pas inscription." : "Votre demande est soumise à validation. Elle ne garantit ni une place ni une prise en charge."}</RequestReceipt> :
       <form className="space-y-5 rounded-xl border bg-card p-5 sm:p-7" onSubmit={e => {
         e.preventDefault();
-        if (step < 2) { if (step === 1) quote.mutate(); go(step + 1); }
+        if (step < 2) { if (step === 0) start({ trainingId: training?.id, sessionId: selectedSession?.id }); else quote.mutate(); go(step + 1); }
         else if (quote.data && funding) request.send({ ...person, ...selection, situation, funding, quote: quote.data.fingerprint });
       }}>
         <h2 ref={stepHead} tabIndex={-1} className="font-serif text-xl font-bold">{["Formation, variante et date", "Vos coordonnées et votre projet", "Financement et récapitulatif"][step]}</h2>
@@ -43,7 +45,10 @@ export default function InscriptionFormation() {
           <Choice id="enroll-training" label="Formation *" value={trainingId} change={value => { setTraining(value); setSession(""); setVariant(""); }}
             items={(trainings.data ?? []).map(t => [String(t.id), t.title])} placeholder="Choisir une formation" required />
           {training && <Choice id="enroll-session" label="Session ou prochaines dates *" value={sessionId}
-            change={value => { setSession(value); setVariant(""); }}
+            change={value => {
+              setSession(value); setVariant("");
+              if (eligible.some(s => s.id === value)) emitAudience("select_session", { trainingId: training.id, sessionId: value, placement: "form" });
+            }}
             items={[...(eligible.map(s => [s.id, `${formatParis(s.slots[0].start, "date")} · ${s.location}${s.availability === "waitlist" ? " · Liste d’attente" : ""}`] as const)),
               ["interest", "Être informé des prochaines dates"]]}
             placeholder={sessions.isPending ? "Chargement des dates…" : "Choisir"}

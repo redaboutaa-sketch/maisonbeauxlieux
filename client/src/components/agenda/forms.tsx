@@ -7,12 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supportApi, supportError } from "@/lib/support-api";
+import { emitAudience } from "@/lib/audience";
 import { formatParis, priceEUR, type AgendaQuote, type Slot } from "@shared/agenda";
 
 export const selectClass = "block h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm focus-visible:outline focus-visible:outline-primary";
 export const blankPerson = { firstName: "", lastName: "", email: "", phone: "", organisation: "", message: "", website: "" };
 export type Person = typeof blankPerson;
-export type Receipt = { reference: string; created: boolean; emailEnabled: boolean };
+export type Receipt = { reference: string; created: boolean; emailEnabled: boolean; audienceTicket?: string };
 export function Choice({ id, label, value, change, items, placeholder, required }: {
   id: string; label: string; value: string; change: (value: string) => void;
   items: (readonly [string, string])[]; placeholder?: string; required?: boolean;
@@ -99,14 +100,19 @@ export function useSendRequest(type: "training" | "rental") {
   const attempt = useRef<{ key: string; signature: string }>();
   const busy = useRef(false);
   const mutation = useMutation({
-    mutationFn: (data: object) => {
+    mutationFn: (data: { trainingId?: number; spaceId?: number; sessionId?: string | null }) => {
       const signature = JSON.stringify(data);
       if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
       return supportApi<Receipt>(`/api/agenda/${type}`, "POST", { ...data, key: attempt.current.key });
     },
+    onSuccess: (receipt, data) => {
+      if (!receipt.created || !receipt.audienceTicket) return;
+      const event = type === "rental" ? "submit_space_request" : data.sessionId ? "submit_training_application" : "submit_training_date_interest";
+      emitAudience(event, {}, receipt.audienceTicket);
+    },
     onSettled: () => { busy.current = false; },
   });
-  return { ...mutation, send(data: object) { if (!busy.current) { busy.current = true; mutation.mutate(data); } } };
+  return { ...mutation, send(data: { trainingId?: number; spaceId?: number; sessionId?: string | null; [key: string]: unknown }) { if (!busy.current) { busy.current = true; mutation.mutate(data); } } };
 }
 export function ErrorText({ error }: { error: unknown }) {
   return error ? <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm font-medium text-destructive">{supportError(error)}</p> : null;

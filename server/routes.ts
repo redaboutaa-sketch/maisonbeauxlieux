@@ -13,6 +13,8 @@ import { SITE_URL } from "@shared/seo";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
 import { registerReviewRoutes } from "./reviews/routes";
+import { issueConversion, registerMeasurement } from "./measurement";
+import { registerIndicators } from "./indicators";
 import { publicOrigin } from "./support/mail";
 import { digest, limit, SupportError } from "./support/service";
 import { db } from "./db";
@@ -25,8 +27,10 @@ declare module "express-session" {
 
 export async function registerRoutes(
   httpServer: Server,
-  app: Express
+  app: Express,
+  fixtureAudience?: { settings: NonNullable<Parameters<typeof registerMeasurement>[1]>; deliver: NonNullable<Parameters<typeof registerMeasurement>[2]> },
 ): Promise<Server> {
+  if (fixtureAudience && process.env.NODE_ENV !== "test") throw new Error("Le transport synthétique est réservé aux tests.");
   const deployed = process.env.NODE_ENV === "production" || process.env.REPLIT_DEPLOYMENT === "1";
   const secret = process.env.SESSION_SECRET;
   if (!secret && deployed) throw new Error("SESSION_SECRET doit être configuré.");
@@ -346,9 +350,12 @@ export async function registerRoutes(
     }
   });
 
-  registerSupportRoutes(app);
-  registerAgendaRoutes(app);
+  const ticket: typeof issueConversion = (req, conversion) => issueConversion(req, conversion, fixtureAudience?.settings);
+  registerSupportRoutes(app, ticket);
+  registerAgendaRoutes(app, ticket);
   registerReviewRoutes(app);
+  registerMeasurement(app, fixtureAudience?.settings, fixtureAudience?.deliver);
+  registerIndicators(app);
 
   app.get("/api/admin/bookings", requireAdmin, async (_req, res) => {
     const allBookings = await storage.getBookings();

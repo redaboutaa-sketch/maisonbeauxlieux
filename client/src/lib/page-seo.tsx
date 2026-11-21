@@ -3,7 +3,7 @@ import { useLocation, useSearch, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { SiteContent, Space, Training } from "@shared/schema";
 import { pageSeo, normalizePath, type SeoData } from "@shared/seo";
-import { calendarFilterKeys } from "@shared/agenda";
+import { calendarFilterKeys, type PublicSession } from "@shared/agenda";
 
 export function useSeoData(): { path: string; data: SeoData } {
   const [location] = useLocation();
@@ -14,7 +14,8 @@ export function useSeoData(): { path: string; data: SeoData } {
   const { data: space } = useQuery<Space>({ queryKey: ["/api/spaces", spaceSlug], enabled: !!spaceSlug });
   const { data: training } = useQuery<Training>({ queryKey: ["/api/trainings", trainingSlug], enabled: !!trainingSlug });
   const { data: trainings } = useQuery<Training[]>({ queryKey: ["/api/trainings"], enabled: path === "/formations" });
-  return { path, data: { content, space, training, trainings } };
+  const { data: sessions } = useQuery<PublicSession[]>({ queryKey: [`/api/agenda/training/${training?.id}`], enabled: !!training?.id, staleTime: 0 });
+  return { path, data: { content, space, training, trainings, sessions } };
 }
 
 export function PageSeo() {

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { categories, categoryKeys, contactRequest, type SupportCategory } from "@shared/support";
 import { supportApi, supportError } from "@/lib/support-api";
+import { emitAudience } from "@/lib/audience";
 
 const schema = contactRequest.innerType().omit({ key: true, training: true, space: true });
 type Fields = z.infer<typeof schema>;
@@ -41,9 +42,12 @@ function QuestionForm({ search }: { search: string }) {
       const payload = { ...data, training, space };
       const fingerprint = JSON.stringify(payload);
       if (submission.current?.fingerprint !== fingerprint) submission.current = { key: crypto.randomUUID(), fingerprint };
-      return supportApi<{ reference: string; emailEnabled: boolean }>("/api/contact", "POST", { ...payload, key: submission.current.key });
+      return supportApi<{ reference: string; created: boolean; emailEnabled: boolean; audienceTicket?: string }>("/api/contact", "POST", { ...payload, key: submission.current.key });
     },
-    onSuccess: data => { setReference(data.reference); setEmailEnabled(data.emailEnabled); form.reset(); },
+    onSuccess: data => {
+      if (data.created && data.audienceTicket) emitAudience(training || space ? "send_first_message" : "submit_contact", {}, data.audienceTicket);
+      setReference(data.reference); setEmailEnabled(data.emailEnabled); form.reset();
+    },
     onSettled: () => { running.current = false; },
   });
   useEffect(() => { if (reference) receipt.current?.focus(); }, [reference]);

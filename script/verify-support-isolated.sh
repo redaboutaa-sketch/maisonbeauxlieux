@@ -30,6 +30,9 @@ if [[ "${1:-}" == "--agenda" ]]; then
 elif [[ "${1:-}" == "--reviews" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-reviews.ts
+elif [[ "${1:-}" == "--indicators" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-indicators.ts "$@"
 else
   ./node_modules/.bin/tsx script/verify-support.ts
 fi
