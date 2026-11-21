@@ -39,10 +39,8 @@ A premium web application for Maison Beauxlieux — a beauty/aesthetics coworkin
 - `bookings` — userId, spaceId/trainingSessionId, bookingType, date, times, amount, status
 - `contact_messages` — name, email, phone, subject, message
 
-## Demo Accounts
-- **Admin**: admin@maisonbeauxlieux.fr / Admin123!
-- **Client 1**: sophie@example.com / Client123!
-- **Client 2**: lea@example.com / Client123!
+## Accès et données
+Le démarrage ne réinitialise ni ne peuple automatiquement les données métier. Aucun compte d'exemple n'est créé. Voir `docs/messagerie.md` pour l'accès administrateur et le traitement des anciens comptes d'amorçage.
 
 ## Contact (Real)
 - **Adresse**: 21 Rue de Faches, 59175 VENDEVILLE

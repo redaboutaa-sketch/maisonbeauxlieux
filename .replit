@@ -44,3 +44,7 @@ waitForPort = 5000
 
 [agent]
 integrations = ["stripe:1.0.0"]
+
+[postMerge]
+path = "script/post-merge.sh"
+timeoutMs = 120000

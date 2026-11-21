@@ -6,6 +6,8 @@ import path from "node:path";
 import WebSocket from "ws";
 
 const origin = process.argv.slice(2).find(arg => /^https?:/.test(arg)) || `https://${process.env.REPLIT_DEV_DOMAIN}`;
+const supportFixtureOnly = process.argv.includes("--support-fixture");
+if (supportFixtureOnly && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Utiliser uniquement un aperçu local isolé.");
 const profile = await mkdtemp(path.join(tmpdir(), "mbl-browser-"));
 const browser = spawn("/repl/tools/bin/chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--remote-debugging-port=9222", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -54,7 +56,60 @@ try {
   };
   await command("Page.enable");
   await command("Runtime.enable");
-  if (process.argv.includes("--measure")) {
+  if (supportFixtureOnly) {
+    const goto = async route => {
+      await command("Page.navigate", { url: `${origin}${route}` });
+      await waitFor(`document.readyState === 'complete' && !!document.querySelector('h1')`);
+    };
+    const input = async (testId, value) => {
+      await evaluate(`document.querySelector('[data-testid="${testId}"]').focus()`);
+      await command("Input.insertText", { text: value });
+    };
+    const signIn = async (email, password) => {
+      await waitFor(`!!document.querySelector('[data-testid="input-login-email"]')`);
+      await pause(500);
+      await input("input-login-email", email);
+      await input("input-login-password", password);
+      await evaluate(`document.querySelector('[data-testid="button-login-submit"]').click()`);
+    };
+    const openThread = async () => {
+      await waitFor(`Array.from(document.querySelectorAll('button')).some(button => /MB-[A-F0-9]{16}/.test(button.innerText))`);
+      await evaluate(`Array.from(document.querySelectorAll('button')).find(button => /MB-[A-F0-9]{16}/.test(button.innerText)).click()`);
+    };
+    await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 850, deviceScaleFactor: 1, mobile: true });
+    await command("Page.navigate", { url: `${origin}/mon-compte?vue=messages` });
+    await waitFor(`location.pathname === '/connexion' && location.search === '?vue=messages'`);
+    await signIn("client@example.invalid", "SyntheticResetPassword-43");
+    await waitFor(`location.pathname === '/mon-compte' && document.querySelector('[data-testid="tab-account-messages"]')?.getAttribute('aria-selected') === 'true'`);
+    await openThread();
+    await waitFor(`document.body.innerText.includes('La réponse de l’équipe a bien été enregistrée.')`);
+    assert.equal(await evaluate(`document.body.innerText.includes('Cette note ne doit jamais être montrée au client.')`), false);
+    assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 2`), "Pas de débordement sur mobile");
+    await command("Network.clearBrowserCookies");
+    await goto("/connexion?vue=equipe");
+    await signIn("admin@example.invalid", "SyntheticTestPassword-24");
+    await waitFor(`location.pathname === '/admin' && document.querySelector('[data-testid="tab-admin-inbox"]')?.getAttribute('aria-selected') === 'true'`);
+    await openThread();
+    await waitFor(`document.body.innerText.includes('Formation fixture')`);
+    await waitFor(`Array.from(document.querySelectorAll('summary')).some(summary => summary.innerText.includes('Notes internes'))`);
+    await evaluate(`Array.from(document.querySelectorAll('summary')).find(summary => summary.innerText.includes('Notes internes')).click()`);
+    await waitFor(`document.body.innerText.includes('Cette note ne doit jamais être montrée au client.')`);
+    await command("Network.clearBrowserCookies");
+    await goto("/formations/formation-fixture");
+    await waitFor(`!!document.querySelector('[data-testid="button-reserve-training"]')`);
+    await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').click()`);
+    await waitFor(`location.pathname === '/contact' && document.body.innerText.includes('Votre question concerne')`);
+    await input("input-contact-name", "Visiteur synthétique");
+    await input("input-contact-email", "browser@example.invalid");
+    await input("input-contact-message", "Vérification isolée : une question au sujet de cette formation.");
+    await evaluate(`document.querySelector('[data-testid="button-send-contact"]').click()`);
+    await waitFor(`!!document.querySelector('[data-testid="contact-reference"]')`);
+    assert.match(await evaluate(`document.querySelector('[data-testid="contact-reference"]').innerText`), /^MB-[A-F0-9]{16}$/);
+    assert.ok(await evaluate(`document.body.innerText.includes('L’envoi du code de suivi par e-mail n’est pas disponible')`));
+    assert.deepEqual(hydrationErrors, []);
+    assert.deepEqual(errors, []);
+    console.log("Navigateur : demande contextualisée par un visiteur, connexion, bon onglet, accès mobile et confidentialité des notes.");
+  } else if (process.argv.includes("--measure")) {
     await command("Network.enable");
     await command("Network.setCacheDisabled", { cacheDisabled: true });
     await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -118,9 +173,10 @@ try {
   await evaluate(`document.querySelector('details summary').click()`);
   assert.ok(await evaluate(`document.querySelector('details').open`), "FAQ utilisable");
    const signupHref = await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').closest('a').getAttribute('href')`);
-   const catalogueMode = signupHref === "/contact";
+   const catalogueMode = new URL(signupHref, origin).pathname === "/contact";
    await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').click()`);
    await waitFor(catalogueMode ? `location.pathname === '/contact'` : `location.pathname === '/reservation' || location.pathname === '/connexion'`);
+   if (catalogueMode) assert.ok(new URL(signupHref, origin).searchParams.has("formation"), "La formation reste associée au contact");
   await pause(1000);
    snapshots.push({ label: catalogueMode ? "Mode catalogue : demande de formation vers Contact" : "Lien d’inscription intact, aucune réservation ni transaction effectuée", path: await evaluate("location.pathname") });
    if (catalogueMode) {
@@ -133,11 +189,12 @@ try {
    }
 
   await command("Page.navigate", { url: `${origin}/contact` });
-  await waitFor(`!!document.querySelector('form button[type="submit"]')`);
-  await pause(300);
-  await evaluate(`document.querySelector('form button[type="submit"]').click()`);
-  await pause(500);
-  assert.ok(await evaluate(`document.querySelectorAll('form .text-destructive').length > 0`), "Validation visible du formulaire vide");
+  await waitFor(`document.readyState === 'complete' && !!document.querySelector('[data-testid="button-send-contact"]')`);
+  await waitFor(`(() => {
+    if (document.querySelector('form .text-destructive')) return true;
+    document.querySelector('[data-testid="button-send-contact"]')?.click();
+    return false;
+  })()`);
   snapshots.push({ label: "Contact : validation client du formulaire vide, sans envoi de message", passed: true });
 
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

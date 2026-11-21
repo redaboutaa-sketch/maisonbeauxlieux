@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, desc, and, isNull, sql, gte, lte, ne, or } from "drizzle-orm";
+import { eq, desc, and, gt, isNull, sql, gte, lte, ne, or } from "drizzle-orm";
 import {
   users, spaces, trainings, trainingSessions, bookings, contactMessages, documents, passwordResetTokens, signatures, forfaitSlots, siteContent,
   type User, type InsertUser, type Space, type InsertSpace,
@@ -15,7 +15,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, data: Partial<Pick<User, "firstName" | "lastName" | "phone" | "password">>): Promise<User>;
-  getAllUsers(): Promise<User[]>;
+  getAllUsers(): Promise<Omit<User, "password">[]>;
 
   getSpaces(): Promise<Space[]>;
   getSpaceBySlug(slug: string): Promise<Space | undefined>;
@@ -39,6 +39,7 @@ export interface IStorage {
   getBookingsByUserId(userId: number): Promise<Booking[]>;
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBookingStatus(id: number, status: string): Promise<void>;
+  cancelOwnedBooking(id: number, userId: number): Promise<boolean>;
   updateBookingPayment(id: number, data: {
     paymentStatus?: string;
     status?: string;
@@ -55,10 +56,8 @@ export interface IStorage {
   createSignature(data: Omit<Signature, "id">): Promise<Signature>;
   getAllSignatures(): Promise<(Signature & { user: Pick<User, "firstName" | "lastName" | "email"> })[]>;
 
-  createPasswordResetToken(userId: number, token: string, expiresAt: Date): Promise<void>;
-  getPasswordResetToken(token: string): Promise<{ id: number; userId: number; expiresAt: Date; usedAt: Date | null } | undefined>;
-  markPasswordResetTokenUsed(id: number): Promise<void>;
-  invalidatePreviousResetTokens(userId: number): Promise<void>;
+  issuePasswordReset(userId: number, digest: string, expiresAt: Date): Promise<void>;
+  consumePasswordReset(digest: string, password: string): Promise<boolean>;
 
   getDocumentsByUserId(userId: number): Promise<Omit<Document, "fileData">[]>;
   getDocumentById(id: number): Promise<Document | undefined>;
@@ -104,7 +103,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllUsers() {
-    return db.select().from(users).orderBy(desc(users.createdAt));
+    return db.select({
+      id: users.id, firstName: users.firstName, lastName: users.lastName,
+      email: users.email, phone: users.phone, role: users.role, createdAt: users.createdAt,
+    }).from(users).orderBy(desc(users.createdAt));
   }
 
   async getSpaces() {
@@ -194,6 +196,13 @@ export class DatabaseStorage implements IStorage {
     await db.update(bookings).set({ status: status as any }).where(eq(bookings.id, id));
   }
 
+  async cancelOwnedBooking(id: number, userId: number) {
+    const rows = await db.update(bookings).set({ status: "cancelled" })
+      .where(and(eq(bookings.id, id), eq(bookings.userId, userId), ne(bookings.status, "refunded")))
+      .returning({ id: bookings.id });
+    return rows.length > 0;
+  }
+
   async updateBookingPayment(id: number, data: {
     paymentStatus?: string;
     status?: string;
@@ -245,26 +254,29 @@ export class DatabaseStorage implements IStorage {
     }).from(signatures).innerJoin(users, eq(signatures.userId, users.id)).orderBy(desc(signatures.contractSignedAt));
   }
 
-  async createPasswordResetToken(userId: number, token: string, expiresAt: Date) {
-    await db.insert(passwordResetTokens).values({ userId, token, expiresAt });
+  async issuePasswordReset(userId: number, token: string, expiresAt: Date) {
+    await db.transaction(async tx => {
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+      await tx.update(passwordResetTokens).set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)));
+      await tx.insert(passwordResetTokens).values({ userId, token, expiresAt });
+    });
   }
 
-  async getPasswordResetToken(token: string) {
-    const [row] = await db.select({
-      id: passwordResetTokens.id, userId: passwordResetTokens.userId,
-      expiresAt: passwordResetTokens.expiresAt, usedAt: passwordResetTokens.usedAt,
-    }).from(passwordResetTokens).where(eq(passwordResetTokens.token, token));
-    return row;
-  }
-
-  async markPasswordResetTokenUsed(id: number) {
-    await db.update(passwordResetTokens).set({ usedAt: new Date() }).where(eq(passwordResetTokens.id, id));
-  }
-
-  async invalidatePreviousResetTokens(userId: number) {
-    await db.update(passwordResetTokens)
-      .set({ usedAt: new Date() })
-      .where(and(eq(passwordResetTokens.userId, userId), isNull(passwordResetTokens.usedAt)));
+  async consumePasswordReset(token: string, password: string) {
+    return db.transaction(async tx => {
+      const [candidate] = await tx.select({ userId: passwordResetTokens.userId }).from(passwordResetTokens)
+        .where(and(eq(passwordResetTokens.token, token), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())));
+      if (!candidate) return false;
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, candidate.userId)).for("update");
+      const [claimed] = await tx.update(passwordResetTokens).set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.token, token), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())))
+        .returning({ id: passwordResetTokens.id });
+      if (!claimed) return false;
+      await tx.update(users).set({ password }).where(eq(users.id, candidate.userId));
+      await tx.execute(sql`delete from "session" where sess->>'userId' = ${String(candidate.userId)}`);
+      return true;
+    });
   }
 
   async getDocumentsByUserId(userId: number) {

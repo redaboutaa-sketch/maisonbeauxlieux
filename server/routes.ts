@@ -1,14 +1,19 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { sendPasswordResetEmail } from "./email";
+import { sendPasswordResetEmail, smtpConfigured } from "./email";
 import { storage } from "./storage";
-import { insertContactMessageSchema, registerSchema, loginSchema } from "@shared/schema";
+import { registerSchema, loginSchema } from "@shared/schema";
 import { z } from "zod";
 import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "../shared/payment-policy";
+import { SITE_URL } from "@shared/seo";
+import { registerSupportRoutes } from "./support/routes";
+import { publicOrigin } from "./support/mail";
+import { digest, limit, SupportError } from "./support/service";
+import { db } from "./db";
 
 declare module "express-session" {
   interface SessionData {
@@ -20,25 +25,52 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  const deployed = process.env.NODE_ENV === "production" || process.env.REPLIT_DEPLOYMENT === "1";
+  const secret = process.env.SESSION_SECRET;
+  if (!secret && deployed) throw new Error("SESSION_SECRET doit être configuré.");
   const PgSession = connectPgSimple(session);
+  app.use("/api", (req, res, next) => {
+    if (!/^\/(?:spaces|trainings|training-sessions|content)(?:\/|$)/.test(req.path)) {
+      res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
+    }
+    const writes = !["GET", "HEAD", "OPTIONS"].includes(req.method);
+    if (!writes || req.path === "/stripe/webhook") return next();
+    const origin = req.get("origin");
+    if (req.get("sec-fetch-site") === "cross-site") return res.status(403).json({ message: "Origine non autorisée" });
+    if (origin) {
+      try {
+        if (new URL(origin).host !== req.get("host")) return res.status(403).json({ message: "Origine non autorisée" });
+      } catch { return res.status(403).json({ message: "Origine non autorisée" }); }
+    }
+    next();
+  });
   app.use(
     session({
       store: new PgSession({
         conString: process.env.DATABASE_URL,
         tableName: "session",
-        createTableIfMissing: true,
       }),
-      secret: process.env.SESSION_SECRET || "maison-beauxlieux-dev-fallback",
+      secret: secret || crypto.randomBytes(32).toString("hex"),
       resave: false,
       saveUninitialized: false,
       cookie: {
-        secure: process.env.NODE_ENV === "production",
+        secure: deployed ? true : "auto",
         maxAge: 7 * 24 * 60 * 60 * 1000,
         sameSite: "lax",
         httpOnly: true,
       },
     })
   );
+
+  async function startSession(req: Request, userId: number) {
+    await new Promise<void>((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
+    req.session.userId = userId;
+    await new Promise<void>((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
+  }
+
+  function authRateError(error: unknown) {
+    return error instanceof SupportError && error.status === 429;
+  }
 
   function requireAuth(req: any, res: any, next: any) {
     if (!req.session.userId) {
@@ -74,6 +106,9 @@ export async function registerRoutes(
   app.post("/api/auth/register", async (req, res) => {
     try {
       const parsed = registerSchema.parse(req.body);
+      if (Buffer.byteLength(parsed.password) > 72) return res.status(400).json({ message: "Mot de passe trop long." });
+      await limit(db, "register", req.ip ?? "unknown", 12, 30 * 60_000);
+      parsed.email = parsed.email.toLowerCase().trim();
       const existing = await storage.getUserByEmail(parsed.email);
       if (existing) {
         return res.status(400).json({ message: "Un compte existe déjà avec cet e-mail" });
@@ -87,20 +122,22 @@ export async function registerRoutes(
         phone: parsed.phone || null,
         role: "client",
       });
-      req.session.userId = user.id;
+      await startSession(req, user.id);
       res.json({ id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role });
     } catch (e: any) {
+      if (authRateError(e)) return res.status(429).json({ message: e.message });
       if (e instanceof z.ZodError) {
         return res.status(400).json({ message: "Données invalides" });
       }
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ message: "Inscription momentanément indisponible." });
     }
   });
 
   app.post("/api/auth/login", async (req, res) => {
     try {
       const parsed = loginSchema.parse(req.body);
-      const user = await storage.getUserByEmail(parsed.email);
+      await limit(db, "login", req.ip ?? "unknown", 40, 15 * 60_000);
+      const user = await storage.getUserByEmail(parsed.email) || await storage.getUserByEmail(parsed.email.toLowerCase());
       if (!user) {
         return res.status(401).json({ message: "Identifiants invalides" });
       }
@@ -108,60 +145,58 @@ export async function registerRoutes(
       if (!valid) {
         return res.status(401).json({ message: "Identifiants invalides" });
       }
-      req.session.userId = user.id;
+      await startSession(req, user.id);
       res.json({ id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role });
     } catch (e: any) {
+      if (authRateError(e)) return res.status(429).json({ message: e.message });
       if (e instanceof z.ZodError) {
         return res.status(400).json({ message: "Données invalides" });
       }
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ message: "Connexion momentanément indisponible." });
     }
   });
 
   app.post("/api/auth/logout", (req, res) => {
-    req.session.destroy(() => {});
-    res.json({ ok: true });
+    req.session.destroy(err => {
+      if (err) return res.status(503).json({ message: "Déconnexion momentanément indisponible." });
+      res.clearCookie("connect.sid").json({ ok: true });
+    });
   });
 
   app.post("/api/auth/forgot-password", async (req, res) => {
+    const email = z.string().trim().email().max(254).safeParse(req.body?.email);
+    if (!email.success) return res.status(400).json({ message: "Adresse e-mail requise." });
     try {
-      const { email } = req.body;
-      if (!email || typeof email !== "string") return res.status(400).json({ message: "Email requis" });
-      const user = await storage.getUserByEmail(email.toLowerCase().trim());
-      // Toujours répondre la même chose pour ne pas divulguer si un email existe
-      if (!user) {
-        return res.json({ message: "Si ce compte existe, un e-mail a été envoyé." });
+      await limit(db, "reset-ip", req.ip ?? "unknown", 12, 60 * 60_000);
+      await limit(db, "reset-address", email.data.toLowerCase(), 3, 60 * 60_000);
+      const user = await storage.getUserByEmail(email.data) || await storage.getUserByEmail(email.data.toLowerCase());
+      const baseUrl = publicOrigin() || (deployed ? SITE_URL : null);
+      if (user && baseUrl && smtpConfigured()) {
+        const token = crypto.randomBytes(32).toString("hex");
+        await storage.issuePasswordReset(user.id, `sha256:${digest(token)}`, new Date(Date.now() + 60 * 60_000));
+        void sendPasswordResetEmail(user.email, `${baseUrl}/reinitialiser-mot-de-passe#token=${token}`)
+          .catch(() => console.error("Envoi de réinitialisation indisponible"));
       }
-      await storage.invalidatePreviousResetTokens(user.id);
-      const token = crypto.randomBytes(32).toString("hex");
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
-      await storage.createPasswordResetToken(user.id, token, expiresAt);
-      const baseUrl = req.headers.origin || `${req.protocol}://${req.get("host")}`;
-      const resetUrl = `${baseUrl}/reinitialiser-mot-de-passe?token=${token}`;
-      await sendPasswordResetEmail(user.email, resetUrl);
-      res.json({ message: "Si ce compte existe, un e-mail a été envoyé." });
     } catch (e: any) {
-      console.error("Erreur envoi email reset:", e.message);
-      res.status(500).json({ message: "Impossible d'envoyer l'e-mail. Vérifiez la configuration SMTP." });
+      if (authRateError(e)) return res.status(429).json({ message: e.message });
+      console.error("Demande de réinitialisation indisponible");
     }
+    res.status(202).json({ message: "Si cette adresse est liée à un compte, vérifiez votre boîte de réception." });
   });
 
   app.post("/api/auth/reset-password", async (req, res) => {
     try {
       const { token, password } = req.body;
-      if (!token || !password || password.length < 6) {
-        return res.status(400).json({ message: "Token et mot de passe requis (min. 6 caractères)" });
+      if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token) || typeof password !== "string" || password.length < 10 || Buffer.byteLength(password) > 72) {
+        return res.status(400).json({ message: "Lien ou mot de passe invalide (10 caractères minimum)." });
       }
-      const record = await storage.getPasswordResetToken(String(token));
-      if (!record) return res.status(400).json({ message: "Lien invalide ou expiré" });
-      if (record.usedAt) return res.status(400).json({ message: "Ce lien a déjà été utilisé" });
-      if (new Date() > record.expiresAt) return res.status(400).json({ message: "Ce lien a expiré (validité : 1 heure)" });
+      await limit(db, "reset-use", req.ip ?? "unknown", 14, 30 * 60_000);
       const hash = await bcrypt.hash(password, 10);
-      await storage.updateUser(record.userId, { password: hash });
-      await storage.markPasswordResetTokenUsed(record.id);
+      if (!await storage.consumePasswordReset(`sha256:${digest(token)}`, hash)) return res.status(400).json({ message: "Lien invalide, expiré ou déjà utilisé." });
       res.json({ message: "Mot de passe mis à jour avec succès" });
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      if (authRateError(e)) return res.status(429).json({ message: e.message });
+      res.status(500).json({ message: "Réinitialisation momentanément indisponible." });
     }
   });
 
@@ -299,22 +334,17 @@ export async function registerRoutes(
 
   app.patch("/api/bookings/:id/cancel", requireAuth, async (req, res) => {
     try {
-      await storage.updateBookingStatus(parseInt(req.params.id), "cancelled");
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647 || !await storage.cancelOwnedBooking(id, req.session.userId!)) {
+        return res.status(404).json({ message: "Réservation introuvable." });
+      }
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
 
-  app.post("/api/contact", async (req, res) => {
-    try {
-      const parsed = insertContactMessageSchema.parse(req.body);
-      const message = await storage.createContactMessage(parsed);
-      res.json(message);
-    } catch (e: any) {
-      res.status(400).json({ message: e.message });
-    }
-  });
+  registerSupportRoutes(app);
 
   app.get("/api/admin/bookings", requireAdmin, async (_req, res) => {
     const allBookings = await storage.getBookings();
@@ -530,9 +560,9 @@ export async function registerRoutes(
         label: label || "Autre",
       });
       res.json({ id: doc.id, originalName: doc.originalName, fileSize: doc.fileSize, mimeType: doc.mimeType, label: doc.label, createdAt: doc.createdAt });
-    } catch (err: any) {
-      console.error("Upload error:", err);
-      res.status(500).json({ message: err.message });
+    } catch {
+      console.error("Enregistrement d’un document indisponible");
+      res.status(500).json({ message: "Impossible d’enregistrer le document." });
     }
   });
 

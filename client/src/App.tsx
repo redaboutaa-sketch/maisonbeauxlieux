@@ -16,6 +16,7 @@ import TrainingDetail from "@/pages/training-detail";
 import Tarifs from "@/pages/tarifs";
 import APropos from "@/pages/a-propos";
 import Contact from "@/pages/contact";
+import Confidentialite from "@/pages/confidentialite";
 const Connexion = lazy(() => import("@/pages/connexion"));
 const Reservation = lazy(() => import("@/pages/reservation"));
 const MonCompte = lazy(() => import("@/pages/mon-compte"));
@@ -41,6 +42,7 @@ function Router() {
       <Route path="/tarifs" component={Tarifs} />
       <Route path="/a-propos" component={APropos} />
       <Route path="/contact" component={Contact} />
+      <Route path="/confidentialite" component={Confidentialite} />
       <Route path="/connexion" component={Connexion} />
       <Route path="/reservation" component={ONLINE_PAYMENTS_ENABLED ? Reservation : OnlineBookingUnavailable} />
       <Route path="/paiement" component={ONLINE_PAYMENTS_ENABLED ? Paiement : OnlineBookingUnavailable} />

@@ -1,9 +1,14 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, decimal, jsonb, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, decimal, jsonb, json, pgEnum, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export const roleEnum = pgEnum("role", ["admin", "client"]);
+export const sessionsStore = pgTable("session", {
+  sid: varchar("sid").primaryKey(),
+  sess: json("sess").notNull(),
+  expire: timestamp("expire", { precision: 6 }).notNull(),
+}, t => [index("IDX_session_expire").on(t.expire)]);
 export const bookingStatusEnum = pgEnum("booking_status", ["pending", "confirmed", "cancelled", "refunded"]);
 export const paymentStatusEnum = pgEnum("payment_status", ["pending", "paid", "failed", "refunded"]);
 export const sessionStatusEnum = pgEnum("session_status", ["open", "closed", "full", "cancelled"]);
@@ -142,7 +147,7 @@ export const signatures = pgTable("signatures", {
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   userId: integer("user_id").notNull(),
-  token: text("token").notNull().unique(),
+  token: text("token").notNull().unique("password_reset_tokens_token_key"),
   expiresAt: timestamp("expires_at").notNull(),
   usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -166,7 +171,7 @@ export const siteContent = pgTable("site_content", {
   value: text("value").notNull().default(""),
   label: text("label").notNull().default(""),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, t => [uniqueIndex("site_content_section_key").on(t.section, t.key)]);
 
 export type SiteContent = typeof siteContent.$inferSelect;
 
@@ -212,3 +217,5 @@ export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 export type Signature = typeof signatures.$inferSelect;
 export type ForfaitSlot = typeof forfaitSlots.$inferSelect;
 export type InsertForfaitSlot = z.infer<typeof insertForfaitSlotSchema>;
+
+export * from "./support-db";

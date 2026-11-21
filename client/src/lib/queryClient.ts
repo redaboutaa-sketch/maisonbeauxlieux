@@ -14,8 +14,8 @@ export async function apiRequest(
 ): Promise<Response> {
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
-    body: data ? JSON.stringify(data) : undefined,
+    headers: method === "GET" ? {} : { "Content-Type": "application/json", "X-Site-Request": "1" },
+    body: method !== "GET" ? JSON.stringify(data ?? {}) : undefined,
     credentials: "include",
   });
 

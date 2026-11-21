@@ -1,7 +1,8 @@
 import { TrainingPrice } from "@/components/training-price";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
-import { bookingHref, bookingLabel } from "@shared/payment-policy";
+import { ONLINE_PAYMENTS_ENABLED, bookingHref, bookingLabel } from "@shared/payment-policy";
+import { questionHref } from "@shared/support";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -125,7 +126,7 @@ export default function TrainingDetail() {
                       <span className="text-xl font-bold text-[#2c2c2c] text-right"><TrainingPrice training={training} /></span>
                     </div>
                     <p className="text-xs text-[#888] leading-relaxed">
-                      Pour un projet de financement, <Link href="/contact" className="text-primary underline">demandez un devis et une confirmation d’éligibilité</Link> pour cette formation et votre situation.
+                      Pour un projet de financement, <Link href={questionHref({ training: training.slug, category: "financement" })} className="text-primary underline">demandez un devis et une confirmation d’éligibilité</Link> pour cette formation et votre situation.
                     </p>
                   </div>
 
@@ -150,7 +151,7 @@ export default function TrainingDetail() {
                     </div>
                   )}
 
-                  <Link href={bookingHref(`/reservation?type=formation&trainingId=${training?.id}`)}>
+                  <Link href={ONLINE_PAYMENTS_ENABLED ? bookingHref(`/reservation?type=formation&trainingId=${training.id}`) : questionHref({ training: training.slug })}>
                     <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-training">
                       {bookingLabel("S'inscrire à cette formation", "Se renseigner sur cette formation")}
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />

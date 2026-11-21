@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation, Link } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { AdminContentTab } from "@/components/admin-content-tab";
 import { AdminDocumentsTab } from "@/components/admin-documents-tab";
+import { TeamInbox } from "@/components/support/team-inbox";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Space, Training, ContactMessage, User as UserType } from "@shared/schema";
@@ -589,6 +590,7 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
 
 export default function Admin() {
   const [, setLocation] = useLocation();
+  const initialTab = new URLSearchParams(useSearch()).get("vue") === "messagerie" ? "inbox" : "overview";
   const { user, isLoading: authLoading, logout } = useAuth();
   const { toast } = useToast();
 
@@ -612,7 +614,7 @@ export default function Admin() {
     enabled: user?.role === "admin",
   });
 
-  const { data: users = [] } = useQuery<UserType[]>({
+  const { data: users = [] } = useQuery<Omit<UserType, "password">[]>({
     queryKey: ["/api/admin/users"],
     enabled: user?.role === "admin",
   });
@@ -662,6 +664,10 @@ export default function Admin() {
     },
   });
 
+  useEffect(() => {
+    if (!authLoading && user?.role !== "admin") setLocation("/connexion", { replace: true });
+  }, [authLoading, user?.role, setLocation]);
+
   if (authLoading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
@@ -671,10 +677,7 @@ export default function Admin() {
     );
   }
 
-  if (!user || user.role !== "admin") {
-    setLocation("/connexion");
-    return null;
-  }
+  if (!user || user.role !== "admin") return null;
 
   const cancellationCount = bookings.filter(b => b.status === "cancelled").length;
 
@@ -705,7 +708,7 @@ export default function Admin() {
         </div>
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs defaultValue={initialTab}>
         <TabsList className="mb-6 flex-wrap h-auto gap-1">
           <TabsTrigger value="overview" data-testid="tab-admin-overview">
             <LayoutDashboard className="mr-1.5 h-4 w-4" />
@@ -735,9 +738,13 @@ export default function Admin() {
             <Users className="mr-1.5 h-4 w-4" />
             Utilisateurs ({users.length})
           </TabsTrigger>
+          <TabsTrigger value="inbox" data-testid="tab-admin-inbox">
+            <MessageSquare className="mr-1.5 h-4 w-4" />
+            Messagerie
+          </TabsTrigger>
           <TabsTrigger value="messages" data-testid="tab-admin-messages">
             <MessageSquare className="mr-1.5 h-4 w-4" />
-            Messages ({messages.length})
+            Anciens messages ({messages.length})
           </TabsTrigger>
           <TabsTrigger value="documents" data-testid="tab-admin-documents">
             <FileText className="mr-1.5 h-4 w-4" />
@@ -903,6 +910,10 @@ export default function Admin() {
               </div>
             </>
           )}
+        </TabsContent>
+
+        <TabsContent value="inbox">
+          <TeamInbox key={user.id} userId={user.id} />
         </TabsContent>
 
         <TabsContent value="messages">

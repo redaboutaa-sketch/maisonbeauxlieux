@@ -12,8 +12,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { KeyRound, CheckCircle2, AlertCircle } from "lucide-react";
 
 const resetSchema = z.object({
-  password: z.string().min(6, "Minimum 6 caractères"),
-  confirm: z.string().min(6, "Minimum 6 caractères"),
+  password: z.string().min(10, "Minimum 10 caractères"),
+  confirm: z.string().min(10, "Minimum 10 caractères"),
 }).refine((d) => d.password === d.confirm, {
   message: "Les mots de passe ne correspondent pas",
   path: ["confirm"],
@@ -26,10 +26,11 @@ export default function ReinitialiserMotDePasse() {
   const [success, setSuccess] = useState(false);
   const [tokenError, setTokenError] = useState<string | null>(null);
 
-  const token = new URLSearchParams(window.location.search).get("token");
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token"));
 
   useEffect(() => {
     if (!token) setTokenError("Lien invalide. Veuillez recommencer la procédure.");
+    else window.history.replaceState(null, "", window.location.pathname);
   }, [token]);
 
   const form = useForm<z.infer<typeof resetSchema>>({
@@ -115,7 +116,7 @@ export default function ReinitialiserMotDePasse() {
                       <FormControl>
                         <Input
                           type="password"
-                          placeholder="6 caractères minimum"
+                          placeholder="10 caractères minimum"
                           autoComplete="new-password"
                           {...field}
                           data-testid="input-new-password"

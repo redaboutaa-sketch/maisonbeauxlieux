@@ -4,3 +4,4 @@
 - [Indexation et prévisualisation](seo-verification.md) — distinguer la directive de l’application des en-têtes noindex de l’environnement de test.
 - [Publication sans paiement](payment-rollout.md) — suspension volontaire pour publier le SEO ; réactivation uniquement après validation de Stripe Live.
 - [Kits de formation](training-kits.md) — « + kit » signifie kit de démarrage offert, pas supplément à facturer.
+- [Sécurité des demandes et des e-mails](support-safety.md) — une remise SMTP incertaine n’est pas réessayée et une adresse seule ne rattache pas un dossier.

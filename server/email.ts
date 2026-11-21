@@ -4,11 +4,24 @@ const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT) || 587,
   secure: Number(process.env.SMTP_PORT) === 465,
+  requireTLS: Number(process.env.SMTP_PORT) !== 465,
+  connectionTimeout: 15_000,
+  greetingTimeout: 15_000,
+  socketTimeout: 30_000,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
 });
+
+export function smtpConfigured() {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_FROM);
+}
+
+export async function sendSupportEmail(mail: { to: string; subject: string; text: string; messageId: string }) {
+  const result = await transporter.sendMail({ ...mail, from: process.env.SMTP_FROM });
+  if (result.accepted.length === 0) throw Object.assign(new Error("Recipient rejected"), { code: "EENVELOPE" });
+}
 
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
   const from = process.env.SMTP_FROM || "Maison Beauxlieux <noreply@maisonbeauxlieux.fr>";

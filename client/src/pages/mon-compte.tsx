@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation, Link } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { bookingHref, bookingLabel } from "@shared/payment-policy";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +17,7 @@ import {
   CalendarDays, GraduationCap, User, LogOut, Building2, XCircle,
   TrendingUp, Clock, CheckCircle2, Edit2, Save, X, Printer,
   CalendarClock, History, ShieldCheck, Upload, FileText, Trash2,
-  Download, FilePlus, Loader2, PenLine,
+  Download, FilePlus, Loader2, PenLine, MessageSquare,
 } from "lucide-react";
 import { SigningModal } from "@/components/signing-modal";
 import { ForfaitSlotModal } from "@/components/forfait-slot-modal";
@@ -26,6 +26,8 @@ import { format, isFuture, isPast, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Booking, Space, Training, ForfaitSlot } from "@shared/schema";
 import { isForfait, FORFAIT_HOURS } from "@shared/schema";
+import { ClientMessages } from "@/components/support/client-messages";
+import { TeamInbox } from "@/components/support/team-inbox";
 
 type EnrichedBooking = Booking & { space?: Space; training?: Training };
 
@@ -492,10 +494,24 @@ function DocumentUploadSection() {
 
 export default function MonCompte() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const requestedView = new URLSearchParams(search).get("vue");
+  const messagesView = requestedView === "messages";
+  const teamView = requestedView === "equipe";
   const { user, isLoading: authLoading, logout } = useAuth();
   const { toast } = useToast();
   const [editingProfile, setEditingProfile] = useState(false);
   const [slotModalForfait, setSlotModalForfait] = useState<any | null>(null);
+  const { data: supportAccess } = useQuery<{ mode: "admin" | "agent" | null }>({
+    queryKey: ["/api/support/access"], enabled: !!user, staleTime: 0, refetchInterval: 30_000,
+  });
+  useEffect(() => {
+    if (!authLoading && !user) {
+      setLocation(messagesView ? "/connexion?vue=messages" : teamView ? "/connexion?vue=equipe" : "/connexion", { replace: true });
+    } else if (teamView && user?.role === "admin") {
+      setLocation("/admin?vue=messagerie", { replace: true });
+    }
+  }, [authLoading, user, messagesView, teamView, setLocation]);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery<EnrichedBooking[]>({
     queryKey: ["/api/bookings/my"],
@@ -529,10 +545,8 @@ export default function MonCompte() {
     );
   }
 
-  if (!user) {
-    setLocation("/connexion");
-    return null;
-  }
+  if (!user) return null;
+  const initialTab = messagesView ? "messages" : teamView && supportAccess?.mode === "agent" ? "team" : "upcoming";
 
   const now = new Date();
   const spaceBookings = (bookings || []).filter(b => !!b.spaceId);
@@ -675,8 +689,8 @@ export default function MonCompte() {
       )}
 
       {/* Main tabs */}
-      <Tabs defaultValue="upcoming">
-        <TabsList className="mb-6 print:hidden">
+      <Tabs defaultValue={initialTab} key={`${user.id}:${initialTab}`}>
+        <TabsList className="mb-6 h-auto flex-wrap gap-1 print:hidden">
           <TabsTrigger value="upcoming" data-testid="tab-upcoming">
             <CalendarClock className="mr-1.5 h-4 w-4" />
             À venir ({totalUpcoming})
@@ -697,7 +711,16 @@ export default function MonCompte() {
             <User className="mr-1.5 h-4 w-4" />
             Profil
           </TabsTrigger>
+          <TabsTrigger value="messages" data-testid="tab-account-messages">
+            <MessageSquare className="mr-1.5 h-4 w-4" /> Mes messages
+          </TabsTrigger>
+          {supportAccess?.mode === "agent" && <TabsTrigger value="team" data-testid="tab-account-team">
+            <MessageSquare className="mr-1.5 h-4 w-4" /> Équipe
+          </TabsTrigger>}
         </TabsList>
+
+        <TabsContent value="messages"><ClientMessages key={user.id} userId={user.id} /></TabsContent>
+        {supportAccess?.mode === "agent" && <TabsContent value="team"><TeamInbox key={user.id} userId={user.id} /></TabsContent>}
 
         {/* À venir */}
         <TabsContent value="upcoming">

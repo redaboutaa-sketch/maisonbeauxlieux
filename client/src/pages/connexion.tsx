@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -32,6 +32,9 @@ const forgotSchema = z.object({
 
 export default function Connexion() {
   const [, setLocation] = useLocation();
+  const requestedView = new URLSearchParams(useSearch()).get("vue");
+  const destination = requestedView === "messages" || requestedView === "equipe"
+    ? `/mon-compte?vue=${requestedView}` : "/mon-compte";
   const { toast } = useToast();
   const { login, register, user, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -55,15 +58,15 @@ export default function Connexion() {
 
   useEffect(() => {
     if (!isLoading && user) {
-      setLocation("/mon-compte");
+      setLocation(destination);
     }
-  }, [user, isLoading]);
+  }, [user, isLoading, destination, setLocation]);
 
   async function handleLogin(data: z.infer<typeof loginSchema>) {
     setLoading(true);
     try {
       await login(data.email, data.password);
-      setLocation("/mon-compte");
+      setLocation(destination);
     } catch (e: any) {
       toast({ title: "Erreur", description: e.message || "Identifiants invalides", variant: "destructive" });
     } finally {
@@ -75,7 +78,7 @@ export default function Connexion() {
     setLoading(true);
     try {
       await register(data);
-      setLocation("/mon-compte");
+      setLocation(destination);
     } catch (e: any) {
       toast({ title: "Erreur", description: e.message || "Impossible de créer le compte", variant: "destructive" });
     } finally {
@@ -128,8 +131,8 @@ export default function Connexion() {
               {emailSent ? (
                 <div className="space-y-4" data-testid="section-email-sent">
                   <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-4 text-sm text-green-800 dark:text-green-300 leading-relaxed">
-                    <p className="font-semibold mb-1">E-mail envoyé !</p>
-                    <p>Si un compte est associé à cette adresse, vous recevrez un lien de réinitialisation dans quelques minutes.</p>
+                    <p className="font-semibold mb-1">Demande reçue</p>
+                    <p>Si cette adresse est associée à un compte, vérifiez votre boîte de réception pour retrouver le lien de réinitialisation.</p>
                     <p className="mt-2 text-xs opacity-80">Ce lien sera valable <strong>1 heure</strong>. Pensez à vérifier vos courriers indésirables.</p>
                   </div>
                   <Button

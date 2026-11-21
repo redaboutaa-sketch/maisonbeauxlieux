@@ -1,7 +1,16 @@
 import { createContext, useContext, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest, getQueryFn } from "./queryClient";
-import type { User } from "@shared/schema";
+import type { User as StoredUser } from "@shared/schema";
+
+type User = Omit<StoredUser, "password">;
+
+function clearPrivateQueries() {
+  queryClient.removeQueries({ predicate: ({ queryKey }) => {
+    const key = String(queryKey[0]);
+    return key.startsWith("support-") || /^\/api\/(admin|team|support|bookings|documents|forfaits|signatures)(\/|$)/.test(key);
+  } });
+}
 
 type AuthContextType = {
   user: User | null;
@@ -23,8 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     mutationFn: async ({ email, password }: { email: string; password: string }) => {
       await apiRequest("POST", "/api/auth/login", { email, password });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    onSuccess: async () => {
+      clearPrivateQueries();
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
     },
   });
 
@@ -32,8 +42,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     mutationFn: async (data: { firstName: string; lastName: string; email: string; password: string; phone?: string }) => {
       await apiRequest("POST", "/api/auth/register", data);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    onSuccess: async () => {
+      clearPrivateQueries();
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
     },
   });
 
@@ -42,7 +53,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiRequest("POST", "/api/auth/logout");
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+      queryClient.setQueryData(["/api/auth/me"], null);
+      clearPrivateQueries();
     },
   });
 

@@ -10,7 +10,9 @@
     "check": "tsc",
     "seo:check": "tsx script/verify-seo.ts",
     "seo:browser": "node script/browser-seo-check.mjs",
-    "db:push": "drizzle-kit push"
+    "support:check": "bash script/verify-support-isolated.sh",
+    "db:push": "drizzle-kit push",
+    "db:support": "tsx script/sync-support-dev.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

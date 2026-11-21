@@ -107,7 +107,7 @@ if (!ONLINE_PAYMENTS_ENABLED) {
     check(res.status === 503 && (await res.json()).code === "ONLINE_PAYMENTS_DISABLED", `${route} : désactivé sans appel Stripe`);
   }
 }
-check((await request("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status === 400, "Formulaire contact invalide rejeté sans création de message");
+check((await request("/api/contact", { method: "POST", headers: { "Content-Type": "application/json", "X-Site-Request": "1" }, body: "{}" })).status === 400, "Formulaire contact invalide rejeté sans création de message");
 const robots = await (await request("/robots.txt")).text();
 check(robots.includes("User-agent: Googlebot") && robots.includes("User-agent: Bingbot") && robots.includes("User-agent: OAI-SearchBot"), "Robots : accès de recherche explicite");
 check(robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`), "Robots : sitemap déclaré");

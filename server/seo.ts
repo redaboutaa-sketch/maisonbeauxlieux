@@ -63,6 +63,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
   const requestedPath = req.originalUrl.split("?")[0] || "/";
   const path = normalizePath(requestedPath);
   const privatePage = Object.hasOwn(PRIVATE_PAGES, path);
+  if (privatePage) res.set("Referrer-Policy", "no-referrer");
   const staticPage = Object.hasOwn(PUBLIC_PAGES, path);
   const spaceSlug = /^\/espaces\/([^/]+)$/.exec(path)?.[1];
   const trainingSlug = /^\/formations\/([^/]+)$/.exec(path)?.[1];

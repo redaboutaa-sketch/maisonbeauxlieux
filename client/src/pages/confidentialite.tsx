@@ -1,0 +1,32 @@
+import { Link } from "wouter";
+import { useSiteContent } from "@/lib/site-content";
+
+export default function Confidentialite() {
+  const { c } = useSiteContent();
+  const email = c("contact", "email", "maison.beauxlieux@gmail.com");
+  const address = c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
+  return (
+    <article className="mx-auto max-w-3xl space-y-8 px-6 pb-20 pt-12 text-foreground">
+      <header className="space-y-3">
+        <p className="text-sm font-semibold text-muted-foreground">Maison Beauxlieux</p>
+        <h1 className="font-serif text-3xl font-bold sm:text-4xl">Confidentialité des demandes</h1>
+        <p className="text-muted-foreground">Cette notice décrit l’usage de vos données lorsque vous écrivez à l’équipe depuis le site.</p>
+      </header>
+      <section className="space-y-2">
+        <h2 className="font-serif text-xl font-bold">Pourquoi ces données sont-elles utilisées ?</h2>
+        <p>Le nom, l’e-mail, le téléphone si fourni, le sujet, le message et la fiche associée servent à traiter votre demande, vous répondre et conserver son suivi. Les e-mails de service ne sont pas une inscription à des communications commerciales.</p>
+      </section>
+      <section className="space-y-2">
+        <h2 className="font-serif text-xl font-bold">Qui peut accéder au dossier ?</h2>
+        <p>L’équipe Maison Beauxlieux traite les demandes. Les dossiers sont accessibles aux personnes habilitées et, après vérification de l’adresse e-mail par un code personnel, au titulaire du compte associé. L’hébergeur et le prestataire d’envoi interviennent pour fournir le service.</p>
+        <p>Ne communiquez pas de mot de passe, de justificatif d’identité ni de donnée sensible dans le formulaire.</p>
+      </section>
+      <section className="space-y-2">
+        <h2 className="font-serif text-xl font-bold">Conservation et exercice de vos droits</h2>
+        <p>Les échanges sont conservés pour le suivi de la demande et les obligations applicables. Vous pouvez contacter l’équipe pour connaître les conditions de conservation et demander, selon votre situation, l’accès, la rectification, l’effacement ou la limitation du traitement. Vous pouvez aussi adresser une réclamation à la CNIL.</p>
+        <p className="break-words">Contact : <a href={`mailto:${email}`} className="font-medium underline">{email}</a> · {address}</p>
+      </section>
+      <Link href="/contact" className="inline-block font-medium underline">Retour à la page Contact</Link>
+    </article>
+  );
+}

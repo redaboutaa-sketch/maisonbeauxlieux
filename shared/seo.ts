@@ -41,6 +41,12 @@ export const PUBLIC_PAGES = {
     label: "Contact",
     image: "/images/section-accueil.png",
   },
+  "/confidentialite": {
+    title: "Confidentialité des demandes | Maison Beauxlieux",
+    description: "Comment Maison Beauxlieux traite vos demandes et messages, qui peut y accéder et comment exercer vos droits.",
+    label: "Confidentialité",
+    image: "/images/section-accueil.png",
+  },
   "/offre-lancement": {
     title: "Offre de lancement des espaces beauté | Maison Beauxlieux",
     description: "Découvrez l’offre de lancement de Maison Beauxlieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",

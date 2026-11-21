@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
-import { bookingHref, bookingLabel } from "@shared/payment-policy";
+import { ONLINE_PAYMENTS_ENABLED, bookingHref, bookingLabel } from "@shared/payment-policy";
+import { questionHref } from "@shared/support";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -158,7 +159,7 @@ export default function SpaceDetail() {
                       </div>
                     )}
                   </div>
-                  <Link href={bookingHref(`/reservation?type=espace&spaceId=${space?.id}`)}>
+                  <Link href={ONLINE_PAYMENTS_ENABLED ? bookingHref(`/reservation?type=espace&spaceId=${space.id}`) : questionHref({ space: space.slug })}>
                     <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-space">
                       {bookingLabel("Réserver cet espace")}
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />
