@@ -3,16 +3,23 @@ import { sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import * as support from "../shared/support-db";
 import * as agenda from "../shared/agenda-db";
+import * as review from "../shared/review-db";
 
 if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production" || !process.env.DATABASE_URL) {
-  throw new Error("La mise à jour de la messagerie est réservée à la base de développement.");
+  throw new Error("La mise à jour du schéma est réservée à la base de développement.");
 }
 const { db } = await import("../server/db");
-const module = process.argv[2] === "agenda" ? "agenda" : "support";
+const modules = {
+  agenda: { tables: agenda, file: "agenda/0000_shared_agenda.sql" },
+  review: { tables: review, file: "review/0000_verified_reviews.sql" },
+  support: { tables: support, file: "support/0000_support_inbox.sql" },
+};
+const module = process.argv[2] ?? "support";
+if (module !== "agenda" && module !== "review" && module !== "support") throw new Error("Module inconnu.");
 try {
-  const migrationFile = module === "agenda" ? "agenda/0000_shared_agenda.sql" : "support/0000_support_inbox.sql";
-  const migration = await readFile(new URL(`../migrations/${migrationFile}`, import.meta.url), "utf8");
-  const tables = Object.values(module === "agenda" ? agenda : support).map(getTableConfig);
+  const config = modules[module];
+  const migration = await readFile(new URL(`../migrations/${config.file}`, import.meta.url), "utf8");
+  const tables = Object.values(config.tables).map(getTableConfig);
   const ddl = new RegExp(`^(?:CREATE TABLE "${module}_|ALTER TABLE "${module}_[a-z_]+" ADD CONSTRAINT|CREATE (?:UNIQUE )?INDEX "${module}_)`);
   await db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('maison-support-dev-schema'))`);

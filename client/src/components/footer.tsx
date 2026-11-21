@@ -50,6 +50,7 @@ export function Footer() {
                 { href: "/a-propos", label: "À propos" },
                 { href: "/contact", label: "Contact" },
                 { href: "/calendrier", label: "Calendrier des formations" },
+                { href: "/temoignages", label: "Témoignages" },
                 { href: "/mon-compte?vue=messages", label: "Suivre ma demande" },
                 { href: "/contact#message", label: "Une question ?" },
                 { href: "/confidentialite", label: "Confidentialité" },

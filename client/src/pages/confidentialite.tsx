@@ -22,6 +22,9 @@ export default function Confidentialite() {
         <p>Ne communiquez pas de mot de passe, de justificatif d’identité ni de donnée sensible dans le formulaire.</p>
       </section>
       <section className="space-y-2">
+        <h2 className="font-serif text-xl font-bold">Avis sur les expériences terminées</h2>
+        <p>Après une formation ou une location réalisée, vous pouvez recevoir une invitation facultative à donner votre avis. Votre adresse sert à l’envoi de l’invitation ; elle n’est pas affichée avec le témoignage.</p>
+        <p>Sans votre autorisation, la note et le commentaire restent internes. Avec votre autorisation, l’équipe peut publier votre avis, votre nom d’affichage, votre activité si vous l’avez renseignée, et le contexte de l’expérience. Vous pouvez retirer cette autorisation dans le dossier correspondant, dans Mon compte → Mes messages, ou nous contacter pour exercer vos droits.</p>
         <h2 className="font-serif text-xl font-bold">Conservation et exercice de vos droits</h2>
         <p>Les échanges sont conservés pour le suivi de la demande et les obligations applicables. Vous pouvez contacter l’équipe pour connaître les conditions de conservation et demander, selon votre situation, l’accès, la rectification, l’effacement ou la limitation du traitement. Vous pouvez aussi adresser une réclamation à la CNIL.</p>
         <p className="break-words">Contact : <a href={`mailto:${email}`} className="font-medium underline">{email}</a> · {address}</p>

@@ -4,6 +4,7 @@ import { supportClaims, supportLimits, supportMail, supportMailEvents, supportTh
 import { db } from "../db";
 import { sendSupportEmail, smtpConfigured } from "../email";
 import { claimCode, digest, SupportError } from "./service";
+import { prepareReviewMail, reviewMailEnabled } from "../reviews/invitations";
 
 export function publicOrigin() {
   const input = process.env.PUBLIC_APP_ORIGIN || (
@@ -53,7 +54,7 @@ function failure(error: unknown) {
   return { reason: "delivery_unconfirmed", retry: false };
 }
 
-export async function drainSupportMail(send: (mail: Mail) => Promise<void>, config: { origin: string; team: string | null }) {
+export async function drainSupportMail(send: (mail: Mail) => Promise<void>, config: { origin: string; team: string | null; reviews?: boolean }) {
   await db.transaction(async tx => {
     const interrupted = await tx.update(supportMail).set({ status: "uncertain", errorKind: "worker_interrupted" })
       .where(and(eq(supportMail.status, "sending"), lt(supportMail.startedAt, new Date(Date.now() - timeoutToUncertain))))
@@ -66,7 +67,8 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
     const job = await db.transaction(async tx => {
       const [next] = await tx.select().from(supportMail)
         .where(and(eq(supportMail.status, "queued"), lte(supportMail.nextAt, new Date()),
-          config.team ? undefined : sql`${supportMail.kind} <> 'team'`))
+          config.team ? undefined : sql`${supportMail.kind} <> 'team'`,
+          config.reviews ? undefined : sql`${supportMail.kind} <> 'review'`))
         .orderBy(asc(supportMail.nextAt), asc(supportMail.id)).limit(1).for("update", { skipLocked: true });
       if (!next) return null;
       const [claimed] = await tx.update(supportMail).set({
@@ -89,7 +91,20 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
     const follow = `${config.origin}/mon-compte?vue=messages`;
     let body = "";
     let subject = "";
-    if (job.claimId) {
+    if (job.kind === "review") {
+      try {
+        const mail = await prepareReviewMail(job.threadId, config.origin);
+        if (mail.expired) {
+          await finish("expired", mail.expired);
+          continue;
+        }
+        subject = mail.subject;
+        body = mail.body;
+      } catch {
+        await finish("failed", "review_preparation");
+        continue;
+      }
+    } else if (job.claimId) {
       const [claim] = await db.select({ id: supportClaims.id, digest: supportClaims.digest }).from(supportClaims)
         .where(and(eq(supportClaims.id, job.claimId), isNull(supportClaims.revokedAt), gt(supportClaims.expiresAt, new Date())));
       if (!claim) {
@@ -149,7 +164,7 @@ export function startSupportMail() {
       }
       const settings = mailSettings();
       if (settings.enabled && settings.smtp && settings.origin) {
-        await drainSupportMail(sendSupportEmail, { origin: settings.origin, team: settings.team });
+        await drainSupportMail(sendSupportEmail, { origin: settings.origin, team: settings.team, reviews: reviewMailEnabled() });
       }
     } catch {
       console.error("Messagerie : cycle de notifications indisponible");

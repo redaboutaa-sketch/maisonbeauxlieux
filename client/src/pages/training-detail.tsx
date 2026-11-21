@@ -4,6 +4,7 @@ import { useRoute, Link } from "wouter";
 import { questionHref } from "@shared/support";
 import { enrollmentHref } from "@shared/agenda";
 import { UpcomingSessions } from "@/components/agenda/public-sessions";
+import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -137,6 +138,7 @@ export default function TrainingDetail() {
           </div>
         </div>
       </section>
+      <ReviewExcerpt kind="training" item={training.id} />
       <PageFaq />
     </div>
   );

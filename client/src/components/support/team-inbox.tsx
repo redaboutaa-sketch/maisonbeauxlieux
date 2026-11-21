@@ -17,8 +17,8 @@ type Settings = {
   mode: "admin" | "agent"; members: Member[];
   mail: { enabled: boolean; smtpConfigured: boolean; siteConfigured: boolean; teamConfigured: boolean };
 };
-const mailKind: Record<string, string> = { receipt: "Accusé de réception", claim: "Code de suivi", team: "Alerte équipe", reply: "Nouvelle réponse", status: "Changement de statut" };
-const mailStatus: Record<string, string> = { queued: "En file d’attente", sending: "En cours", sent: "Accepté par le serveur e-mail", failed: "Échec confirmé", uncertain: "Livraison à vérifier", expired: "Code expiré ou révoqué", manual_retry: "Relance manuelle" };
+const mailKind: Record<string, string> = { receipt: "Accusé de réception", claim: "Code de suivi", team: "Alerte équipe", reply: "Nouvelle réponse", status: "Changement de statut", review: "Invitation à donner un avis" };
+const mailStatus: Record<string, string> = { queued: "En file d’attente", sending: "En cours", sent: "Accepté par le serveur e-mail", failed: "Échec confirmé", uncertain: "Livraison à vérifier", expired: "Lien expiré ou indisponible", manual_retry: "Relance manuelle" };
 const mailReason: Record<string, string> = {
   smtp_temporary: "Refus temporaire du serveur e-mail", smtp_rejected: "Refus du serveur e-mail",
   smtp_unreachable: "Serveur e-mail inaccessible", delivery_unconfirmed: "État de livraison indéterminé",

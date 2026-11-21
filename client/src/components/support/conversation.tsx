@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { supportApi, supportDate, supportError } from "@/lib/support-api";
 import { categories, statuses, type RequestKind, type SupportCategory, type SupportContext, type SupportStatus } from "@shared/support";
 import { Dossier } from "@/components/agenda/dossier";
+import { OwnReview } from "@/components/reviews/own-review";
 
 export type ThreadSummary = {
   id: string; reference: string; kind: RequestKind; category: SupportCategory; status: SupportStatus; subject: string;
@@ -130,6 +131,7 @@ export function Conversation({ thread, base, team, listKey }: {
       {team && <p className="break-words text-sm">{thread.name} · {thread.email}{thread.phone ? ` · ${thread.phone}` : ""}</p>}
     </div>
     {thread.kind !== "question" && <Dossier threadId={thread.id} team={Boolean(team)} />}
+    {!team && thread.kind !== "question" && <OwnReview key={thread.id} threadId={thread.id} />}
     {before && <Button size="sm" variant="outline" disabled={loadOlder.isPending} onClick={() => loadOlder.mutate(before)}>Voir les messages précédents</Button>}
     {loadOlder.isError && <p role="alert" className="text-sm text-destructive">{supportError(loadOlder.error)}</p>}
     <ol className="space-y-3" aria-label="Messages chronologiques">

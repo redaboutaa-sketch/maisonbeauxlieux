@@ -53,6 +53,12 @@ export const PUBLIC_PAGES = {
     label: "Calendrier",
     image: "/images/hero-formations.png",
   },
+  "/temoignages": {
+    title: "Témoignages vérifiés | Maison Beauxlieux",
+    description: "Lisez les témoignages autorisés après une formation esthétique ou une location d’espace chez Maison Beauxlieux, à Vendeville.",
+    label: "Témoignages",
+    image: "/images/section-accueil.png",
+  },
   "/offre-lancement": {
     title: "Offre de lancement des espaces beauté | Maison Beauxlieux",
     description: "Découvrez l’offre de lancement de Maison Beauxlieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",
@@ -66,6 +72,7 @@ export const PRIVATE_PAGES: Record<string, string> = {
   "/reservation": "Réservation",
   "/inscription-formation": "Demande d’inscription",
   "/reservation-espace": "Demande de location",
+  "/donner-un-avis": "Donner votre avis",
   "/paiement": "Paiement",
   "/paiement-succes": "Confirmation du paiement",
   "/reinitialiser-mot-de-passe": "Réinitialisation du mot de passe",

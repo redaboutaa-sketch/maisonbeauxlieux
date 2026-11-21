@@ -1,0 +1,21 @@
+# Avis d’expériences vérifiées
+
+## Invitations
+
+- Une seule invitation par dossier de **formation effectivement suivie** ou de **location effectuée**. La transition `confirmée → terminée` dans **Administration → Demandes** matérialise cette vérification. Pour une formation, marquer d’abord la session terminée après son dernier créneau, puis les dossiers des personnes réellement présentes. Les absences, demandes d’intérêt, dossiers annulés et anciennes réservations sans preuve ne déclenchent pas d’invitation.
+- La file reçoit automatiquement l’invitation en même temps que la validation de l’expérience. Il n’existe pas de bouton pour choisir les destinataires, ni de filtre selon la satisfaction ; le message invite explicitement à donner un retour positif, mitigé ou négatif. L’invitation n’est ni une relance commerciale ni une demande d’avis Google.
+- L’envoi est **désactivé par défaut**. Il nécessite `REVIEW_INVITES_MODE=enabled` en plus de `SUPPORT_MAIL_MODE=smtp`, un SMTP configuré, `SESSION_SECRET` et une origine publique HTTPS validée (`PUBLIC_APP_ORIGIN`). Ne l’activer qu’après contrôle de l’expéditeur et de l’origine dans l’environnement voulu. L’onglet **Avis** indique si l’envoi est configuré ; l’état individuel et les échecs sont consultables dans le journal d’e-mails de la messagerie. Quand l’envoi est désactivé, aucune invitation n’est transmise. Les dossiers éligibles restent en file et ne sont pas sélectionnés à la main lors de l’activation.
+- Le lien dure 14 jours à partir de la première tentative d’envoi. Une vérification du lien ne le consomme pas ; seul un dépôt validé l’utilise, une fois. Le volet privé retire le jeton de la barre d’adresse dès l’ouverture. Revenir à l’e-mail pour rouvrir un formulaire fermé avant le dépôt. Ne jamais copier un lien dans les journaux, dans l’administration ou dans un outil de mesure. Un échec SMTP incertain n’est pas réessayé : voir [Messagerie](messagerie.md).
+
+## Modération et retrait
+
+1. Ouvrir **Administration → Avis**, choisir un état, puis **Consulter l’original**. Tous les avis, y compris ceux sans autorisation de publication, sont consultables uniquement par les administrateurs.
+2. Pour un avis autorisé, appliquer les mêmes critères à toutes les notes. Publier si l’expérience est vérifiée, le texte pertinent et l’avis ne contient ni coordonnées ou informations personnelles de tiers, ni contenu illicite, spam ou promotion. La note et la tonalité ne sont **jamais** des motifs de masquage.
+3. Si l’avis doit être masqué, choisir un motif réel et ajouter une note interne si nécessaire. Ne pas réécrire le témoignage : son original et les décisions sont conservés. Les coordonnées ne figurent pas dans les témoignages publics ; un texte avec un e-mail, un téléphone détecté ou un lien est bloqué à la publication. Le contrôle automatique ne remplace pas la relecture.
+4. L’auteur retire son autorisation depuis **Mon compte → Mes messages → dossier correspondant**, une fois ce dossier rattaché à son compte, ou contacte l’équipe pour faire vérifier sa demande. L’administrateur peut enregistrer ce retrait vérifié. L’avis est alors supprimé des pages publiques et ne peut plus y être republié. Ce retrait ne constitue pas une demande d’effacement des données : traiter séparément toute demande d’exercice des droits.
+
+La page `/temoignages` ne montre que les avis publiés et autorisés. Les extraits présentent jusqu’à trois avis récents, sans filtre sur la note. La moyenne, affichée uniquement sur la page de liste, agrège tous les avis publics autorisés dans le périmètre sélectionné et indique le nombre d’avis. Aucun avis de démo, aucune note en l’absence d’avis, aucun balisage visant des étoiles Google.
+
+## Vérifications
+
+`npm run db:review` applique la migration additive de développement après le socle messagerie et agenda. La configuration Drizzle dédiée sert à générer le SQL, pas à exécuter `push`. Ne pas exécuter de DDL au démarrage ni initialiser des témoignages dans la base principale. `npm run reviews:check` monte une base PostgreSQL isolée, simule le transport e-mail et teste le cycle complet sans envoi réel. `npm run reviews:check -- --browser-reviews` vérifie aussi la collecte et la modération dans le navigateur, puis arrête l’aperçu de test.

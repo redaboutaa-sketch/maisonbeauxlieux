@@ -4,6 +4,8 @@ import { pageSeo, PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, normalizePath, safeJson
 import { yyyyMm, monthKey, calendarFilterKeys } from "../shared/agenda";
 import { publicSessions } from "./agenda/sessions";
 import { validLocal } from "./agenda/rooms";
+import { reviewApiKey, reviewPageLocation } from "../shared/reviews";
+import { publicReviews } from "./reviews/service";
 import type { SeoData } from "../shared/seo";
 
 export type RenderModule = {
@@ -93,6 +95,13 @@ export async function respondWithPage(req: Request, res: Response, template: str
     if (path === "/formations" || path === "/") {
       queries.push({ queryKey: ["/api/agenda/calendar?upcoming=1"], data: await publicSessions() });
     }
+    if (path === "/") {
+      queries.push({ queryKey: [reviewApiKey(undefined, undefined, 0, true)], data: await publicReviews({ page: 0, excerpt: "1" }) });
+    }
+    if (path === "/temoignages") {
+      const scope = reviewPageLocation(params);
+      queries.push({ queryKey: [reviewApiKey(scope.kind, undefined, scope.page)], data: await publicReviews(scope) });
+    }
     if (path === "/calendrier") {
       const month = monthKey.safeParse(params.get("mois"));
       const date = month.success ? month.data : yyyyMm();
@@ -110,6 +119,8 @@ export async function respondWithPage(req: Request, res: Response, template: str
       const space = await storage.getSpaceBySlug(spaceSlug);
       data.space = space?.isActive ? space : null;
       queries.push({ queryKey: ["/api/spaces", spaceSlug], data: data.space });
+      if (data.space) queries.push({ queryKey: [reviewApiKey("rental", data.space.id, 0, true)],
+        data: await publicReviews({ kind: "rental", item: data.space.id, page: 0, excerpt: "1" }) });
     }
     if (trainingSlug) {
       const training = await storage.getTrainingBySlug(trainingSlug);
@@ -117,6 +128,8 @@ export async function respondWithPage(req: Request, res: Response, template: str
       queries.push({ queryKey: ["/api/trainings", trainingSlug], data: data.training });
       if (data.training) {
         queries.push({ queryKey: [`/api/agenda/training/${data.training.id}`], data: await publicSessions({ id: data.training.id }) });
+        queries.push({ queryKey: [reviewApiKey("training", data.training.id, 0, true)],
+          data: await publicReviews({ kind: "training", item: data.training.id, page: 0, excerpt: "1" }) });
       }
     }
     let user = null;
@@ -129,11 +142,12 @@ export async function respondWithPage(req: Request, res: Response, template: str
     queries.push({ queryKey: ["/api/auth/me"], data: user });
   }
   const seo = pageSeo(path, data);
-  const filteredCalendar = path === "/calendrier" && calendarFilterKeys.some(param => params.has(param));
+  const filteredPage = (path === "/calendrier" && calendarFilterKeys.some(param => params.has(param))) ||
+    (path === "/temoignages" && (params.has("type") || params.has("page")));
   const status = seo.indexable || privatePage ? 200 : 404;
   const head = `<title>${escapeHtml(seo.title)}</title>
     <meta name="description" content="${escapeHtml(seo.description)}" />
-    <meta name="robots" content="${filteredCalendar ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"}" />
+    <meta name="robots" content="${filteredPage ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"}" />
     <link rel="canonical" href="${escapeHtml(seo.canonical)}" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Maison Beauxlieux" />
@@ -155,7 +169,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
     .replace("<!--page-state-->", rendered ? `<script id="page-state" type="application/json">${safeJson(rendered.state)}</script>` : "");
   // Public SSR can contain a signed-in navigation bar: never cache across users.
   res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
-  if (filteredCalendar) res.set("X-Robots-Tag", "noindex, follow");
+  if (filteredPage) res.set("X-Robots-Tag", "noindex, follow");
   else if (!seo.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
   return res.send(html);
 }

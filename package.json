@@ -12,9 +12,11 @@
     "seo:browser": "node script/browser-seo-check.mjs",
     "support:check": "bash script/verify-support-isolated.sh",
     "agenda:check": "bash script/verify-support-isolated.sh --agenda",
+    "reviews:check": "bash script/verify-support-isolated.sh --reviews",
     "db:push": "drizzle-kit push",
     "db:support": "tsx script/sync-support-dev.ts",
-    "db:agenda": "tsx script/sync-support-dev.ts agenda"
+    "db:agenda": "tsx script/sync-support-dev.ts agenda",
+    "db:review": "tsx script/sync-support-dev.ts review"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

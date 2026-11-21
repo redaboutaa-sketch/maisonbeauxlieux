@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { enrollmentHref, rentalHref } from "@shared/agenda";
 import { UpcomingSessions } from "@/components/agenda/public-sessions";
+import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { Button } from "@/components/ui/button";
 import { useSiteContent } from "@/lib/site-content";
 import { PageFaq } from "@/lib/page-seo";
@@ -253,6 +254,7 @@ export default function Home() {
         </div>
       </section>
 
+      <ReviewExcerpt />
       <PageFaq />
 
       <section className="relative h-[400px] overflow-hidden" data-testid="section-cta">

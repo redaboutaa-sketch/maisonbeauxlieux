@@ -22,12 +22,13 @@ export function PageSeo() {
   const seo = pageSeo(path, data);
   const params = new URLSearchParams(useSearch());
   const filteredCalendar = path === "/calendrier" && calendarFilterKeys.some(key => params.has(key));
+  const filteredReviews = path === "/temoignages" && (params.has("type") || params.has("page"));
   const schema = JSON.stringify(seo.schema);
   useEffect(() => {
     document.title = seo.title;
     const metas = [
       ["name", "description", seo.description],
-      ["name", "robots", filteredCalendar ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"],
+      ["name", "robots", filteredCalendar || filteredReviews ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"],
       ["property", "og:title", seo.title],
       ["property", "og:description", seo.description],
       ["property", "og:url", seo.canonical],
@@ -60,7 +61,7 @@ export function PageSeo() {
       document.head.appendChild(structured);
     }
     structured.textContent = schema;
-  }, [seo.title, seo.description, seo.canonical, seo.image, seo.indexable, filteredCalendar, schema]);
+  }, [seo.title, seo.description, seo.canonical, seo.image, seo.indexable, filteredCalendar, filteredReviews, schema]);
   return null;
 }
 

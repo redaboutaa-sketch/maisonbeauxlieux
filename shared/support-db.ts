@@ -85,7 +85,7 @@ export const supportMail = pgTable("support_mail", {
   threadId: uuid("thread_id").notNull().references(() => supportThreads.id),
   claimId: uuid("claim_id").references(() => supportClaims.id),
   eventKey: text("event_key").unique().notNull(),
-  kind: text("kind").$type<"receipt" | "claim" | "team" | "reply" | "status">().notNull(),
+  kind: text("kind").$type<"receipt" | "claim" | "team" | "reply" | "status" | "review">().notNull(),
   status: text("status").$type<"queued" | "sending" | "sent" | "failed" | "uncertain" | "expired">().notNull().default("queued"),
   attempts: integer("attempts").notNull().default(0),
   nextAt: instant("next_at").notNull().defaultNow(),

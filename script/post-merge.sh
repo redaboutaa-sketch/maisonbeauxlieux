@@ -5,3 +5,4 @@ set -euo pipefail
 # schema changes rather than assuming all schema drift is part of this task.
 npm run db:support < /dev/null
 npm run db:agenda < /dev/null
+npm run db:review < /dev/null

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import WebSocket from "ws";
@@ -8,7 +8,8 @@ import WebSocket from "ws";
 const origin = process.argv.slice(2).find(arg => /^https?:/.test(arg)) || `https://${process.env.REPLIT_DEV_DOMAIN}`;
 const supportFixtureOnly = process.argv.includes("--support-fixture");
 const agendaFixtureOnly = process.argv.includes("--agenda-fixture");
-if ((supportFixtureOnly || agendaFixtureOnly) && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Utiliser uniquement un aperçu local isolé.");
+const reviewFixtureOnly = process.argv.includes("--review-fixture");
+if ((supportFixtureOnly || agendaFixtureOnly || reviewFixtureOnly) && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Utiliser uniquement un aperçu local isolé.");
 const profile = await mkdtemp(path.join(tmpdir(), "mbl-browser-"));
 const browser = spawn("/repl/tools/bin/chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--remote-debugging-port=9222", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -57,7 +58,70 @@ try {
   };
   await command("Page.enable");
   await command("Runtime.enable");
-  if (agendaFixtureOnly) {
+  if (reviewFixtureOnly) {
+    const fixtureFile = process.argv[process.argv.indexOf("--review-fixture") + 1];
+    if (!fixtureFile?.startsWith("/tmp/")) throw new Error("Fichier d’invitation synthétique uniquement.");
+    const { token, admin, password, room, training } = JSON.parse(await readFile(fixtureFile, "utf8"));
+    const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const choose = (id, value) => evaluate(`(() => { const el=document.getElementById(${JSON.stringify(id)}); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,${JSON.stringify(value)}); el.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+    const type = async (selector, text) => {
+      await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+      await command("Input.insertText", { text });
+    };
+    const goto = async (route, selector) => {
+      await command("Page.navigate", { url: `${origin}${route}` });
+      await waitFor(`document.readyState === 'complete' && !!document.querySelector(${JSON.stringify(selector)})`);
+      await pause(400);
+    };
+    const invitation = `/donner-un-avis#invitation=${token}`;
+    const response = await fetch(`${origin}/donner-un-avis`);
+    assert.match(response.headers.get("x-robots-tag"), /noindex/);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
+    await goto(invitation, '[data-testid="review-form"]');
+    assert.equal(await evaluate("location.hash"), "");
+    assert.equal(await evaluate(`document.querySelector('form input[type="checkbox"]').checked`), false);
+    await click('input[name="note"][value="2"]');
+    await type("#review-comment", "Espace agréable, mais j’aurais préféré un meilleur éclairage.");
+    await type("#review-name", "Camille");
+    await type("#review-profession", "Esthéticienne");
+    await click('form input[type="checkbox"]');
+    await click('form button[type="submit"]');
+    await waitFor(`!!document.querySelector('[data-testid="review-received"]')`);
+    await goto("/temoignages", "h1");
+    assert.match(await evaluate("document.body.innerText"), /Aucun témoignage publié/);
+    await goto(invitation, '[role="alert"]');
+    assert.match(await evaluate(`document.querySelector('[role="alert"]').innerText`), /déjà été utilisé/);
+    await goto("/connexion", '[data-testid="input-login-email"]');
+    await type('[data-testid="input-login-email"]', admin);
+    await type('[data-testid="input-login-password"]', password);
+    await click('[data-testid="button-login-submit"]');
+    await waitFor(`location.pathname === '/mon-compte'`);
+    await command("Emulation.setDeviceMetricsOverride", { width: 1360, height: 900, mobile: false, deviceScaleFactor: 1 });
+    await goto("/admin", '[data-testid="tab-admin-reviews"]');
+    await evaluate(`document.querySelector('[data-testid="tab-admin-reviews"]').dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0}))`);
+    await waitFor(`!!document.getElementById('review-status')`);
+    await choose("review-status", "pending");
+    await waitFor(`document.body.innerText.includes('Camille')`);
+    await evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.innerText === 'Consulter l’original').click()`);
+    await waitFor(`!!document.getElementById('review-action')`);
+    await choose("review-action", "publish");
+    await choose("review-reason", "policy");
+    await click('section[aria-label="Détail de l’avis"] button[type="submit"]');
+    await waitFor(`document.body.innerText.includes('Décision enregistrée')`);
+    for (const route of ["/temoignages", `/espaces/${room}`, "/"]) {
+      await goto(route, '[data-testid="public-review"]');
+      assert.match(await evaluate(`document.querySelector('[data-testid="public-review"]').innerText`), /2 sur 5[\s\S]*Camille/);
+      assert.ok(!(await (await fetch(`${origin}${route}`)).text()).includes("avis-navigateur@example.invalid"));
+    }
+    await goto(`/formations/${training}`, "h1");
+    assert.equal(await evaluate(`document.querySelectorAll('[data-testid="public-review"]').length`), 0);
+    const filtered = await fetch(`${origin}/temoignages?type=training`);
+    assert.equal(filtered.headers.get("x-robots-tag"), "noindex, follow");
+    assert.deepEqual(hydrationErrors, []);
+    assert.deepEqual(errors, []);
+    console.log("Navigateur : lien privé, collecte mobile, modération, rendu public contextualisé et absence de données privées.");
+  } else if (agendaFixtureOnly) {
     const click = async selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
     const tab = async id => evaluate(`document.querySelector('[data-testid="${id}"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })) && true`);
     const field = async (id, value) => evaluate(`(() => {

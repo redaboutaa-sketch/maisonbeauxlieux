@@ -8,6 +8,7 @@ import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, type Actor, type Tx } from "../support/service";
 import { checkConflict, checkSchedule, lockRooms, roomConfiguration, validSlot, type Executor } from "./rooms";
 import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quoteWithFingerprint, snapshot, type Session } from "./sessions";
+import { queueReviewInvitation } from "../reviews/invitations";
 
 type Dossier = typeof agendaDossiers.$inferSelect;
 type Rental = z.infer<typeof rentalQuoteInput>;
@@ -214,6 +215,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
         reason: form.reason, data: { scheduleReason: form.scheduleReason, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice },
       }).returning();
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
+      if (next === "completed") await queueReviewInvitation(tx, row, now);
     }
     if (form.fundingStatus && form.fundingStatus !== row.fundingStatus) {
       if (row.kind === "rental") throw new SupportError(400, "Ce dossier ne concerne pas le financement d’une formation.");

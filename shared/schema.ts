@@ -220,3 +220,4 @@ export type InsertForfaitSlot = z.infer<typeof insertForfaitSlotSchema>;
 
 export * from "./support-db";
 export * from "./agenda-db";
+export * from "./review-db";

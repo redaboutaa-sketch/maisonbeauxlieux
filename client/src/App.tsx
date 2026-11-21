@@ -18,9 +18,11 @@ import APropos from "@/pages/a-propos";
 import Contact from "@/pages/contact";
 import Confidentialite from "@/pages/confidentialite";
 import Calendrier from "@/pages/calendrier";
+import Temoignages from "@/pages/temoignages";
 const Connexion = lazy(() => import("@/pages/connexion"));
 const InscriptionFormation = lazy(() => import("@/pages/inscription-formation"));
 const ReservationEspace = lazy(() => import("@/pages/reservation-espace"));
+const DonnerUnAvis = lazy(() => import("@/pages/donner-un-avis"));
 const Reservation = lazy(() => import("@/pages/reservation"));
 const MonCompte = lazy(() => import("@/pages/mon-compte"));
 const Admin = lazy(() => import("@/pages/admin"));
@@ -47,6 +49,8 @@ function Router() {
       <Route path="/contact" component={Contact} />
       <Route path="/confidentialite" component={Confidentialite} />
       <Route path="/calendrier" component={Calendrier} />
+      <Route path="/temoignages" component={Temoignages} />
+      <Route path="/donner-un-avis" component={DonnerUnAvis} />
       <Route path="/inscription-formation" component={InscriptionFormation} />
       <Route path="/reservation-espace" component={ReservationEspace} />
       <Route path="/connexion" component={Connexion} />

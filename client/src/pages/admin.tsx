@@ -21,6 +21,7 @@ import { TeamInbox } from "@/components/support/team-inbox";
 import { SessionsAdmin } from "@/components/agenda/admin-sessions";
 import { AgendaPlanning } from "@/components/agenda/admin-planning";
 import { AgendaDossiers } from "@/components/agenda/admin-dossiers";
+import { AdminReviews } from "@/components/reviews/admin-reviews";
 import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -730,6 +731,7 @@ export default function Admin() {
           </TabsTrigger>
           <TabsTrigger value="agenda-dossiers" data-testid="tab-admin-agenda-dossiers">Demandes</TabsTrigger>
           <TabsTrigger value="agenda-planning" data-testid="tab-admin-agenda-planning">Planning partagé</TabsTrigger>
+          <TabsTrigger value="reviews" data-testid="tab-admin-reviews">Avis</TabsTrigger>
           <TabsTrigger value="cancellations" data-testid="tab-admin-cancellations">
             <XCircle className="mr-1.5 h-4 w-4" />
             Annulations ({cancellationCount})
@@ -798,6 +800,7 @@ export default function Admin() {
 
         <TabsContent value="agenda-dossiers"><AgendaDossiers /></TabsContent>
         <TabsContent value="agenda-planning"><AgendaPlanning /></TabsContent>
+        <TabsContent value="reviews"><AdminReviews /></TabsContent>
         <TabsContent value="sessions">
           <SessionsAdmin />
           <details className="mt-6 rounded-lg border p-4">

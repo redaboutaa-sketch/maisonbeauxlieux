@@ -12,6 +12,7 @@ import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "../shared
 import { SITE_URL } from "@shared/seo";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
+import { registerReviewRoutes } from "./reviews/routes";
 import { publicOrigin } from "./support/mail";
 import { digest, limit, SupportError } from "./support/service";
 import { db } from "./db";
@@ -347,6 +348,7 @@ export async function registerRoutes(
 
   registerSupportRoutes(app);
   registerAgendaRoutes(app);
+  registerReviewRoutes(app);
 
   app.get("/api/admin/bookings", requireAdmin, async (_req, res) => {
     const allBookings = await storage.getBookings();

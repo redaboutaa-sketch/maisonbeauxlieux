@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { rentalHref } from "@shared/agenda";
 import { questionHref } from "@shared/support";
+import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -172,6 +173,7 @@ export default function SpaceDetail() {
           </div>
         </div>
       </section>
+      <ReviewExcerpt kind="rental" item={space.id} />
       <PageFaq />
     </div>
   );
