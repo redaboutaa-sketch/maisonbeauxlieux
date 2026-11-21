@@ -8,7 +8,7 @@ type User = Omit<StoredUser, "password">;
 function clearPrivateQueries() {
   queryClient.removeQueries({ predicate: ({ queryKey }) => {
     const key = String(queryKey[0]);
-    return key.startsWith("support-") || /^\/api\/(admin|team|support|bookings|documents|forfaits|signatures)(\/|$)/.test(key);
+    return key.startsWith("support-") || key.startsWith("/api/agenda/my/") || /^\/api\/(admin|team|support|bookings|documents|forfaits|signatures)(\/|$)/.test(key);
   } });
 }
 

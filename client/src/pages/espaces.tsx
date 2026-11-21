@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { bookingHref, bookingLabel } from "@shared/payment-policy";
+import { rentalHref } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,9 +59,9 @@ function SpaceCard({ space }: { space: Space }) {
               En savoir plus
             </Button>
           </Link>
-          <Link href={bookingHref(`/reservation?type=espace&spaceId=${space.id}`)}>
+          <Link href={rentalHref(space.id)}>
             <Button size="sm" className="uppercase tracking-widest text-[10px]" data-testid={`button-space-reserve-${space.id}`}>
-              {bookingLabel("Réserver")}
+              Demander un créneau
               <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </Link>

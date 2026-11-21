@@ -18,6 +18,10 @@ import {
 import { AdminContentTab } from "@/components/admin-content-tab";
 import { AdminDocumentsTab } from "@/components/admin-documents-tab";
 import { TeamInbox } from "@/components/support/team-inbox";
+import { SessionsAdmin } from "@/components/agenda/admin-sessions";
+import { AgendaPlanning } from "@/components/agenda/admin-planning";
+import { AgendaDossiers } from "@/components/agenda/admin-dossiers";
+import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Space, Training, ContactMessage, User as UserType } from "@shared/schema";
@@ -281,7 +285,7 @@ function BookingsTable({
               </div>
               {(b.status === "pending" || (b.status !== "cancelled" && b.status !== "refunded")) && (
                 <div className="flex gap-2 pt-1 border-t">
-                  {b.status === "pending" && (
+                  {ONLINE_PAYMENTS_ENABLED && b.status === "pending" && (
                     <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => onConfirm(b.id)} disabled={confirming} data-testid={`button-confirm-${b.id}`}>
                       <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-primary" />
                       Confirmer
@@ -343,7 +347,7 @@ function BookingsTable({
                 </TableCell>
                 <TableCell>
                   <div className="flex gap-1">
-                    {b.status === "pending" && (
+                    {ONLINE_PAYMENTS_ENABLED && b.status === "pending" && (
                       <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => onConfirm(b.id)} disabled={confirming} title="Confirmer" data-testid={`button-confirm-${b.id}-desktop`}>
                         <CheckCircle2 className="h-4 w-4 text-primary" />
                       </Button>
@@ -590,7 +594,9 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
 
 export default function Admin() {
   const [, setLocation] = useLocation();
-  const initialTab = new URLSearchParams(useSearch()).get("vue") === "messagerie" ? "inbox" : "overview";
+  const search = new URLSearchParams(useSearch());
+  const initialTab = search.get("vue") === "messagerie" ? "inbox" : "overview";
+  const selectedDossier = search.get("dossier");
   const { user, isLoading: authLoading, logout } = useAuth();
   const { toast } = useToast();
 
@@ -708,7 +714,7 @@ export default function Admin() {
         </div>
       </div>
 
-      <Tabs defaultValue={initialTab}>
+      <Tabs defaultValue={initialTab} key={`${initialTab}:${selectedDossier}`}>
         <TabsList className="mb-6 flex-wrap h-auto gap-1">
           <TabsTrigger value="overview" data-testid="tab-admin-overview">
             <LayoutDashboard className="mr-1.5 h-4 w-4" />
@@ -720,8 +726,10 @@ export default function Admin() {
           </TabsTrigger>
           <TabsTrigger value="sessions" data-testid="tab-admin-sessions">
             <GraduationCap className="mr-1.5 h-4 w-4" />
-            Sessions ({sessions.length})
+            Sessions
           </TabsTrigger>
+          <TabsTrigger value="agenda-dossiers" data-testid="tab-admin-agenda-dossiers">Demandes</TabsTrigger>
+          <TabsTrigger value="agenda-planning" data-testid="tab-admin-agenda-planning">Planning partagé</TabsTrigger>
           <TabsTrigger value="cancellations" data-testid="tab-admin-cancellations">
             <XCircle className="mr-1.5 h-4 w-4" />
             Annulations ({cancellationCount})
@@ -788,7 +796,13 @@ export default function Admin() {
           )}
         </TabsContent>
 
+        <TabsContent value="agenda-dossiers"><AgendaDossiers /></TabsContent>
+        <TabsContent value="agenda-planning"><AgendaPlanning /></TabsContent>
         <TabsContent value="sessions">
+          <SessionsAdmin />
+          <details className="mt-6 rounded-lg border p-4">
+            <summary className="font-medium">Sessions historiques (hors calendrier public)</summary>
+            <div className="mt-4">
           {sLoading ? (
             <div className="space-y-4">
               {[1, 2, 3].map(i => <Skeleton key={i} className="h-24 rounded-lg" />)}
@@ -796,6 +810,8 @@ export default function Admin() {
           ) : (
             <SessionsPanel sessions={sessions} />
           )}
+            </div>
+          </details>
         </TabsContent>
 
         <TabsContent value="cancellations">
@@ -913,7 +929,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="inbox">
-          <TeamInbox key={user.id} userId={user.id} />
+          <TeamInbox key={`${user.id}:${selectedDossier}`} userId={user.id} initialThread={selectedDossier} />
         </TabsContent>
 
         <TabsContent value="messages">

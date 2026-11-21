@@ -1,16 +1,15 @@
 import { TrainingPrice } from "@/components/training-price";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
-import { ONLINE_PAYMENTS_ENABLED, bookingHref, bookingLabel } from "@shared/payment-policy";
 import { questionHref } from "@shared/support";
+import { enrollmentHref } from "@shared/agenda";
+import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Clock, CheckCircle2, ArrowLeft, CalendarDays } from "lucide-react";
-import type { Training, TrainingSession } from "@shared/schema";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { ArrowRight, Clock, CheckCircle2, ArrowLeft } from "lucide-react";
+import type { Training } from "@shared/schema";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
 
@@ -20,12 +19,6 @@ export default function TrainingDetail() {
     queryKey: ["/api/trainings", params?.slug],
     enabled: !!params?.slug,
   });
-
-  const { data: sessions } = useQuery<TrainingSession[]>({
-    queryKey: ["/api/trainings", params?.slug, "sessions"],
-    enabled: !!training,
-  });
-  const upcomingSessions = (sessions || []).filter(s => s.status === "open" && new Date(s.startDate).getTime() >= Date.now());
 
   if (isLoading) {
     return (
@@ -112,6 +105,7 @@ export default function TrainingDetail() {
                   </ul>
                 </div>
               )}
+              <div className="mt-10"><UpcomingSessions trainingId={training.id} slug={training.slug} /></div>
             </div>
 
             <div className="lg:col-span-2">
@@ -126,37 +120,17 @@ export default function TrainingDetail() {
                       <span className="text-xl font-bold text-[#2c2c2c] text-right"><TrainingPrice training={training} /></span>
                     </div>
                     <p className="text-xs text-[#888] leading-relaxed">
-                      Pour un projet de financement, <Link href={questionHref({ training: training.slug, category: "financement" })} className="text-primary underline">demandez un devis et une confirmation d’éligibilité</Link> pour cette formation et votre situation.
+                      <Link href={questionHref({ training: training.slug, category: "financement" })} className="text-primary underline">Étudier mon financement</Link> : la prise en charge dépend de votre situation et de l’étude du dossier.
                     </p>
                   </div>
 
-                  {upcomingSessions.length > 0 && (
-                    <div className="mt-8">
-                      <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-[#888] mb-4">Prochaines sessions</h3>
-                      <div className="space-y-3">
-                        {upcomingSessions.map((session) => (
-                          <div key={session.id} className="flex items-center justify-between border border-[#eee] rounded-sm p-3">
-                            <div className="flex items-center gap-2">
-                              <CalendarDays className="h-4 w-4 text-primary" />
-                              <span className="text-sm text-[#666]">
-                                {format(new Date(session.startDate), "d MMM yyyy", { locale: fr })}
-                              </span>
-                            </div>
-                            <Badge variant={session.remainingSeats > 0 ? "secondary" : "destructive"} className="text-xs">
-                              {session.remainingSeats > 0 ? `${session.remainingSeats} places` : "Complet"}
-                            </Badge>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <Link href={ONLINE_PAYMENTS_ENABLED ? bookingHref(`/reservation?type=formation&trainingId=${training.id}`) : questionHref({ training: training.slug })}>
-                    <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-training">
-                      {bookingLabel("S'inscrire à cette formation", "Se renseigner sur cette formation")}
+                  <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-training">
+                    <Link href={enrollmentHref(training.id)}>
+                      Demander mon inscription
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
+                  <Link href={questionHref({ training: training.slug })} className="mt-4 block text-center text-sm font-medium underline">Poser une question</Link>
                 </CardContent>
               </Card>
             </div>

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { useLocation, Link } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { SiteContent, Space, Training } from "@shared/schema";
 import { pageSeo, normalizePath, type SeoData } from "@shared/seo";
+import { calendarFilterKeys } from "@shared/agenda";
 
 export function useSeoData(): { path: string; data: SeoData } {
   const [location] = useLocation();
@@ -19,12 +20,14 @@ export function useSeoData(): { path: string; data: SeoData } {
 export function PageSeo() {
   const { path, data } = useSeoData();
   const seo = pageSeo(path, data);
+  const params = new URLSearchParams(useSearch());
+  const filteredCalendar = path === "/calendrier" && calendarFilterKeys.some(key => params.has(key));
   const schema = JSON.stringify(seo.schema);
   useEffect(() => {
     document.title = seo.title;
     const metas = [
       ["name", "description", seo.description],
-      ["name", "robots", seo.indexable ? "index, follow" : "noindex, nofollow"],
+      ["name", "robots", filteredCalendar ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"],
       ["property", "og:title", seo.title],
       ["property", "og:description", seo.description],
       ["property", "og:url", seo.canonical],
@@ -57,7 +60,7 @@ export function PageSeo() {
       document.head.appendChild(structured);
     }
     structured.textContent = schema;
-  }, [seo.title, seo.description, seo.canonical, seo.image, seo.indexable, schema]);
+  }, [seo.title, seo.description, seo.canonical, seo.image, seo.indexable, filteredCalendar, schema]);
   return null;
 }
 
@@ -80,6 +83,7 @@ export function PageFaq() {
         <p className="mt-8 text-sm text-[#666]">
           <Link href="/espaces" className="text-primary underline underline-offset-2">Voir les espaces</Link>
           {" · "}<Link href="/formations" className="text-primary underline underline-offset-2">Consulter les formations</Link>
+          {" · "}<Link href="/calendrier" className="text-primary underline underline-offset-2">Voir le calendrier des sessions</Link>
           {" · "}<Link href="/tarifs" className="text-primary underline underline-offset-2">Tarifs</Link>
           {" · "}<Link href="/contact" className="text-primary underline underline-offset-2">Demander une visite ou des renseignements</Link>
         </p>

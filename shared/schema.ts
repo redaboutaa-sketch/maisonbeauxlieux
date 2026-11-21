@@ -219,3 +219,4 @@ export type ForfaitSlot = typeof forfaitSlots.$inferSelect;
 export type InsertForfaitSlot = z.infer<typeof insertForfaitSlotSchema>;
 
 export * from "./support-db";
+export * from "./agenda-db";

@@ -21,7 +21,13 @@ export SUPPORT_MAIL_MODE=disabled SMTP_HOST= SMTP_PORT= SMTP_FROM= SMTP_USER= SM
 # idempotent. All subsequent fixtures are written to this temporary database.
 npm run db:push < /dev/null
 npm run db:support
-./node_modules/.bin/tsx script/verify-support.ts
+npm run db:agenda
+if [[ "${1:-}" == "--agenda" ]]; then
+  shift
+  ./node_modules/.bin/tsx script/verify-agenda.ts
+else
+  ./node_modules/.bin/tsx script/verify-support.ts
+fi
 
 if [[ "${1:-}" == "--keep-preview" ]]; then
   export PORT="${2:?Indiquer le port libre de l’aperçu de test}"

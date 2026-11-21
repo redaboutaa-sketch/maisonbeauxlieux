@@ -1,6 +1,9 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { pageSeo, PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, normalizePath, safeJson, contentValue } from "../shared/seo";
+import { yyyyMm, monthKey, calendarFilterKeys } from "../shared/agenda";
+import { publicSessions } from "./agenda/sessions";
+import { validLocal } from "./agenda/rooms";
 import type { SeoData } from "../shared/seo";
 
 export type RenderModule = {
@@ -76,18 +79,32 @@ export async function respondWithPage(req: Request, res: Response, template: str
   }
   const data: SeoData = {};
   const queries: { queryKey: string[]; data: unknown }[] = [];
+  const params = new URL(req.originalUrl, SITE_URL).searchParams;
   if (!privatePage) {
     data.content = await storage.getSiteContent();
     queries.push({ queryKey: ["/api/content"], data: data.content });
     if (path === "/espaces" || path === "/tarifs") {
       queries.push({ queryKey: ["/api/spaces"], data: await storage.getSpaces() });
     }
-    if (path === "/formations" || path === "/tarifs") {
+    if (path === "/formations" || path === "/tarifs" || path === "/calendrier") {
       data.trainings = await storage.getTrainings();
       queries.push({ queryKey: ["/api/trainings"], data: data.trainings });
     }
-    if (path === "/formations") {
-      queries.push({ queryKey: ["/api/training-sessions"], data: await storage.getTrainingSessions() });
+    if (path === "/formations" || path === "/") {
+      queries.push({ queryKey: ["/api/agenda/calendar?upcoming=1"], data: await publicSessions() });
+    }
+    if (path === "/calendrier") {
+      const month = monthKey.safeParse(params.get("mois"));
+      const date = month.success ? month.data : yyyyMm();
+      const slug = params.get("formation") || undefined;
+      const availability = params.get("disponibilite") || undefined;
+      if ((!slug || /^[a-z0-9-]{1,100}$/.test(slug)) && (!availability || ["open", "waitlist", "closed", "cancelled"].includes(availability))) {
+        const next = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5)), 1)).toISOString().slice(0, 10);
+        const key = new URLSearchParams({ month: date, ...(slug ? { training: slug } : {}), ...(availability ? { availability } : {}) });
+        queries.push({ queryKey: [`/api/agenda/calendar?${key}`], data: await publicSessions({
+          slug, availability, from: validLocal(`${date}-01T00:00`), to: validLocal(`${next}T00:00`),
+        }) });
+      }
     }
     if (spaceSlug) {
       const space = await storage.getSpaceBySlug(spaceSlug);
@@ -99,7 +116,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
       data.training = training?.isActive ? training : null;
       queries.push({ queryKey: ["/api/trainings", trainingSlug], data: data.training });
       if (data.training) {
-        queries.push({ queryKey: ["/api/trainings", trainingSlug, "sessions"], data: await storage.getSessionsByTrainingId(data.training.id) });
+        queries.push({ queryKey: [`/api/agenda/training/${data.training.id}`], data: await publicSessions({ id: data.training.id }) });
       }
     }
     let user = null;
@@ -112,10 +129,11 @@ export async function respondWithPage(req: Request, res: Response, template: str
     queries.push({ queryKey: ["/api/auth/me"], data: user });
   }
   const seo = pageSeo(path, data);
+  const filteredCalendar = path === "/calendrier" && calendarFilterKeys.some(param => params.has(param));
   const status = seo.indexable || privatePage ? 200 : 404;
   const head = `<title>${escapeHtml(seo.title)}</title>
     <meta name="description" content="${escapeHtml(seo.description)}" />
-    <meta name="robots" content="${seo.indexable ? "index, follow" : "noindex, nofollow"}" />
+    <meta name="robots" content="${filteredCalendar ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"}" />
     <link rel="canonical" href="${escapeHtml(seo.canonical)}" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Maison Beauxlieux" />
@@ -137,6 +155,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
     .replace("<!--page-state-->", rendered ? `<script id="page-state" type="application/json">${safeJson(rendered.state)}</script>` : "");
   // Public SSR can contain a signed-in navigation bar: never cache across users.
   res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
-  if (!seo.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
+  if (filteredCalendar) res.set("X-Robots-Tag", "noindex, follow");
+  else if (!seo.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
   return res.send(html);
 }

@@ -28,6 +28,8 @@ import type { Booking, Space, Training, ForfaitSlot } from "@shared/schema";
 import { isForfait, FORFAIT_HOURS } from "@shared/schema";
 import { ClientMessages } from "@/components/support/client-messages";
 import { TeamInbox } from "@/components/support/team-inbox";
+import { AgendaDossiers } from "@/components/agenda/admin-dossiers";
+import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 
 type EnrichedBooking = Booking & { space?: Space; training?: Training };
 
@@ -720,7 +722,7 @@ export default function MonCompte() {
         </TabsList>
 
         <TabsContent value="messages"><ClientMessages key={user.id} userId={user.id} /></TabsContent>
-        {supportAccess?.mode === "agent" && <TabsContent value="team"><TeamInbox key={user.id} userId={user.id} /></TabsContent>}
+        {supportAccess?.mode === "agent" && <TabsContent value="team"><div className="space-y-8"><TeamInbox key={user.id} userId={user.id} /><AgendaDossiers admin={false} /></div></TabsContent>}
 
         {/* À venir */}
         <TabsContent value="upcoming">
@@ -869,7 +871,7 @@ export default function MonCompte() {
                             <span className="text-xs text-muted-foreground">{remainH}h restantes sur {totalH}h</span>
                           </div>
                         </div>
-                        {canBook && (
+                        {canBook && ONLINE_PAYMENTS_ENABLED && (
                           <Button
                             size="sm"
                             onClick={() => setSlotModalForfait(f)}

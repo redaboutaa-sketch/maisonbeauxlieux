@@ -5,3 +5,4 @@
 - [Publication sans paiement](payment-rollout.md) — suspension volontaire pour publier le SEO ; réactivation uniquement après validation de Stripe Live.
 - [Kits de formation](training-kits.md) — « + kit » signifie kit de démarrage offert, pas supplément à facturer.
 - [Sécurité des demandes et des e-mails](support-safety.md) — une remise SMTP incertaine n’est pas réessayée et une adresse seule ne rattache pas un dossier.
+- [Disponibilité réellement validée](agenda-validation.md) — les anciens statuts et horaires d’accueil ne suffisent pas pour publier des dates ou des tarifs.

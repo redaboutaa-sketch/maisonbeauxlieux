@@ -463,6 +463,8 @@ export function AdminContentTab() {
             <p className="text-xs text-muted-foreground -mt-1">Astuce : utilisez une nouvelle ligne pour couper le titre en deux.</p>
             <FieldEditor section="accueil" fieldKey="hero_subtitle" label="Sous-titre" fallback="Beauté & Bien-être" />
             <FieldEditor section="accueil" fieldKey="hero_primary_cta" label="Libellé du bouton Espaces" fallback="Découvrez Nos Espaces" />
+            <FieldEditor section="accueil" fieldKey="training_request_cta" label="Lien vers les demandes d’inscription" fallback="Je souhaite me former" />
+            <FieldEditor section="accueil" fieldKey="rental_request_cta" label="Lien vers les demandes de location" fallback="Je souhaite louer un espace" />
           </CardContent>
         </Card>
 

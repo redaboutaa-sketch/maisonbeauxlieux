@@ -1,5 +1,6 @@
 import { Link } from "wouter";
-import { bookingHref, bookingLabel } from "@shared/payment-policy";
+import { enrollmentHref, rentalHref } from "@shared/agenda";
+import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { Button } from "@/components/ui/button";
 import { useSiteContent } from "@/lib/site-content";
 import { PageFaq } from "@/lib/page-seo";
@@ -75,6 +76,15 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="bg-[#f9f6f2] py-14" aria-label="Choisir votre parcours">
+        <div className="mx-auto max-w-5xl space-y-8 px-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Link className="rounded-lg border bg-card p-5 font-serif text-xl font-bold text-primary underline" href={enrollmentHref()}>{c("accueil", "training_request_cta", "Je souhaite me former")}</Link>
+            <Link className="rounded-lg border bg-card p-5 font-serif text-xl font-bold text-primary underline" href={rentalHref()}>{c("accueil", "rental_request_cta", "Je souhaite louer un espace")}</Link>
+          </div>
+          <UpcomingSessions />
+        </div>
+      </section>
       <section className="py-24 bg-white" data-testid="section-welcome">
         <div className="mx-auto max-w-4xl px-6 text-center">
           <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">
@@ -138,13 +148,13 @@ export default function Home() {
             ))}
           </div>
           <div className="mt-16 text-center">
-            <Link href={bookingHref()}>
+            <Link href={rentalHref()}>
               <Button
                 size="lg"
                 className="uppercase tracking-widest text-xs"
                 data-testid="button-features-reserve"
               >
-                {bookingLabel("Réserver")}
+                Demander un créneau
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
@@ -274,14 +284,14 @@ export default function Home() {
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
-              <Link href={bookingHref()}>
+              <Link href="/mon-compte?vue=messages">
                 <Button
                   variant="outline"
                   size="lg"
                   className="border-white/60 text-white no-default-hover-elevate hover:bg-white/10 uppercase tracking-widest text-xs"
                   data-testid="button-cta-reserve"
                 >
-                  {bookingLabel("Réserver")}
+                  Suivre ma demande
                 </Button>
               </Link>
             </div>

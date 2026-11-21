@@ -49,6 +49,8 @@ export function Footer() {
                 ...(ONLINE_PAYMENTS_ENABLED ? [{ href: "/reservation", label: "Réserver" }] : []),
                 { href: "/a-propos", label: "À propos" },
                 { href: "/contact", label: "Contact" },
+                { href: "/calendrier", label: "Calendrier des formations" },
+                { href: "/mon-compte?vue=messages", label: "Suivre ma demande" },
                 { href: "/contact#message", label: "Une question ?" },
                 { href: "/confidentialite", label: "Confidentialité" },
               ].map((l) => (

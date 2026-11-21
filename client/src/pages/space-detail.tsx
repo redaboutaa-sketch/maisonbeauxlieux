@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
-import { ONLINE_PAYMENTS_ENABLED, bookingHref, bookingLabel } from "@shared/payment-policy";
+import { rentalHref } from "@shared/agenda";
 import { questionHref } from "@shared/support";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -159,12 +159,13 @@ export default function SpaceDetail() {
                       </div>
                     )}
                   </div>
-                  <Link href={ONLINE_PAYMENTS_ENABLED ? bookingHref(`/reservation?type=espace&spaceId=${space.id}`) : questionHref({ space: space.slug })}>
-                    <Button className="mt-8 w-full uppercase tracking-widest text-xs" size="lg" data-testid="button-reserve-space">
-                      {bookingLabel("Réserver cet espace")}
+                  <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-space">
+                    <Link href={rentalHref(space.id)}>
+                      Demander ce créneau
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
+                  <Link href={questionHref({ space: space.slug })} className="mt-4 block text-center text-sm font-medium underline">Poser une question</Link>
                 </CardContent>
               </Card>
             </div>

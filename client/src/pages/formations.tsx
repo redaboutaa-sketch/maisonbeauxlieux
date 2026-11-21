@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { bookingHref, bookingLabel } from "@shared/payment-policy";
+import { ONLINE_PAYMENTS_ENABLED, bookingHref, bookingLabel } from "@shared/payment-policy";
+import { enrollmentHref } from "@shared/agenda";
+import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, Clock, Info, CalendarDays } from "lucide-react";
@@ -66,13 +68,13 @@ function TrainingCard({ training }: { training: Training }) {
               Programme
             </Button>
           </Link>
-          <Link href={bookingHref(`/reservation?type=formation&trainingId=${training.id}`)}>
+          <Link href={enrollmentHref(training.id)}>
             <Button
               size="sm"
               className="uppercase tracking-widest text-[10px]"
               data-testid={`button-training-reserve-${training.id}`}
             >
-              {bookingLabel("S'inscrire", "Se renseigner")}
+              Demander une inscription
               <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </Link>
@@ -88,6 +90,7 @@ export default function Formations() {
   });
   const { data: sessions } = useQuery<TrainingSession[]>({
     queryKey: ["/api/training-sessions"],
+    enabled: ONLINE_PAYMENTS_ENABLED,
   });
 
   const upcomingSessions = sessions
@@ -201,7 +204,8 @@ export default function Formations() {
         </div>
       </section>
 
-      {upcomingSessions.length > 0 && (
+      <div className="mx-auto max-w-5xl px-6 py-12"><UpcomingSessions /></div>
+      {ONLINE_PAYMENTS_ENABLED && upcomingSessions.length > 0 && (
         <section className="py-20 bg-[#f9f6f2]" data-testid="section-calendar">
           <div className="mx-auto max-w-5xl px-6 sm:px-8">
             <div className="text-center mb-12">

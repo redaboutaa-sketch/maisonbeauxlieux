@@ -17,7 +17,7 @@ declare module "http" {
   }
 }
 
-app.use(["/api/contact", "/api/support", "/api/team/support"], express.json({ limit: "24kb" }));
+app.use(["/api/contact", "/api/support", "/api/team/support", "/api/agenda", "/api/admin/agenda", "/api/team/agenda"], express.json({ limit: "32kb" }));
 app.use(
   express.json({
     limit: "10mb",

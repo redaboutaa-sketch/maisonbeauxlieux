@@ -7,7 +7,8 @@ import WebSocket from "ws";
 
 const origin = process.argv.slice(2).find(arg => /^https?:/.test(arg)) || `https://${process.env.REPLIT_DEV_DOMAIN}`;
 const supportFixtureOnly = process.argv.includes("--support-fixture");
-if (supportFixtureOnly && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Utiliser uniquement un aperçu local isolé.");
+const agendaFixtureOnly = process.argv.includes("--agenda-fixture");
+if ((supportFixtureOnly || agendaFixtureOnly) && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Utiliser uniquement un aperçu local isolé.");
 const profile = await mkdtemp(path.join(tmpdir(), "mbl-browser-"));
 const browser = spawn("/repl/tools/bin/chromium", ["--headless", "--no-sandbox", "--disable-dev-shm-usage", "--remote-debugging-port=9222", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -51,12 +52,96 @@ try {
     return result.result.value;
   };
   const waitFor = async expression => {
-    for (let i = 0; i < 60; i++) { if (await evaluate(expression)) return; await pause(200); }
+    for (let i = 0; i < 60; i++) { if (await evaluate(`Boolean(${expression})`)) return; await pause(200); }
     throw new Error(`Timeout : ${expression}`);
   };
   await command("Page.enable");
   await command("Runtime.enable");
-  if (supportFixtureOnly) {
+  if (agendaFixtureOnly) {
+    const click = async selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const tab = async id => evaluate(`document.querySelector('[data-testid="${id}"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })) && true`);
+    const field = async (id, value) => evaluate(`(() => {
+      const el = document.getElementById(${JSON.stringify(id)});
+      Object.getOwnPropertyDescriptor(el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true}));
+    })()`);
+    const goto = async (route, selector) => {
+      await command("Page.navigate", { url: `${origin}${route}` });
+      await waitFor(`document.readyState === 'complete' && !!document.querySelector(${JSON.stringify(selector)})`);
+      await pause(500);
+    };
+    const checkSubmit = page => waitFor(`document.querySelector('form button[type="submit"]') && !document.querySelector('form button[type="submit"]').disabled && document.body.innerText.includes(${JSON.stringify(page)})`);
+    const submit = () => click("form button[type='submit']");
+    const coordinates = async email => {
+      await field("agenda-first", "Visiteur");
+      await field("agenda-last", "Synthétique");
+      await field("agenda-email", email);
+      await field("agenda-phone", "0600000000");
+    };
+    await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await goto("/formations/agenda-fixture", '[data-testid="button-reserve-training"]');
+    await click('[data-testid="button-reserve-training"]');
+    await waitFor(`location.pathname === '/inscription-formation' && !!document.querySelector('#enroll-session')`);
+    assert.ok(await evaluate(`document.getElementById('enroll-training').value !== ''`), "Formation préremplie");
+    await waitFor(`document.querySelector('#enroll-session option[value="interest"]')`);
+    await field("enroll-session", "interest");
+    await field("enroll-variant", "Option B");
+    await checkSubmit("Formation, variante et date");
+    await submit();
+    await waitFor(`document.getElementById('agenda-first')`);
+    await coordinates("browser-training@example.invalid");
+    await field("enroll-situation", "professional");
+    await submit();
+    await waitFor(`document.body.innerText.includes('850,00') && !!document.querySelector('#enroll-funding')`);
+    await field("enroll-funding", "help");
+    await submit();
+    await waitFor(`document.querySelector('[data-testid="agenda-reference"]') && document.body.innerText.includes('ne vaut pas inscription')`);
+
+    await goto("/espaces/salle-non-configuree", '[data-testid="button-reserve-space"]');
+    await click('[data-testid="button-reserve-space"]');
+    await waitFor(`location.pathname === '/reservation-espace' && document.getElementById('rental-space')?.value`);
+    const day = new Date(Date.now() + 35 * 86_400_000).toISOString().slice(0, 10);
+    await field("rental-start", `${day}T10:00`);
+    await field("rental-end", `${day}T11:00`);
+    await field("rental-formula", "hour");
+    await field("rental-guests", "2");
+    await submit();
+    await waitFor(`document.getElementById('agenda-first')`);
+    await coordinates("browser-rental@example.invalid");
+    await field("rental-use", "Atelier test navigateur");
+    await submit();
+    await waitFor(`document.body.innerText.includes('Tarif à confirmer par l’équipe') && document.body.innerText.includes('Disponibilité à confirmer')`);
+    await submit();
+    await waitFor(`document.querySelector('[data-testid="agenda-reference"]') && document.body.innerText.includes('Aucun montant n’a été débité')`);
+    assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 2`), "Demande lisible sur mobile");
+
+    await goto("/calendrier", '#filter-calendar-training');
+    await field("filter-calendar-training", "agenda-fixture");
+    await waitFor(`location.search.includes('formation=agenda-fixture')`);
+    await command("Emulation.setDeviceMetricsOverride", { width: 1260, height: 900, deviceScaleFactor: 1, mobile: false });
+    await evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.innerText === 'Vue mensuelle').click()`);
+    await waitFor(`location.search.includes('vue=mois')`);
+    assert.ok(await evaluate(`!!document.querySelector('ol[aria-label^="Sessions"]')`), "Vue mensuelle partageable");
+    await goto("/connexion", '[data-testid="input-login-email"]');
+    for (const [selector, text] of [['[data-testid="input-login-email"]', "admin-agenda@example.invalid"], ['[data-testid="input-login-password"]', "FixtureUser-A19-NotReal"]]) {
+      await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+      await command("Input.insertText", { text });
+    }
+    await click('[data-testid="button-login-submit"]');
+    await waitFor(`location.pathname === '/mon-compte'`);
+    await goto("/admin", '[data-testid="tab-admin-agenda-dossiers"]');
+    await tab("tab-admin-agenda-dossiers");
+    await waitFor(`document.getElementById('agenda-admin-kind')`);
+    await field("agenda-admin-kind", "rental");
+    await waitFor(`document.body.innerText.includes('Visiteur Synthétique')`);
+    await tab("tab-admin-agenda-planning");
+    await waitFor(`document.body.innerText.includes('Planning partagé des espaces')`);
+    await tab("tab-admin-sessions");
+    await waitFor(`document.body.innerText.includes('Formation Agenda Fixture')`);
+    assert.deepEqual(hydrationErrors, []);
+    assert.deepEqual(errors, []);
+    console.log("Navigateur : inscription en trois étapes, demande de location, filtres publics partageables et administration sur base isolée.");
+  } else if (supportFixtureOnly) {
     const goto = async route => {
       await command("Page.navigate", { url: `${origin}${route}` });
       await waitFor(`document.readyState === 'complete' && !!document.querySelector('h1')`);
@@ -97,7 +182,7 @@ try {
     await command("Network.clearBrowserCookies");
     await goto("/formations/formation-fixture");
     await waitFor(`!!document.querySelector('[data-testid="button-reserve-training"]')`);
-    await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').click()`);
+    await evaluate(`Array.from(document.querySelectorAll('a')).find(a => a.innerText === 'Poser une question' && a.getAttribute('href')?.includes('formation=formation-fixture')).click()`);
     await waitFor(`location.pathname === '/contact' && document.body.innerText.includes('Votre question concerne')`);
     await input("input-contact-name", "Visiteur synthétique");
     await input("input-contact-email", "browser@example.invalid");
@@ -173,12 +258,12 @@ try {
   await evaluate(`document.querySelector('details summary').click()`);
   assert.ok(await evaluate(`document.querySelector('details').open`), "FAQ utilisable");
    const signupHref = await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').closest('a').getAttribute('href')`);
-   const catalogueMode = new URL(signupHref, origin).pathname === "/contact";
+   const catalogueMode = new URL(signupHref, origin).pathname === "/inscription-formation";
    await evaluate(`document.querySelector('[data-testid="button-reserve-training"]').click()`);
-   await waitFor(catalogueMode ? `location.pathname === '/contact'` : `location.pathname === '/reservation' || location.pathname === '/connexion'`);
+   await waitFor(catalogueMode ? `location.pathname === '/inscription-formation'` : `location.pathname === '/reservation' || location.pathname === '/connexion'`);
    if (catalogueMode) assert.ok(new URL(signupHref, origin).searchParams.has("formation"), "La formation reste associée au contact");
   await pause(1000);
-   snapshots.push({ label: catalogueMode ? "Mode catalogue : demande de formation vers Contact" : "Lien d’inscription intact, aucune réservation ni transaction effectuée", path: await evaluate("location.pathname") });
+   snapshots.push({ label: catalogueMode ? "Demande de formation préremplie sans paiement" : "Lien d’inscription intact, aucune réservation ni transaction effectuée", path: await evaluate("location.pathname") });
    if (catalogueMode) {
      for (const route of ["/reservation?type=formation&trainingId=1", "/paiement?bookingId=1", "/paiement-succes?bookingId=1&session_id=test"]) {
        await command("Page.navigate", { url: `${origin}${route}` });

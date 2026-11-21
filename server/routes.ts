@@ -11,6 +11,7 @@ import { z } from "zod";
 import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "../shared/payment-policy";
 import { SITE_URL } from "@shared/seo";
 import { registerSupportRoutes } from "./support/routes";
+import { registerAgendaRoutes } from "./agenda/routes";
 import { publicOrigin } from "./support/mail";
 import { digest, limit, SupportError } from "./support/service";
 import { db } from "./db";
@@ -251,12 +252,12 @@ export async function registerRoutes(
   app.get("/api/trainings/:slug/sessions", async (req, res) => {
     const training = await storage.getTrainingBySlug(req.params.slug);
     if (!training?.isActive) return res.status(404).json({ message: "Formation non trouvée" });
-    const result = await storage.getSessionsByTrainingId(training.id);
+    const result = ONLINE_PAYMENTS_ENABLED ? await storage.getSessionsByTrainingId(training.id) : [];
     res.json(result);
   });
 
   app.get("/api/training-sessions", async (_req, res) => {
-    const result = await storage.getTrainingSessions();
+    const result = ONLINE_PAYMENTS_ENABLED ? await storage.getTrainingSessions() : [];
     res.json(result);
   });
 
@@ -345,6 +346,7 @@ export async function registerRoutes(
   });
 
   registerSupportRoutes(app);
+  registerAgendaRoutes(app);
 
   app.get("/api/admin/bookings", requireAdmin, async (_req, res) => {
     const allBookings = await storage.getBookings();
@@ -396,6 +398,7 @@ export async function registerRoutes(
   });
 
   app.patch("/api/admin/bookings/:id/confirm", requireAdmin, async (req, res) => {
+    if (!ONLINE_PAYMENTS_ENABLED) return res.status(409).json({ message: "Ce dossier est historique. Utilisez les nouvelles demandes pour confirmer un créneau." });
     try {
       await storage.updateBookingStatus(parseInt(req.params.id), "confirmed");
       res.json({ ok: true });
@@ -432,6 +435,7 @@ export async function registerRoutes(
   });
 
   app.post("/api/forfait-slots", requireAuth, async (req: any, res) => {
+    if (!ONLINE_PAYMENTS_ENABLED) return res.status(503).json({ message: "Aucun nouveau créneau avec débit de forfait ne peut être créé en ligne." });
     try {
       const { bookingId, spaceId, date, startTime, endTime, hours, notes } = req.body;
       if (!bookingId || !spaceId || !date || !startTime || !endTime || !hours) {

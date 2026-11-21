@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { bookingHref, bookingLabel } from "@shared/payment-policy";
+import { rentalHref } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Gift, Users, GraduationCap, CheckCircle2 } from "lucide-react";
 
@@ -175,15 +175,15 @@ export default function OffreLancement() {
               Intéressé(e) par cette offre ? Contactez-nous pour en bénéficier avant la fin du lancement.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/contact">
+              <Link href={rentalHref(undefined, true)}>
                 <Button className="uppercase tracking-widest text-xs px-10" size="lg" data-testid="button-offre-contact">
-                  Profiter de l'offre
+                  Faire une demande liée à l’offre
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
-              <Link href={bookingHref()}>
+              <Link href="/contact?categorie=location#message">
                 <Button variant="outline" className="uppercase tracking-widest text-xs px-10" size="lg" data-testid="button-offre-reserver">
-                  {bookingLabel("Réserver un espace")}
+                  Poser une question
                 </Button>
               </Link>
             </div>

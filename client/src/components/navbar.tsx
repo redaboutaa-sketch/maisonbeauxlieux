@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { bookingHref, bookingLabel } from "@shared/payment-policy";
+import { rentalHref } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User } from "lucide-react";
@@ -11,6 +11,7 @@ const navLinks = [
   { href: "/", label: "Accueil" },
   { href: "/espaces", label: "Espaces Coworking" },
   { href: "/formations", label: "Formations" },
+  { href: "/calendrier", label: "Calendrier" },
   { href: "/tarifs", label: "Tarifs" },
   { href: "/offre-lancement", label: "Offre de lancement" },
   { href: "/a-propos", label: "À propos" },
@@ -52,7 +53,7 @@ export function Navbar() {
           />
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" data-testid="nav-desktop">
+        <nav className="hidden items-center gap-1 xl:flex" data-testid="nav-desktop">
           {navLinks.map((link) => (
             <Link key={link.href} href={link.href}>
               <span
@@ -73,7 +74,8 @@ export function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden shrink-0 items-center gap-2 xl:flex">
+          <Link href="/mon-compte?vue=messages" className="text-xs font-medium underline">Suivi</Link>
           {user ? (
             <Link href={user.role === "admin" ? "/admin" : "/mon-compte"}>
               <Button
@@ -106,7 +108,7 @@ export function Navbar() {
               </Button>
             </Link>
           )}
-          <Link href={bookingHref()}>
+          <Link href={rentalHref()}>
             <Button
               size="sm"
               className={`text-xs uppercase tracking-widest ${
@@ -116,13 +118,13 @@ export function Navbar() {
               }`}
               data-testid="button-reserve-nav"
             >
-              {bookingLabel("Réserver", "Contact")}
+              Demander un créneau
             </Button>
           </Link>
         </div>
 
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild className="lg:hidden">
+          <SheetTrigger asChild className="xl:hidden">
             <Button
               size="icon"
               variant="ghost"
@@ -163,12 +165,15 @@ export function Navbar() {
                 </Link>
               )}
               <div className="px-5 pt-3">
-                <Link href={bookingHref()} onClick={() => setOpen(false)}>
+                <Link href={rentalHref()} onClick={() => setOpen(false)}>
                   <Button className="w-full uppercase tracking-widest text-xs" data-testid="button-reserve-mobile">
-                    {bookingLabel("Réserver", "Contact")}
+                    Demander un créneau
                   </Button>
                 </Link>
               </div>
+              <Link href="/mon-compte?vue=messages" onClick={() => setOpen(false)}>
+                <span className="block px-5 py-3 text-sm font-medium uppercase tracking-widest text-[#666]">Suivre ma demande</span>
+              </Link>
             </nav>
           </SheetContent>
         </Sheet>

@@ -1,4 +1,4 @@
-import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "./payment-policy";
+import { ONLINE_PAYMENTS_ENABLED } from "./payment-policy";
 import { trainingPriceLabel, trainingPriceOptions } from "./training-pricing";
 import type { SiteContent, Space, Training } from "./schema";
 import { optimizedImageSource } from "./images";
@@ -47,6 +47,12 @@ export const PUBLIC_PAGES = {
     label: "Confidentialité",
     image: "/images/section-accueil.png",
   },
+  "/calendrier": {
+    title: "Calendrier des formations esthétiques | Maison Beauxlieux",
+    description: "Consultez les prochaines sessions de formation publiées à Vendeville, près de Lille, et adressez une demande d’inscription à l’équipe.",
+    label: "Calendrier",
+    image: "/images/hero-formations.png",
+  },
   "/offre-lancement": {
     title: "Offre de lancement des espaces beauté | Maison Beauxlieux",
     description: "Découvrez l’offre de lancement de Maison Beauxlieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",
@@ -58,6 +64,8 @@ export const PUBLIC_PAGES = {
 export const PRIVATE_PAGES: Record<string, string> = {
   "/connexion": "Connexion",
   "/reservation": "Réservation",
+  "/inscription-formation": "Demande d’inscription",
+  "/reservation-espace": "Demande de location",
   "/paiement": "Paiement",
   "/paiement-succes": "Confirmation du paiement",
   "/reinitialiser-mot-de-passe": "Réinitialisation du mot de passe",
@@ -105,7 +113,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
     return [
       { question: "Où louer une cabine beauté près de Lille ?", answer: `Maison Beauxlieux propose des espaces professionnels au ${address}, à Vendeville, près de Lille. Les fiches des espaces présentent leurs usages, équipements et tarifs.` },
       { question: "À qui s’adresse le coworking beauté ?", answer: "Le coworking s’adresse aux professionnels de l’esthétique, de l’onglerie et du bien-être, ainsi qu’aux formateurs. Choisissez un espace adapté à votre activité en consultant ses usages et sa capacité." },
-      { question: "Comment réserver un espace ?", answer: ONLINE_PAYMENTS_ENABLED ? "Consultez les espaces, choisissez une cabine puis utilisez le bouton de réservation. Le parcours vous permet de choisir votre formule et votre créneau. Vous pouvez aussi demander une visite via la page Contact." : PAYMENTS_UNAVAILABLE_MESSAGE },
+      { question: "Comment réserver un espace ?", answer: "Depuis la fiche d’un espace, choisissez « Demander ce créneau ». L’équipe vérifie votre demande puis confirme le créneau et le tarif. Aucun paiement en ligne n’est demandé." },
       { question: "Quels équipements sont inclus ?", answer: "Les équipements varient selon l’espace. Consultez la liste publiée sur chaque fiche avant de réserver et contactez l’équipe pour tout besoin de matériel complémentaire." },
     ];
   }
@@ -121,7 +129,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
     return [
       { question: `À quels usages convient ${s.name} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m² et sa capacité est : ${s.capacity}.` },
       { question: "Quel matériel est indiqué pour cet espace ?", answer: `Les équipements publiés sont : ${s.equipment.join(", ")}. Consultez l’équipe si votre activité nécessite d’autres équipements.` },
-      { question: "Comment connaître le tarif et réserver ?", answer: `Le tarif de la demi-journée est de ${Number(s.halfDayPrice).toLocaleString("fr-FR")} € et celui de la journée de ${Number(s.dayPrice).toLocaleString("fr-FR")} €. Les forfaits disponibles sont présentés sur cette fiche et sur la page Tarifs. ${ONLINE_PAYMENTS_ENABLED ? "Utilisez le bouton de réservation ou demandez une visite via Contact." : PAYMENTS_UNAVAILABLE_MESSAGE}` },
+      { question: "Comment connaître le tarif et réserver ?", answer: `Le tarif de la demi-journée est de ${Number(s.halfDayPrice).toLocaleString("fr-FR")} € et celui de la journée de ${Number(s.dayPrice).toLocaleString("fr-FR")} €. Les forfaits sont présentés sur cette fiche et sur la page Tarifs. Utilisez « Demander ce créneau » pour soumettre vos horaires à l’équipe. Aucun paiement n’est demandé en ligne.` },
     ];
   }
   if (data.training) {

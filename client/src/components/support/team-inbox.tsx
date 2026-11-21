@@ -123,14 +123,14 @@ function Members({ settings, refresh }: { settings: Settings; refresh: () => voi
   </details>;
 }
 
-export function TeamInbox({ userId }: { userId: number }) {
+export function TeamInbox({ userId, initialThread = null }: { userId: number; initialThread?: string | null }) {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [assignee, setAssignee] = useState("");
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => initialThread && /^[0-9a-f-]{36}$/i.test(initialThread) ? initialThread : null);
   const cache = useQueryClient();
   const settings = useQuery({
     queryKey: ["support-team-settings", userId], queryFn: () => supportApi<Settings>(`${root}/settings`),

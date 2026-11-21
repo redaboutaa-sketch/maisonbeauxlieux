@@ -52,7 +52,7 @@ async function issueClaim(tx: Tx, threadId: string, kind: "receipt" | "claim") {
   await queueSupportMail(tx, threadId, kind, `claim:${id}`, id);
 }
 
-async function notifyTeam(tx: Tx, thread: Thread, kind: "created" | "message" | "assignment", key: string) {
+export async function notifyTeam(tx: Tx, thread: Thread, kind: "created" | "message" | "assignment", key: string) {
   const admins = kind === "assignment" ? [] : await tx.select({ id: users.id }).from(users).where(eq(users.role, "admin"));
   const recipients = new Set(admins.map(a => a.id));
   if (thread.assigneeId) recipients.add(thread.assigneeId);
@@ -61,7 +61,7 @@ async function notifyTeam(tx: Tx, thread: Thread, kind: "created" | "message" | 
   }))).onConflictDoNothing({ target: supportNotifications.eventKey });
 }
 
-async function notifyClient(tx: Tx, thread: Thread, kind: "message" | "status", key: string) {
+export async function notifyClient(tx: Tx, thread: Thread, kind: "message" | "status", key: string) {
   await tx.insert(supportNotifications).values({ threadId: thread.id, audience: "client", kind, eventKey: key });
 }
 
