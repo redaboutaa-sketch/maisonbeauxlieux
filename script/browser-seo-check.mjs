@@ -316,6 +316,68 @@ try {
     assert.deepEqual(hydrationErrors, []);
     assert.deepEqual(errors, []);
     console.log("Navigateur : demande contextualisée par un visiteur, connexion, bon onglet, accès mobile et confidentialité des notes.");
+  } else if (process.argv.includes("--home-audit")) {
+    const visitHome = async () => {
+      await command("Page.navigate", { url: `${origin}/` });
+      await waitFor(`location.pathname === '/' && document.readyState === 'complete' && document.querySelector('[data-testid="home-sessions"]')`);
+      await evaluate("document.fonts.ready.then(() => true)");
+    };
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+      await command("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width <= 768 });
+      await visitHome();
+      const geometry = await evaluate(`(() => {
+        const card = name => document.querySelector('[data-testid="home-path-'+name+'"]');
+        const vp = document.documentElement.clientWidth;
+        const header = document.querySelector('[data-testid="navbar"]');
+        const outside = [...header.querySelectorAll('a,button')].filter(el=>el.getClientRects().length).filter(el=>{const r=el.getBoundingClientRect();return r.left<0||r.right>vp+1}).map(el=>el.textContent.trim());
+        const titleFont = getComputedStyle(card("formation").querySelector(".font-sans")).fontFamily;
+        const sessionFont = getComputedStyle(document.querySelector("#home-sessions-title")).fontFamily;
+        const stacked = card("formation").getBoundingClientRect().top < card("espace").getBoundingClientRect().top;
+        return {vp, scrollWidth: document.documentElement.scrollWidth, outside, titleFont, sessionFont, stacked,
+          desktop: Boolean(document.querySelector('[data-testid="nav-desktop"]').getClientRects().length),
+          menus: document.querySelectorAll("[data-testid^='home-path-']").length};
+      })()`);
+      assert.ok(geometry.scrollWidth <= width + 1, `${width}px : ${JSON.stringify(geometry)}`);
+      assert.deepEqual(geometry.outside, [], `${width}px : les liens de navigation restent visibles`);
+      assert.match(geometry.titleFont, /Plus Jakarta Sans/);
+      assert.equal(geometry.sessionFont, geometry.titleFont);
+      assert.equal(geometry.stacked, width < 640);
+      assert.equal(geometry.desktop, width >= 1440);
+      assert.equal(geometry.menus, 2);
+      await waitFor(`[...document.querySelectorAll('[data-testid^="home-path-"] img')].every(img=>img.complete&&img.naturalWidth>0)`);
+    }
+    await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 700, deviceScaleFactor: 1, mobile: true });
+    await visitHome();
+    await evaluate(`document.querySelector('[data-testid="button-mobile-menu"]').click()`);
+    await waitFor(`document.querySelector('[role="dialog"] [data-testid="link-mobile-follow"]')`);
+    assert.equal(await evaluate(`document.querySelector('[data-testid="link-mobile-follow"]').getAttribute('href')`), "/mon-compte?vue=messages");
+    assert.ok(await evaluate(`['auto','scroll'].includes(getComputedStyle(document.querySelector('[role="dialog"]')).overflowY)`));
+    await command("Input.dispatchKeyEvent", { type: "keyDown", windowsVirtualKeyCode: 27, code: "Escape", key: "Escape" });
+    await waitFor(`!document.querySelector('[role="dialog"]')`);
+    assert.equal(await evaluate(`document.activeElement.getAttribute('data-testid')`), "button-mobile-menu");
+    await evaluate(`document.querySelector('[data-testid="button-mobile-menu"]').click()`);
+    await waitFor(`document.querySelector('[data-testid="link-mobile-follow"]')`);
+    await evaluate(`document.querySelector('[data-testid="link-mobile-follow"]').click()`);
+    await waitFor(`location.pathname === '/connexion' && new URLSearchParams(location.search).get('vue') === 'messages' && document.body.textContent.includes('Connectez-vous pour suivre votre demande')`);
+    await visitHome();
+    await evaluate(`document.querySelector('[data-testid="home-sessions-calendar"]').click()`);
+    await waitFor(`location.pathname === '/calendrier' && document.querySelector('h1')?.textContent.includes('Calendrier')`);
+    await visitHome();
+    if (await evaluate(`!!document.querySelector('[data-testid="home-sessions-interest"]')`)) {
+      await evaluate(`document.querySelector('[data-testid="home-sessions-interest"]').click()`);
+      await waitFor(`location.pathname === '/inscription-formation' && document.querySelector('#enroll-training')`);
+    }
+    await visitHome();
+    await evaluate(`document.querySelector('#faq summary').focus()`);
+    assert.equal(await evaluate(`document.activeElement.tagName`), "SUMMARY");
+    for (const type of ["keyDown", "keyUp"]) {
+      await command("Input.dispatchKeyEvent", { type, windowsVirtualKeyCode: 32, code: "Space", key: " " });
+    }
+    await waitFor(`document.querySelector('#faq details').open`);
+    assert.deepEqual(hydrationErrors, []);
+    assert.deepEqual(renderWarnings, []);
+    assert.deepEqual(errors, []);
+    console.log("Accueil : 6 largeurs de 360 à 1440 px, liens du menu non coupés, 2 images chargées, suivi anonyme, calendrier, clavier et FAQ vérifiés.");
   } else if (process.argv.includes("--audit-network")) {
     await command("Network.enable");
     const paths = ["/", "/formations", "/espaces", "/contact"];

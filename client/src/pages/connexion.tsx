@@ -181,7 +181,11 @@ export default function Connexion() {
                 <h1 className="font-serif text-2xl font-bold text-foreground" data-testid="text-auth-title">
                   Maison <span className="text-primary">Beauxlieux</span>
                 </h1>
-                <p className="mt-1 text-sm text-muted-foreground">Accédez à votre espace personnel</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {requestedView === "messages"
+                    ? "Connectez-vous pour suivre votre demande et lire les réponses de l’équipe."
+                    : "Accédez à votre espace personnel"}
+                </p>
               </div>
 
               <Tabs defaultValue="login">

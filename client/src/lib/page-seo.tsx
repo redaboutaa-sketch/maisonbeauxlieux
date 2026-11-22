@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation, useSearch, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import type { SiteContent, Space, Training } from "@shared/schema";
 import { pageSeo, normalizePath, type SeoData } from "@shared/seo";
 import { calendarFilterKeys, type PublicSession } from "@shared/agenda";
@@ -70,6 +71,30 @@ export function PageFaq() {
   const { path, data } = useSeoData();
   const { faq } = pageSeo(path, data);
   if (!faq.length) return null;
+  if (path === "/") return (
+    <section id="faq" className="bg-[#fffcf8] py-12 sm:py-16" data-testid="section-page-faq" aria-labelledby="home-faq-title">
+      <div className="mx-auto max-w-5xl px-5 sm:px-6">
+        <h2 id="home-faq-title" className="font-serif text-3xl font-semibold leading-tight text-[#362820] sm:text-4xl">Questions fréquentes</h2>
+        <div className="mt-5 grid gap-2.5">
+          {faq.map(item => (
+            <details key={item.question} className="group rounded-xl border border-[#e6d9cc] bg-white">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 font-sans text-sm font-semibold text-[#362820] hover:bg-[#f9f2eb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#875442] sm:px-5 [&::-webkit-details-marker]:hidden">
+                {item.question}
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#875442] transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <p className="px-4 pb-4 text-sm leading-relaxed text-[#67564e] sm:px-5">{item.answer}</p>
+            </details>
+          ))}
+        </div>
+        <nav aria-label="Liens utiles" className="mt-5 flex flex-wrap gap-2">
+          {[
+            ["/espaces", "Voir les espaces"], ["/formations", "Consulter les formations"], ["/calendrier", "Voir le calendrier des sessions"],
+            ["/tarifs", "Tarifs"], ["/contact", "Demander une visite ou des renseignements"],
+          ].map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center rounded-lg border border-[#e6d9cc] px-3 py-2 text-center text-sm font-medium text-[#744937] hover:bg-[#f6ede4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#875442]">{label}</Link>)}
+        </nav>
+      </div>
+    </section>
+  );
   return (
     <section id="faq" className="py-16 bg-[#f9f6f2]" data-testid="section-page-faq">
       <div className="mx-auto max-w-3xl px-6">

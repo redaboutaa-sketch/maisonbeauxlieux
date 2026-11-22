@@ -2,6 +2,7 @@
 - [Chemins Express et SSR](express-ssr-paths.md) — classifier une page depuis son URL originale, pas le chemin amputé par un middleware monté.
 - [Prudence certification et financement](training-claims.md) — certificat d’organisme et tarif de financement ne prouvent pas l’éligibilité d’une formation.
 - [Indexation et prévisualisation](seo-verification.md) — distinguer la directive de l’application des en-têtes noindex de l’environnement de test.
+- [Vérifier la navigation responsive](responsive-navigation.md) — mesurer les liens fixes et tester les vrais points de bascule.
 - [Mesure facultative et résultats métier](audience-vs-operations.md) — compter les dossiers en base, sans extrapoler les visites consenties.
 - [Publication sans paiement](payment-rollout.md) — suspension volontaire pour publier le SEO ; réactivation uniquement après validation de Stripe Live.
 - [Kits de formation](training-kits.md) — « + kit » signifie kit de démarrage offert, pas supplément à facturer.

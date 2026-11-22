@@ -1,8 +1,8 @@
 import { Link, useLocation } from "wouter";
 import { rentalHref } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Menu, MessageSquareText, UserRound } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import logoMbl from "@assets/image_1776263779059.png";
@@ -17,6 +17,8 @@ const navLinks = [
   { href: "/a-propos", label: "À propos" },
   { href: "/contact", label: "Contact" },
 ];
+const followHref = "/mon-compte?vue=messages";
+const navType = "font-sans text-[11px] font-semibold uppercase tracking-[.075em]";
 
 export function Navbar() {
   const [location] = useLocation();
@@ -26,154 +28,101 @@ export function Navbar() {
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   const isHome = location === "/";
   const showTransparent = isHome && !scrolled;
+  const account = { href: user ? user.role === "admin" ? "/admin" : "/mon-compte" : "/connexion", label: user ? user.role === "admin" ? "Administration" : "Mon compte" : "Connexion" };
+  const quiet = showTransparent
+    ? "text-white hover:bg-white/15"
+    : "text-[#493831] hover:bg-[#f4ece4]";
+  const accountStyle = showTransparent
+    ? "[--button-outline:rgba(255,255,255,.6)] bg-transparent text-white hover:bg-white/15"
+    : "[--button-outline:#e3d7cc] bg-transparent text-[#493831] hover:bg-[#f4ece4]";
+  const primary = showTransparent
+    ? "border-transparent bg-[#fffaf5] text-[#423027] hover:bg-white"
+    : "border-transparent bg-[#875442] text-white hover:bg-[#704332]";
 
   return (
     <header
-      className={`fixed top-0 z-50 w-full transition-all duration-500 ${
+      className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
         showTransparent
-          ? "bg-transparent"
-          : "bg-white/95 backdrop-blur-md shadow-sm"
+          ? "bg-gradient-to-b from-[#2b1f19]/80 to-[#2b1f19]/5"
+          : "border-b border-[#e8ddd2] bg-[#fffdf9]/95 shadow-sm backdrop-blur-md"
       }`}
       data-testid="navbar"
     >
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-6 sm:px-8 lg:px-10">
-        <Link href="/" data-testid="link-home-logo">
+      <div className="mx-auto flex h-20 max-w-[94rem] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
+        <Link href="/" data-testid="link-home-logo" className="shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c4997b]">
           <img
             src={logoMbl}
             alt="Maison Beauxlieux"
-            className="h-16 w-auto object-contain rounded-lg"
+            className="h-14 w-auto rounded-lg object-contain min-[1440px]:h-12 2xl:h-14"
             width={503}
             height={283}
           />
         </Link>
 
-        <nav className="hidden items-center gap-1 xl:flex" data-testid="nav-desktop">
+        <nav className="hidden items-center gap-0.5 min-[1440px]:flex 2xl:gap-1" aria-label="Navigation principale" data-testid="nav-desktop">
           {navLinks.map((link) => (
-            <Link key={link.href} href={link.href}>
-              <span
-                className={`px-4 py-2 text-[13px] font-medium uppercase tracking-[0.15em] transition-colors duration-300 ${
-                  showTransparent
-                    ? location === link.href
-                      ? "text-white"
-                      : "text-white/80 hover:text-white"
-                    : location === link.href
-                      ? "text-primary"
-                      : "text-[#666] hover:text-[#2c2c2c]"
-                }`}
-                data-testid={`link-nav-${link.href.replace("/", "") || "home"}`}
-              >
-                {link.label}
-              </span>
+            <Link
+              key={link.href} href={link.href} aria-current={location === link.href ? "page" : undefined}
+              className={`${navType} inline-flex min-h-10 items-center whitespace-nowrap rounded-md px-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c4997b] ${quiet} ${
+                location === link.href ? (showTransparent ? "bg-white/15" : "bg-[#f4e9df] text-[#784735]") : ""
+              }`}
+              data-testid={`link-nav-${link.href.replace("/", "") || "home"}`}
+            >
+              {link.label}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-2 xl:flex">
-          <Link href="/mon-compte?vue=messages" className="text-xs font-medium underline">Suivi</Link>
-          {user ? (
-            <Link href={user.role === "admin" ? "/admin" : "/mon-compte"}>
-              <Button
-                variant={showTransparent ? "outline" : "outline"}
-                size="sm"
-                className={`text-xs uppercase tracking-widest ${
-                  showTransparent
-                    ? "border-white/50 text-white no-default-hover-elevate hover:bg-white/10"
-                    : ""
-                }`}
-                data-testid="button-account"
-              >
-                <User className="mr-1.5 h-3.5 w-3.5" />
-                {user.firstName}
-              </Button>
-            </Link>
-          ) : (
-            <Link href="/connexion">
-              <Button
-                variant="outline"
-                size="sm"
-                className={`text-xs uppercase tracking-widest ${
-                  showTransparent
-                    ? "border-white/50 text-white no-default-hover-elevate hover:bg-white/10"
-                    : ""
-                }`}
-                data-testid="button-login"
-              >
-                Connexion
-              </Button>
-            </Link>
-          )}
-          <Link href={rentalHref()}>
-            <Button
-              size="sm"
-              className={`text-xs uppercase tracking-widest ${
-                showTransparent
-                  ? "bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90"
-                  : ""
-              }`}
-              data-testid="button-reserve-nav"
-            >
-              Demander un créneau
-            </Button>
-          </Link>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 min-[1440px]:ml-0">
+          <Button asChild variant="ghost" className={`${navType} hidden h-10 gap-1.5 px-2.5 no-default-hover-elevate sm:inline-flex ${quiet}`}>
+            <Link href={followHref} data-testid="link-nav-follow"><MessageSquareText aria-hidden="true" /> Suivre ma demande</Link>
+          </Button>
+          <Button asChild variant="outline" className={`${navType} hidden h-10 px-2.5 no-default-hover-elevate lg:inline-flex ${accountStyle}`}>
+            <Link href={account.href} data-testid={user ? "button-account" : "button-login"}>{account.label}</Link>
+          </Button>
+          <Button asChild className={`${navType} hidden h-10 px-3 no-default-hover-elevate lg:inline-flex ${primary}`}>
+            <Link href={rentalHref()} data-testid="button-reserve-nav">Demander un créneau</Link>
+          </Button>
         </div>
 
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild className="xl:hidden">
+          <SheetTrigger asChild className="min-[1440px]:hidden">
             <Button
-              size="icon"
               variant="ghost"
-              className={showTransparent ? "text-white no-default-hover-elevate hover:bg-white/10" : ""}
+              aria-label="Ouvrir le menu"
+              className={`${navType} h-11 w-11 shrink-0 px-2.5 no-default-hover-elevate md:w-auto ${quiet}`}
               data-testid="button-mobile-menu"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-5 w-5" aria-hidden="true" />
+              <span className="hidden md:inline">Menu</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-80 bg-white pt-16">
-            <nav className="flex flex-col gap-1">
+          <SheetContent side="right" className="w-full max-w-[23rem] overflow-y-auto overscroll-contain bg-[#fffdf9] px-5 pb-6 pt-12">
+            <SheetTitle className="mb-3 font-sans text-sm font-semibold uppercase tracking-[.12em] text-[#493831]">Navigation</SheetTitle>
+            <SheetDescription className="sr-only">Parcourir le site ou accéder à votre compte.</SheetDescription>
+            <nav aria-label="Navigation principale" className="grid gap-0.5">
               {navLinks.map((link) => (
-                <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>
-                  <span
-                    className={`block px-5 py-3 text-sm font-medium uppercase tracking-widest transition-colors ${
-                      location === link.href
-                        ? "text-primary"
-                        : "text-[#666] hover:text-[#2c2c2c]"
-                    }`}
-                    data-testid={`link-mobile-${link.href.replace("/", "") || "home"}`}
-                  >
-                    {link.label}
-                  </span>
+                <Link key={link.href} href={link.href} onClick={() => setOpen(false)} aria-current={location === link.href ? "page" : undefined}
+                  className={`flex min-h-11 items-center rounded-md px-3 text-sm font-semibold transition-colors ${location === link.href ? "bg-[#f4e9df] text-[#784735]" : "text-[#493831] hover:bg-[#f4ece4]"}`}
+                  data-testid={`link-mobile-${link.href.replace("/", "") || "home"}`}
+                >
+                  {link.label}
                 </Link>
               ))}
-              <div className="my-4 mx-5 border-t border-[#eee]" />
-              {user ? (
-                <Link href={user.role === "admin" ? "/admin" : "/mon-compte"} onClick={() => setOpen(false)}>
-                  <span className="block px-5 py-3 text-sm font-medium uppercase tracking-widest text-[#666]">
-                    Mon compte
-                  </span>
-                </Link>
-              ) : (
-                <Link href="/connexion" onClick={() => setOpen(false)}>
-                  <span className="block px-5 py-3 text-sm font-medium uppercase tracking-widest text-[#666]">
-                    Connexion
-                  </span>
-                </Link>
-              )}
-              <div className="px-5 pt-3">
-                <Link href={rentalHref()} onClick={() => setOpen(false)}>
-                  <Button className="w-full uppercase tracking-widest text-xs" data-testid="button-reserve-mobile">
-                    Demander un créneau
-                  </Button>
-                </Link>
+              <div className="mt-2 grid gap-1 border-t border-[#e8ddd2] pt-3">
+                <Link href={followHref} onClick={() => setOpen(false)} data-testid="link-mobile-follow" className="flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-semibold text-[#493831] hover:bg-[#f4ece4]"><MessageSquareText className="h-4 w-4 text-[#875442]" aria-hidden="true" />Suivre ma demande</Link>
+                <Link href={account.href} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-semibold text-[#493831] hover:bg-[#f4ece4]"><UserRound className="h-4 w-4 text-[#875442]" aria-hidden="true" />{account.label}</Link>
+                <Button asChild className="mt-2 min-h-11 bg-[#875442] text-white hover:bg-[#704332]">
+                  <Link href={rentalHref()} onClick={() => setOpen(false)} data-testid="button-reserve-mobile">Demander un créneau</Link>
+                </Button>
               </div>
-              <Link href="/mon-compte?vue=messages" onClick={() => setOpen(false)}>
-                <span className="block px-5 py-3 text-sm font-medium uppercase tracking-widest text-[#666]">Suivre ma demande</span>
-              </Link>
             </nav>
           </SheetContent>
         </Sheet>
