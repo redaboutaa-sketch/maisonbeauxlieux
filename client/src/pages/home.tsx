@@ -19,6 +19,19 @@ export default function Home() {
 
   const heroTitleLines = c("accueil", "hero_title", "Centre de Formation").split("\n");
 
+  const pathways = [
+    {
+      key: "formation", href: enrollmentHref(),
+      label: c("accueil", "training_request_cta", "Je souhaite me former"),
+      image: img("home-path-training", "/images/hero-formations.png"),
+    },
+    {
+      key: "espace", href: rentalHref(),
+      label: c("accueil", "rental_request_cta", "Je souhaite louer un espace"),
+      image: img("home-path-space", "/images/section-cabin.png"),
+    },
+  ];
+
   const features = [
     { title: c("accueil", "f1_title", "Locations flexibles"),  desc: c("accueil", "f1_desc", "À l'heure, la demi-journée ou la journée") },
     { title: c("accueil", "f2_title", "Cabines équipées"),     desc: c("accueil", "f2_desc", "Tout le matériel professionnel est déjà sur place") },
@@ -30,7 +43,7 @@ export default function Home() {
 
   return (
     <div>
-      <section className="relative h-screen min-h-[600px] overflow-hidden" data-testid="section-hero">
+      <section className="relative h-[53svh] min-h-[400px] overflow-hidden sm:h-[65svh] sm:min-h-[470px] lg:max-h-[760px]" data-testid="section-hero">
         <div className="absolute inset-0">
           <OptimizedImage
             src={img("hero-main", "/images/hero-main.png")}
@@ -40,7 +53,7 @@ export default function Home() {
           />
           <div className="absolute inset-0 bg-black/40" />
         </div>
-        <div className="relative flex h-full items-center justify-center text-center">
+        <div className="relative flex h-full items-center justify-center pb-14 pt-20 text-center sm:pb-20">
           <div className="max-w-4xl px-6">
             <h1 className="font-serif text-5xl font-bold leading-tight tracking-wide text-white uppercase sm:text-6xl lg:text-7xl" data-testid="text-hero-title">
               {heroTitleLines.map((line, i) => (
@@ -53,36 +66,38 @@ export default function Home() {
             <p className="mt-4 font-serif text-xl font-light tracking-[0.2em] text-white/90 uppercase sm:text-2xl">
               {c("accueil", "hero_subtitle", "Beauté & Bien-être")}
             </p>
-            <div className="mt-10 flex flex-wrap justify-center gap-4">
-              <Link href="/formations">
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="border-white/60 text-white no-default-hover-elevate hover:bg-white/10 uppercase tracking-widest text-xs"
-                  data-testid="button-hero-formations"
-                >
-                  Découvrir nos formations
-                </Button>
-              </Link>
-              <Link href="/espaces"><Button
-                size="lg"
-                className="bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90 uppercase tracking-widest text-xs"
-                data-testid="button-hero-reserve"
-              >
-                {c("accueil", "hero_primary_cta", "Découvrez Nos Espaces")}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button></Link>
-            </div>
           </div>
         </div>
       </section>
 
-      <section className="bg-[#f9f6f2] py-14" aria-label="Choisir votre parcours">
-        <div className="mx-auto max-w-5xl space-y-8 px-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Link className="rounded-lg border bg-card p-5 font-serif text-xl font-bold text-primary underline" href={enrollmentHref()}>{c("accueil", "training_request_cta", "Je souhaite me former")}</Link>
-            <Link className="rounded-lg border bg-card p-5 font-serif text-xl font-bold text-primary underline" href={rentalHref()}>{c("accueil", "rental_request_cta", "Je souhaite louer un espace")}</Link>
-          </div>
+      <section className="bg-[#f9f6f2] pb-14 pt-px" aria-label="Choisir votre parcours">
+        <div className="relative z-10 mx-auto -mt-9 max-w-5xl space-y-10 px-5 sm:-mt-14 sm:space-y-12 sm:px-6">
+          <nav aria-label="Formation ou location" className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+            {pathways.map(({ key, href, label, image }) => (
+              <Link
+                key={key}
+                href={href}
+                data-testid={`home-path-${key}`}
+                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#e1d8ce] bg-white shadow-md shadow-stone-900/10 transition-shadow hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#885541]"
+              >
+                <div className="aspect-[2.25/1] overflow-hidden bg-[#e9dfd3] sm:aspect-[2.1/1]">
+                  <OptimizedImage
+                    src={image}
+                    alt=""
+                    loading="lazy"
+                    sizes="(min-width: 1024px) 476px, (min-width: 640px) calc((100vw - 72px) / 2), calc(100vw - 40px)"
+                    className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105"
+                  />
+                </div>
+                <div className="flex flex-1 items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4">
+                  <span className="min-w-0 break-words font-serif text-xl font-semibold leading-tight text-[#362a25] sm:text-2xl">{label}</span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e9dbc9] bg-[#f9f2eb] text-[#885541] transition-colors group-hover:border-[#885541] group-hover:bg-[#885541] group-hover:text-white" aria-hidden="true">
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </nav>
           <UpcomingSessions />
         </div>
       </section>

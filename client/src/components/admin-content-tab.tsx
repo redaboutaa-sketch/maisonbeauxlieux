@@ -462,9 +462,16 @@ export function AdminContentTab() {
               fallback="Centre de Formation" />
             <p className="text-xs text-muted-foreground -mt-1">Astuce : utilisez une nouvelle ligne pour couper le titre en deux.</p>
             <FieldEditor section="accueil" fieldKey="hero_subtitle" label="Sous-titre" fallback="Beauté & Bien-être" />
-            <FieldEditor section="accueil" fieldKey="hero_primary_cta" label="Libellé du bouton Espaces" fallback="Découvrez Nos Espaces" />
-            <FieldEditor section="accueil" fieldKey="training_request_cta" label="Lien vers les demandes d’inscription" fallback="Je souhaite me former" />
-            <FieldEditor section="accueil" fieldKey="rental_request_cta" label="Lien vers les demandes de location" fallback="Je souhaite louer un espace" />
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Cartes d’accueil « Je souhaite… »</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FieldEditor section="accueil" fieldKey="training_request_cta" label="Carte Formation" fallback="Je souhaite me former" />
+            <FieldEditor section="accueil" fieldKey="rental_request_cta" label="Carte Location d’espace" fallback="Je souhaite louer un espace" />
           </CardContent>
         </Card>
 
@@ -568,6 +575,8 @@ export function AdminContentTab() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <ImageUploader imageKey="hero-main"        label="Hero principal (accueil)"    staticPath="/images/hero-main.png" />
+          <ImageUploader imageKey="home-path-training" label="Carte Formation (accueil)" staticPath="/images/hero-formations.webp" />
+          <ImageUploader imageKey="home-path-space"    label="Carte Location d’espace (accueil)" staticPath="/images/section-cabin.webp" />
           <ImageUploader imageKey="hero-spaces"       label="Hero — Nos Espaces"          staticPath="/images/hero-spaces.png" />
           <ImageUploader imageKey="hero-formations"   label="Hero — Formations"           staticPath="/images/hero-formations.png" />
           <ImageUploader imageKey="section-cabin"     label="Section cabine (accueil)"    staticPath="/images/section-cabin.png" />

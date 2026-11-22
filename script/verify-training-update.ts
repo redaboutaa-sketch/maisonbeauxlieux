@@ -51,9 +51,10 @@ try {
   }
   const home = await (await get("/")).text();
   assert.match(home, /Centre de Formation/);
-  assert.match(home, /Découvrez Nos Espaces/);
   assert.match(home, /Espaces Coworking/);
-  assert.match(home, /<a[^>]*href="\/espaces"[^>]*>\s*<button[^>]*data-testid="button-hero-reserve"/);
+  assert.doesNotMatch(home, /data-testid="button-hero-(reserve|formations)"/);
+  assert.match(home, /<a\b(?=[^>]*data-testid="home-path-formation")(?=[^>]*href="\/inscription-formation")[^>]*>/);
+  assert.match(home, /<a\b(?=[^>]*data-testid="home-path-espace")(?=[^>]*href="\/reservation-espace")[^>]*>/);
 
   const snapshot = async () => ({
     trainings: await db.select().from(trainings).orderBy(trainings.id),
@@ -62,7 +63,7 @@ try {
   const before = await snapshot();
   await applyOwnerContentUpdate();
   assert.deepEqual(await snapshot(), before, "Deuxième exécution : aucune réécriture des tarifs ou du CMS");
-  console.log("9 tarifs, deux forfaits cils, 7 kits offerts, 3 textes d’accueil/menu, SEO et idempotence vérifiés.");
+  console.log("9 tarifs, deux forfaits cils, 7 kits offerts, liens d’accueil/menu, SEO et idempotence vérifiés.");
 } finally {
   await db.$client.end();
 }
