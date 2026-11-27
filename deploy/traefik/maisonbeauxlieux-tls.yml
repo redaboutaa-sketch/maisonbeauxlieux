@@ -1,0 +1,6 @@
+# Fichier dynamique Traefik (provider file) : certificat Let's Encrypt pré-émis par DNS-01.
+# À copier dans /opt/traefik/dynamic/ ; les chemins sont ceux du conteneur traefik.
+tls:
+  certificates:
+    - certFile: /certs/maisonbeauxlieux.com/fullchain.pem
+      keyFile: /certs/maisonbeauxlieux.com/privkey.pem
