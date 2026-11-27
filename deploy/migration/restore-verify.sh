@@ -4,7 +4,7 @@
 # Refuse d'écraser une base existante.
 set -euo pipefail
 umask 077
-SRC=$1; DB=$2; ROOT=/opt/maisonbeauxlieux
+SRC=$(realpath "$1"); DB=$2; ROOT=/opt/maisonbeauxlieux
 [[ "$DB" =~ ^mbl_[a-z0-9_]+$ ]] || { echo "nom de base invalide"; exit 2; }
 ( cd "$SRC" && sha256sum -c prod.dump.sha256 ) || { echo "EMPREINTE INVALIDE"; exit 3; }
 P(){ docker exec -i -e PGOPTIONS="-c TimeZone=UTC -c DateStyle=ISO,MDY -c extra_float_digits=1 -c IntervalStyle=postgres" mbl-db psql -U mbl_admin -XAtq -v ON_ERROR_STOP=1 -F $'\t' "$@"; }
@@ -13,7 +13,16 @@ REL=${SRC#$ROOT/backups/}
 START=$(date +%s)
 P -d postgres -c "CREATE DATABASE $DB"
 # rôles applicatifs Neon/Replit absents : --no-owner/--no-privileges ; extensions recréées par le dump
-docker exec mbl-db pg_restore -U mbl_admin -d "$DB" --no-owner --no-privileges --exit-on-error -j 2 "/backups/$REL/prod.dump" 2> "$SRC/restore-$DB.log" || { echo "pg_restore a échoué, voir $SRC/restore-$DB.log"; exit 5; }
+# Neon pose des options de colonne internes « SET (pg_attver=N) » inconnues de PostgreSQL standard :
+# on ne retire que ces lignes exactes de la structure, et on vérifie que rien d'autre n'est filtré.
+NEON_RE='^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$'
+docker exec mbl-db pg_restore --section=pre-data --no-owner --no-privileges -f - "/backups/$REL/prod.dump" > "$SRC/predata-$DB.sql"
+TOTAL=$(grep -c 'pg_attver' "$SRC/predata-$DB.sql" || true); MATCH=$(grep -cE "$NEON_RE" "$SRC/predata-$DB.sql" || true)
+[ "$TOTAL" = "$MATCH" ] || { echo "pg_attver hors motif attendu ($TOTAL/$MATCH) : arrêt"; exit 6; }
+echo "options Neon pg_attver retirées : $MATCH"
+grep -vE "$NEON_RE" "$SRC/predata-$DB.sql" | docker exec -i mbl-db psql -U mbl_admin -d "$DB" -Xq -v ON_ERROR_STOP=1 > "$SRC/restore-$DB.log" 2>&1 || { echo "structure : échec, voir $SRC/restore-$DB.log"; exit 5; }
+rm -f "$SRC/predata-$DB.sql"
+docker exec mbl-db pg_restore -U mbl_admin -d "$DB" --section=data --section=post-data --no-owner --no-privileges --exit-on-error -j 2 "/backups/$REL/prod.dump" 2>> "$SRC/restore-$DB.log" || { echo "pg_restore a échoué, voir $SRC/restore-$DB.log"; exit 5; }
 END=$(date +%s)
 echo "restore_seconds=$((END-START))" >> "$SRC/timing.txt"
 TABLES=$(P -d "$DB" -c "SELECT quote_ident(table_schema)||'.'||quote_ident(table_name) FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema !~ '^pg_' AND table_schema<>'information_schema' ORDER BY 1")
