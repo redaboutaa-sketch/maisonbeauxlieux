@@ -1,0 +1,70 @@
+# Maison Beauxlieux — VPS Hostinger (Traefik partagé, réseau traefik-public)
+# Les valeurs sensibles sont dans /opt/maisonbeauxlieux/env/*.env (hors Git).
+name: maisonbeauxlieux
+
+networks:
+  internal:
+    internal: true          # pas d'accès Internet pour la base et Mailpit
+  traefik-public:
+    external: true
+  mailui:                   # réseau dédié pour publier l'interface Mailpit sur 127.0.0.1
+
+volumes:
+  pgdata:
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mbl-db
+    restart: unless-stopped
+    env_file: /opt/maisonbeauxlieux/env/db.env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - /opt/maisonbeauxlieux/backups:/backups
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mbl-mailpit
+    restart: unless-stopped
+    networks: [internal, mailui]
+    environment:
+      MP_SMTP_TLS_CERT: /tls/tls.crt
+      MP_SMTP_TLS_KEY: /tls/tls.key
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_MAX_MESSAGES: "5000"
+    volumes:
+      - /opt/maisonbeauxlieux/secrets/mailpit-tls:/tls:ro
+    ports:
+      - "127.0.0.1:18025:8025"   # interface de capture, via tunnel SSH uniquement
+
+  app-preprod:
+    image: maisonbeauxlieux:${APP_TAG:?APP_TAG requis}
+    container_name: mbl-app-preprod
+    restart: unless-stopped
+    env_file: /opt/maisonbeauxlieux/env/preprod.env
+    environment:
+      NODE_EXTRA_CA_CERTS: /tls/ca.crt
+    volumes:
+      - /opt/maisonbeauxlieux/secrets/mailpit-tls/ca.crt:/tls/ca.crt:ro
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal, traefik-public]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.mbl-preprod.entrypoints=websecure
+      - traefik.http.routers.mbl-preprod.rule=Host(`${MBL_PREPROD_HOST:?}`)
+      - traefik.http.routers.mbl-preprod.tls.certresolver=letsencrypt
+      - traefik.http.routers.mbl-preprod.middlewares=mbl-preprod-headers,mbl-preprod-auth
+      - traefik.http.routers.mbl-preprod.service=mbl-preprod
+      - traefik.http.services.mbl-preprod.loadbalancer.server.port=5000
+      - traefik.http.middlewares.mbl-preprod-auth.basicauth.users=${MBL_PREPROD_BASICAUTH:?}
+      - traefik.http.middlewares.mbl-preprod-auth.basicauth.realm=Preproduction Maison Beauxlieux
+      - traefik.http.middlewares.mbl-preprod-auth.basicauth.removeheader=true
+      - traefik.http.middlewares.mbl-preprod-headers.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow
