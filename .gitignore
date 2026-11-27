@@ -9,3 +9,4 @@ vite.config.ts.*
 *.dump
 *.sql.gz
 backups/
+__pycache__/
