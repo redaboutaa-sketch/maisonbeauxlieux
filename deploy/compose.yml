@@ -68,3 +68,27 @@ services:
       - traefik.http.middlewares.mbl-preprod-auth.basicauth.realm=Preproduction Maison Beauxlieux
       - traefik.http.middlewares.mbl-preprod-auth.basicauth.removeheader=true
       - traefik.http.middlewares.mbl-preprod-headers.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow
+
+  # Production : démarrée uniquement au moment de la bascule (profil « prod »).
+  app-prod:
+    profiles: [prod]
+    image: maisonbeauxlieux:${APP_TAG:?APP_TAG requis}
+    container_name: mbl-app-prod
+    restart: unless-stopped
+    env_file: /opt/maisonbeauxlieux/env/prod.env
+    environment:
+      NODE_EXTRA_CA_CERTS: /tls/ca.crt
+      SUPPORT_MAIL_MODE: ${MBL_PROD_MAIL_MODE:-disabled}   # prioritaire sur env_file
+    volumes:
+      - /opt/maisonbeauxlieux/secrets/mailpit-tls/ca.crt:/tls/ca.crt:ro
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal, traefik-public]
+    labels:
+      - traefik.enable=${MBL_PROD_TRAEFIK:-false}
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.mbl-prod.entrypoints=websecure
+      - traefik.http.routers.mbl-prod.rule=${MBL_PROD_RULE:?}
+      - traefik.http.routers.mbl-prod.tls.certresolver=letsencrypt
+      - traefik.http.routers.mbl-prod.service=mbl-prod
+      - traefik.http.services.mbl-prod.loadbalancer.server.port=5000
