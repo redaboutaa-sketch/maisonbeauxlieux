@@ -47,9 +47,14 @@ services:
     image: maisonbeauxlieux:${APP_TAG:?APP_TAG requis}
     container_name: mbl-app-preprod
     restart: unless-stopped
-    env_file: /opt/maisonbeauxlieux/env/preprod.env
+    env_file:
+      - path: /opt/maisonbeauxlieux/env/preprod.env
+      - path: /opt/maisonbeauxlieux/env/smtp.env      # SMTP réel facultatif (test de réception)
+        required: false
     environment:
       NODE_EXTRA_CA_CERTS: /tls/ca.crt
+      SUPPORT_MAIL_MODE: disabled                     # imposé : la file n'est jamais traitée en préproduction
+      REVIEW_INVITES_MODE: disabled
     volumes:
       - /opt/maisonbeauxlieux/secrets/mailpit-tls/ca.crt:/tls/ca.crt:ro
     depends_on:
