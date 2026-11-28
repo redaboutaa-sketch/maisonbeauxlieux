@@ -2,5 +2,5 @@
 # À copier dans /opt/traefik/dynamic/ ; les chemins sont ceux du conteneur traefik.
 tls:
   certificates:
-    - certFile: /certs/maisonbeauxlieux.com/fullchain.pem
-      keyFile: /certs/maisonbeauxlieux.com/privkey.pem
+    - certFile: /certs/live/maisonbeauxlieux.com/fullchain.pem
+      keyFile: /certs/live/maisonbeauxlieux.com/privkey.pem
