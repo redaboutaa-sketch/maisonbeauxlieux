@@ -27,7 +27,9 @@ freeze)
   R "SELECT reference, created_at FROM support_threads ORDER BY created_at DESC LIMIT 1" > $STATE/last-request.txt
   echo "dernière demande : $(cut -c1-7 $STATE/last-request.txt)…" ;;
 final)
-  D=$($ROOT/repo/deploy/migration/snapshot.sh final | head -1)
+  # Reprise possible sur une sauvegarde finale déjà faite : cutover.sh final <dossier>
+  if [ -n "${2:-}" ]; then D=$(realpath "$2"); else OUTS=$($ROOT/repo/deploy/migration/snapshot.sh final); D=${OUTS%%$'\n'*}; fi
+  [ -s "$D/prod.dump" ] && [ -s "$D/counts.tsv" ] || { echo "Sauvegarde finale introuvable : $D"; exit 1; }
   $DC stop app-prod >/dev/null 2>&1 || true
   docker exec mbl-db psql -U mbl_admin -d postgres -qc "DROP DATABASE IF EXISTS mbl_prod_rehearsal" -c "ALTER DATABASE mbl_prod RENAME TO mbl_prod_rehearsal" 2>/dev/null || true
   $ROOT/repo/deploy/migration/restore-verify.sh "$D" mbl_prod

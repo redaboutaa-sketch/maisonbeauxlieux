@@ -80,10 +80,13 @@ services:
     image: maisonbeauxlieux:${APP_TAG:?APP_TAG requis}
     container_name: mbl-app-prod
     restart: unless-stopped
-    env_file: /opt/maisonbeauxlieux/env/prod.env
+    env_file:
+      - path: /opt/maisonbeauxlieux/env/prod.env
+      - path: /opt/maisonbeauxlieux/env/smtp.env      # SMTP Hostinger validé en recette (prioritaire sur prod.env)
     environment:
       NODE_EXTRA_CA_CERTS: /tls/ca.crt
       SUPPORT_MAIL_MODE: ${MBL_PROD_MAIL_MODE:-disabled}   # prioritaire sur env_file
+      REVIEW_INVITES_MODE: ${MBL_PROD_REVIEW_MODE:-disabled}
     volumes:
       - /opt/maisonbeauxlieux/secrets/mailpit-tls/ca.crt:/tls/ca.crt:ro
     depends_on:
