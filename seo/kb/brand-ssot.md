@@ -10,9 +10,8 @@ pas publiable.
 - Téléphone : 03.20.16.09.15. E-mail : maison.beauxlieux@gmail.com
 - Offre : 6 espaces à louer (élégance, signature, éclat, équilibre, essentiel, prestige) et 11 formations actives
   (sitemap du 28/11/2026, 27 URL).
-- Prix : affichés depuis la base sur /tarifs (exemples relevés : espaces à partir de 35 € la demi-journée, formation
-  « 7 jours » à 120 € / jour). Ils changent par l'administration : toujours relire /tarifs, ne jamais recopier les prix
-  de `replit.md` (anciens).
+- Prix : affichés depuis la base sur /tarifs (grilles par espace et par formation). Ils changent par l'administration :
+  toujours relire /tarifs le jour même avant de citer un prix, ne jamais recopier les prix de `replit.md` (anciens).
 - Paiement en ligne suspendu : les demandes passent par Contact (`reports/PUBLICATION_SANS_PAIEMENT.md`).
 
 ## À confirmer par le propriétaire (ne pas publier comme acquis)
