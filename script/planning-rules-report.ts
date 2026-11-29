@@ -58,6 +58,18 @@ try {
       const total = s.capacity + (s.staff ?? 1);
       if (s.staff == null || total > rules.capacity) out(`- session ${s.id.slice(0, 8)} (${fmt(new Date(s.first_at).toISOString())}) : ${s.capacity} places + ${s.staff ?? "? (non renseigné, 1 supposé)"} intervenant(s) = ${total}${total > rules.capacity ? ` > ${rules.capacity}` : ""}`);
     }
+    // Réconciliation forfaits (utile après un retour arrière) : consommation active d'une réservation annulée ou refusée,
+    // ou dont la durée a changé sans ajustement (écritures faites par une version antérieure). Correction : direction, tracée.
+    const hasUses = (await q<{ present: boolean }>(sql`select to_regclass('credit_uses') is not null as present`))[0].present;
+    if (hasUses) {
+      const drift = await q<{ thread_id: string; booking_id: number; minutes: number; status: string; slot_minutes: number | null }>(sql`
+        select u.thread_id::text, u.booking_id, u.minutes, d.status,
+          (extract(epoch from ((d.current_slot->>'end')::timestamptz - (d.current_slot->>'start')::timestamptz)) / 60)::int as slot_minutes
+        from credit_uses u join agenda_dossiers d on d.thread_id = u.thread_id where u.status = 'active'`);
+      const bad = drift.filter(r => !["confirmed", "completed"].includes(r.status) || (r.slot_minutes != null && r.slot_minutes !== r.minutes));
+      out(`\n## Réconciliation des forfaits (${bad.length} écart(s) sur ${drift.length} consommation(s) active(s))`);
+      for (const r of bad) out(`- dossier ${r.thread_id.slice(0, 8)} · forfait #${r.booking_id} : ${r.minutes} min consommées, dossier « ${r.status} »${r.slot_minutes !== r.minutes ? `, créneau actuel ${r.slot_minutes} min` : ""} — correction explicite de la direction à décider`);
+    }
     const hasValidity = (await q<{ present: boolean }>(sql`select to_regclass('credit_validity') is not null as present`))[0].present;
     const forfaits = await q<{ id: number; type: string; status: string; payment: string; expires: string | null }>(hasValidity
       ? sql`select b.id, b.booking_type as type, b.status, b.payment_status as payment, v.expires_on as expires from bookings b left join credit_validity v on v.booking_id = b.id where b.booking_type like 'forfait_%' order by b.id`
