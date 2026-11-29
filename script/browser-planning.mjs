@@ -75,14 +75,23 @@ try {
     `Prochaines arrivées : ordre chronologique du serveur repris à l’identique (${apiOverview.next.length})`);
   await snap(p, "accueil-planning-1440");
 
-  // Semaine suivante (données), puis semaine vide.
-  await p.getByRole("button", { name: "Semaine suivante" }).click();
-  await p.locator(".pl-grid").waitFor();
+  // Chaque contrôle s'affiche sur la semaine qui contient le jour semé (J+n), quel que soit le jour d'exécution.
+  const weekOf = async (page, n) => {
+    const target = await page.evaluate(k => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + k * 86400000)), n);
+    await page.locator("#pl-date").fill(target);
+    await page.waitForURL(url => new URL(url).searchParams.get("date") === target);
+    await page.locator(".pl-grid").waitFor();
+    await page.waitForLoadState("networkidle");
+  };
+  await weekOf(p, 6);
+  check(await p.locator('.pl-grid .pl-entry[data-conflict="true"]').count() >= 2, "R3 · Conflit réel : liseré et libellé « Conflit » sur les deux occupations");
+  await weekOf(p, 5);
+  check(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').count() >= 2 && /2 demandes sur ce créneau/.test(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').first().innerText()), "Propositions concurrentes en pointillés, « ne bloque pas », « 2 demandes sur ce créneau »");
+  await weekOf(p, 1);
+  check(/jour 1\/2/.test(await p.locator('.pl-grid .pl-entry[data-kind="training"]').first().innerText()), "Formation sur plusieurs jours : « jour 1/2 » et places sur capacité");
+  await weekOf(p, 3);
   const more = p.locator(".pl-more").filter({ hasText: /\+ \d+ autre/ });
   check(await more.count() >= 1, "R3 · Journée dense : « + N » au-delà de 3 cartes");
-  check(await p.locator('.pl-grid .pl-entry[data-conflict="true"]').count() >= 2, "R3 · Conflit réel : liseré et libellé « Conflit » sur les deux occupations");
-  check(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').count() >= 2 && /2 demandes sur ce créneau/.test(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').first().innerText()), "Propositions concurrentes en pointillés, « ne bloque pas », « 2 demandes sur ce créneau »");
-  check(/jour 1\/2/.test(await p.locator('.pl-grid .pl-entry[data-kind="training"]').first().innerText()), "Formation sur plusieurs jours : « jour 1/2 » et places sur capacité");
   const opening = p.locator(".pl-grid .pl-cell").filter({ has: p.locator(".pl-entry") }).locator('[data-testid="opening"]');
   check(await opening.count() >= 3 && /^Ouverture : 09:00–20:00$/.test((await opening.first().innerText()).trim()) && await p.locator(".pl-grid .pl-state").filter({ hasText: /^Libre/ }).count() === 0,
     "Ouverture : « Ouverture : 09:00–20:00 » (règles enregistrées, D1) affiché même dans les journées avec réservations ; plus aucun « Libre » dans la grille");
@@ -174,7 +183,7 @@ try {
   await sheet(p).getByRole("button", { name: "Confirmer la réservation" }).click();
   await sheet(p).getByText("Réservation confirmée").waitFor();
   await p.locator(".pl-sheet").getByRole("button", { name: /Fermer la fiche/ }).click();
-  await p.getByRole("button", { name: "Semaine suivante" }).click();
+  await weekOf(p, 2);
   const ambreCard = p.locator('.pl-grid .pl-entry[data-kind="rental"]').filter({ hasText: "Ambre" });
   await ambreCard.first().waitFor();
   check(await ambreCard.first().getAttribute("data-highlight") === "true", "R6 · Réservation confirmée visible dans la salle, mise en évidence");
@@ -454,7 +463,7 @@ try {
   const firstDay = await m.locator(".pl-list > section").first().getAttribute("data-day");
   const pastCount = await m.locator('[data-testid="mobile-past"] section').count();
   const weekday = (new Date(`${mobileOverview.today}T12:00:00Z`).getUTCDay() + 6) % 7;
-  const pastOpen = await m.locator('[data-testid="mobile-past"]').getAttribute("open");
+  const pastOpen = weekday > 0 ? await m.locator('[data-testid="mobile-past"]').getAttribute("open") : (await m.locator('[data-testid="mobile-past"]').count() ? "présent un lundi" : null);
   check(firstDay === mobileOverview.today && pastCount === weekday && pastOpen === null,
     `Mobile · semaine : premier jour affiché = aujourd’hui (${firstDay}), ${pastCount} jour(s) passé(s) repliés`);
   if (weekday > 0) {
