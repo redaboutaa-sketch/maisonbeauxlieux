@@ -39,7 +39,15 @@ npm run db:support
 npm run db:agenda
 npm run db:review
 npm run db:planning
-if [[ "${1:-}" == "--planning" ]]; then
+if [[ "${1:-}" == "--planning-demo" ]]; then
+  # Aperçu de démonstration isolé : jeu synthétique puis serveur local, pour les tests navigateur.
+  PLANNING_DEMO_TARGET=fixture ./node_modules/.bin/tsx script/seed-planning-demo.ts > "${3:?Indiquer le fichier de sortie du jeu de démonstration}"
+  chmod 600 "$3"
+  export PORT="${2:?Indiquer le port libre de l’aperçu}"
+  node --import tsx server/index.ts &
+  preview_pid=$!
+  wait "$preview_pid"
+elif [[ "${1:-}" == "--planning" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-planning.ts "$@"
 elif [[ "${1:-}" == "--agenda" ]]; then

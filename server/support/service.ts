@@ -278,6 +278,8 @@ export async function sendReply(id: string, actor: Actor, reply: { key: string; 
       await notifyTeam(tx, thread, "message", `message:${message.id}`);
       await queueSupportMail(tx, id, "team", `team:message:${message.id}`);
     } else if (author === "team") {
+      // Première réponse de l'équipe : la conversation passe automatiquement « En cours » (aucun e-mail de statut).
+      if (thread.status === "new") await changeStatus(tx, thread, "active", actor.id);
       await notifyClient(tx, thread, "message", `message:${message.id}`);
       await queueSupportMail(tx, id, "reply", `reply:${message.id}`);
     }

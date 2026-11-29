@@ -126,10 +126,9 @@ function Close({ fiche, done, mode }: { fiche: Fiche; done: (m: string) => void;
   const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
     status: mode, key, version: d.version, reason: message, internalReason: internal,
   }), () => done(cancel ? "Réservation annulée : la salle est libérée et la trace enregistrée." : "Demande refusée et tracée."));
-  const before = d.kind === "rental" ? Number(fiche.permissions && 0) : 0;
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     {cancel && slot && d.kind === "rental" && <p className="pl-note">La salle <strong>{fiche.thread.spaceName}</strong> sera libérée le {slotText(slot)} (marges comprises).
-      Aucun remboursement automatique : le paiement en ligne est désactivé.{before ? "" : ""}</p>}
+      Aucun remboursement automatique : le paiement en ligne est désactivé.</p>}
     {cancel && d.kind === "training" && <p className="pl-note">Une place sera libérée dans la session ; la salle reste occupée par la session.</p>}
     <Field id="x-internal" label="Motif interne * (jamais montré au client)"><input id="x-internal" required minLength={4} value={internal} onChange={e => setInternal(e.target.value)} maxLength={700} /></Field>
     <Field id="x-message" label="Message au client *"><textarea id="x-message" rows={4} required minLength={4} value={message} onChange={e => setMessage(e.target.value)} maxLength={700} /></Field>
@@ -330,6 +329,15 @@ function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; n
   const take = useMutation({ mutationFn: () => supportApi(`${T}/threads/${id}/take`, "POST", {}), onSuccess: () => { invalidate(); setMessage("Demande prise en charge."); } });
   const status = useMutation({ mutationFn: (s: string) => supportApi(`${teamBase}/${id}`, "PATCH", { status: s }), onSuccess: () => invalidate() });
   const done = (m: string) => { setPanel(null); setMessage(m); invalidate(); onDone(m, id); };
+  // Une réponse envoyée depuis l'onglet Conversation peut changer le statut : on relit la fiche.
+  const messages = thread.data?.messages.length;
+  useEffect(() => { if (messages !== undefined) fiche.refetch(); }, [messages]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loaded = Boolean(fiche.data);
+  useEffect(() => {
+    if (!loaded) return;
+    const dialog = document.querySelector<HTMLElement>(".pl-sheet");
+    if (dialog && (document.activeElement === dialog || !dialog.contains(document.activeElement))) dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, [loaded]);
   if (fiche.isError) return <Err error={fiche.error} />;
   if (!fiche.data) return <p role="status">Chargement de la fiche…</p>;
   const f = fiche.data;
@@ -422,6 +430,8 @@ export function Sheet({ target, onClose, permissions, rooms, onDone }: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Focus immédiat dans la fiche (le titre prend le relais dès que la fiche est chargée).
+    ref.current?.focus();
     const focus = () => ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     const timer = window.setTimeout(focus, 30);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
@@ -430,7 +440,7 @@ export function Sheet({ target, onClose, permissions, rooms, onDone }: {
   }, [target, onClose]);
   return <>
     <div className="pl-sheet-backdrop" onClick={onClose} aria-hidden />
-    <div ref={ref} className="pl-sheet" role="dialog" aria-modal="true" aria-label="Fiche">
+    <div ref={ref} className="pl-sheet" role="dialog" aria-modal="true" aria-label="Fiche" tabIndex={-1}>
       <button type="button" className="pl-btn absolute right-3 top-3" onClick={onClose} aria-label="Fermer la fiche (Échap)"><X aria-hidden className="h-4 w-4" /></button>
       {target.type === "thread" ? <ThreadSheet key={target.id} id={target.id} rooms={rooms} onDone={onDone} /> : <EntrySheet entry={target.entry} permissions={permissions} rooms={rooms} />}
     </div>

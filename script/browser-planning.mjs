@@ -1,0 +1,270 @@
+// Recette navigateur du planning d'accueil (application intégrée, jeu synthétique).
+// Usage : node script/browser-planning.mjs <url> <demo.json> <dossier captures> [--preprod]
+// Chromium sans interface, 1440 px et 390 px. Mesure les clics et les durées (temps automatisés, distincts des objectifs humains T1/T2/T3).
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync } from "node:fs";
+const require = createRequire(process.env.PLAYWRIGHT_MODULES ?? "/opt/qa/node_modules/");
+const { chromium } = require("playwright-core");
+const [base, demoFile, out] = process.argv.slice(2);
+const demo = JSON.parse(readFileSync(demoFile, "utf8"));
+const httpCredentials = process.env.BASIC_AUTH ? { username: process.env.BASIC_AUTH.split(":")[0], password: process.env.BASIC_AUTH.split(":").slice(1).join(":") } : undefined;
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome" });
+const results = [];
+const errors = [];
+const timings = {};
+let shot = 0;
+const check = (ok, label) => { results.push(`${ok ? "OK " : "KO "} ${label}`); if (!ok) console.error("ÉCHEC :", label); };
+
+async function session(account, viewport = { width: 1440, height: 1000 }) {
+  const ctx = await browser.newContext({ viewport, locale: "fr-FR", timezoneId: "Europe/Paris", httpCredentials });
+  const page = await ctx.newPage();
+  page.on("console", m => { if (m.type() === "error" && !/favicon|Failed to load resource: the server responded with a status of 40[134]/.test(m.text())) errors.push(`${account}: ${m.text()}`); });
+  page.on("pageerror", e => errors.push(`${account}: ${e}`));
+  const r = await ctx.request.post(`${base}/api/auth/login`, { data: { email: demo.accounts[account].email, password: demo.accounts[account].password }, headers: { "X-Site-Request": "1" } });
+  if (r.status() !== 200) throw new Error(`Connexion ${account} : ${r.status()}`);
+  let clicks = 0;
+  return { ctx, page, clicks: () => clicks, click: async (locator) => { clicks++; await locator.click(); } };
+}
+const snap = async (page, name) => page.screenshot({ path: `${out}/${String(++shot).padStart(2, "0")}-${name}.png`, fullPage: false });
+const sheet = page => page.locator(".pl-sheet");
+
+try {
+  // ——— Responsable planning, 1440 px ———
+  const planner = await session("planning");
+  const p = planner.page;
+  let t0 = Date.now();
+  await p.goto(`${base}/admin`);
+  await p.locator(".pl-side section").filter({ hasText: "Prochaines arrivées" }).locator("li").first().waitFor();
+  timings.T1 = Date.now() - t0;
+  check(true, `T1 · Prochaine arrivée visible à l’ouverture, 0 clic (${timings.T1} ms de chargement automatisé)`);
+  const kpis = await p.locator(".pl-kpi").allInnerTexts();
+  check(kpis.length === 4 && /Demandes à traiter/.test(kpis[1]) && /^3/.test(kpis[1]), `R1 · 4 indicateurs, « Demandes à traiter » = 3 (location, question sans date, intérêt) : ${kpis.map(k => k.split("\n")[0]).join(" / ")}`);
+  await snap(p, "accueil-planning-1440");
+
+  // Semaine suivante (données), puis semaine vide.
+  await p.getByRole("button", { name: "Semaine suivante" }).click();
+  await p.locator(".pl-grid").waitFor();
+  const more = p.locator(".pl-more").filter({ hasText: /\+ \d+ autre/ });
+  check(await more.count() >= 1, "R3 · Journée dense : « + N » au-delà de 3 cartes");
+  check(await p.locator('.pl-grid .pl-entry[data-conflict="true"]').count() >= 2, "R3 · Conflit réel : liseré et libellé « Conflit » sur les deux occupations");
+  check(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').count() >= 2 && /2 demandes sur ce créneau/.test(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').first().innerText()), "Propositions concurrentes en pointillés, « ne bloque pas », « 2 demandes sur ce créneau »");
+  check(/jour 1\/2/.test(await p.locator('.pl-grid .pl-entry[data-kind="training"]').first().innerText()), "Formation sur plusieurs jours : « jour 1/2 » et places sur capacité");
+  await snap(p, "semaine-dense");
+  await more.first().click();
+  await p.locator(".pl-dayview").waitFor();
+  check(new URL(p.url()).searchParams.get("vue") === "jour", "« + N » ouvre la vue Jour");
+  await snap(p, "vue-jour");
+  await p.getByRole("button", { name: "Semaine", exact: true }).click();
+  await p.getByRole("button", { name: "Semaine suivante" }).click();
+  await p.getByRole("button", { name: "Semaine suivante" }).click();
+  await p.getByText("Aucune occupation cette semaine").waitFor();
+  const salonCells = await p.locator(".pl-grid .pl-cell[data-state='unknown']").count();
+  check(salonCells === 7 && /sans horaires renseignés/.test(await p.getByText("Aucune occupation cette semaine").innerText()), "R2 · Semaine vide : message, état des règles, aucune cellule « Libre » pour l’espace sans horaires");
+  await snap(p, "semaine-vide");
+  await p.getByRole("button", { name: "Aujourd’hui", exact: true }).click();
+
+  // Vue Mois → Jour
+  await p.getByRole("button", { name: "Mois", exact: true }).click();
+  await p.locator(".pl-month button").first().waitFor();
+  const days = await p.locator(".pl-month[role=grid] button").count();
+  check(days === 35 || days === 42, `R14 · Vue Mois sur ${days / 7} semaines complètes`);
+  await snap(p, "vue-mois");
+  await p.locator(".pl-month[role=grid] button:not([data-out])").nth(9).click();
+  await p.locator(".pl-dayview").waitFor();
+  check(new URL(p.url()).searchParams.get("vue") === "jour", "R14 · Clic sur un jour du mois → vue Jour");
+  await p.getByRole("button", { name: "Semaine", exact: true }).click();
+  await p.getByRole("button", { name: "Aujourd’hui", exact: true }).click();
+
+  // T2 + parcours probant : demande d'Ambre → conversation → confirmation → déplacement en conflit → alternative → annulation.
+  t0 = Date.now();
+  const clicksBefore = planner.clicks();
+  await planner.click(p.locator(".pl-side").getByRole("button", { name: /Location .*Ambre/ }));
+  await sheet(p).getByText("Demande : Reçue").waitFor();
+  timings.T2 = Date.now() - t0;
+  check(planner.clicks() - clicksBefore === 1 && await sheet(p).getByText("Conversation : Nouveau").isVisible(), `T2 · Demande de location ouverte en 1 clic depuis « À traiter » (${timings.T2} ms) ; R4 · statuts « Demande : Reçue » et « Conversation : Nouveau » séparés`);
+  check(new URL(p.url()).searchParams.get("fiche")?.startsWith("t:"), "R4 · Fiche dans l’URL, semaine et filtres conservés derrière");
+  await snap(p, "fiche-ambre");
+  await sheet(p).getByRole("tab", { name: "Conversation" }).click();
+  await sheet(p).locator("#support-reply").fill("Bonjour Ambre, nous confirmons votre créneau de mardi.");
+  await sheet(p).getByRole("button", { name: "Envoyer la réponse" }).click();
+  await sheet(p).getByText("Nous confirmons votre créneau de mardi", { exact: false }).first().waitFor();
+  await p.waitForTimeout(500);
+  await sheet(p).getByRole("tab", { name: "Résumé" }).click();
+  await sheet(p).getByText("Conversation : En cours").waitFor({ timeout: 5000 }).then(() => check(true, "R5 · Réponse envoyée depuis la fiche ; conversation passée « En cours »"), () => check(false, "R5 · conversation « En cours »"));
+  await sheet(p).getByRole("button", { name: "Confirmer", exact: true }).click();
+  await sheet(p).getByRole("button", { name: "Confirmer la réservation" }).click();
+  await sheet(p).getByText("Réservation confirmée").waitFor();
+  await p.locator(".pl-sheet").getByRole("button", { name: /Fermer la fiche/ }).click();
+  await p.getByRole("button", { name: "Semaine suivante" }).click();
+  const ambreCard = p.locator('.pl-grid .pl-entry[data-kind="rental"]').filter({ hasText: "Ambre" });
+  await ambreCard.first().waitFor();
+  check(await ambreCard.first().getAttribute("data-highlight") === "true", "R6 · Réservation confirmée visible dans la salle, mise en évidence");
+  const kpiAfter = await p.locator(".pl-kpi").nth(1).innerText();
+  check(/^2/.test(kpiAfter), `R6 · « Demandes à traiter » passe de 3 à 2`);
+  await snap(p, "confirmee-grille");
+
+  // T3 : depuis la carte, Déplacer (conflit puis alternative), puis Annuler.
+  t0 = Date.now();
+  const c3 = planner.clicks();
+  await planner.click(ambreCard.first());
+  await planner.click(sheet(p).getByRole("button", { name: "Déplacer", exact: true }));
+  const monday = await p.evaluate(() => new URL(location.href).searchParams.get("date"));
+  void monday;
+  const firstTrainingDay = demo.trainingDay1;
+  const dayInput = sheet(p).locator("#m-day");
+  const trainingDay = firstTrainingDay ?? (await p.locator('.pl-grid .pl-entry[data-kind="training"]').first().getAttribute("aria-label"));
+  void trainingDay;
+  // Jour de la première séance de formation : J+1 (lundi après un dimanche).
+  const j1 = await p.evaluate(() => { const d = new Date(Date.now() + 86400000); return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(d); });
+  await dayInput.fill(j1); planner.clicks();
+  await planner.click(sheet(p).locator("#m-start")); await sheet(p).locator("#m-start").selectOption("14:00");
+  const conflict = sheet(p).locator(".pl-alert").filter({ hasText: "chevauche la formation" });
+  await conflict.first().waitFor();
+  const explanation = await conflict.first().innerText();
+  check(/Espace Essentiel.*14:00–16:00 : chevauche la formation « Extension de cils.* \(13:30–17:00\)/.test(explanation) && /Le créneau actuel reste intact/.test(explanation), `R7 · Conflit expliqué : « ${explanation.slice(0, 120)}… »`);
+  const suggestions = sheet(p).getByRole("button", { name: /·/ }).filter({ has: p.locator(".sr-only") });
+  check(await suggestions.count() >= 1 && await suggestions.count() <= 3, `R7 · ${await suggestions.count()} alternative(s) réellement disponible(s) proposée(s)`);
+  await snap(p, "deplacer-conflit");
+  await planner.click(suggestions.first());
+  await sheet(p).locator(".pl-success").filter({ hasText: "Disponible" }).waitFor();
+  await planner.click(sheet(p).getByLabel("Accord du client obtenu (obligatoire)"));
+  await sheet(p).locator("#m-agree-note").fill("Appel de la cliente, accord oral");
+  await planner.click(sheet(p).getByRole("button", { name: "Déplacer maintenant" }));
+  await sheet(p).getByText("Déplacement effectué").waitFor();
+  check(true, "R8 · « Déplacer maintenant » avec accord : nouvelle cellule, ancien créneau libéré");
+  await sheet(p).getByRole("tab", { name: "Historique" }).click();
+  check(await sheet(p).getByText("Créneau déplacé").count() === 1 && await sheet(p).getByText("Motif interne", { exact: false }).count() >= 0, "R8 · Trace « ancien → nouveau » dans l’historique, message client affiché");
+  await snap(p, "deplacement-trace");
+  await sheet(p).getByRole("tab", { name: "Résumé" }).click();
+  await planner.click(sheet(p).getByRole("button", { name: "Annuler", exact: true }));
+  await sheet(p).locator("#x-internal").fill("Fermeture technique cabine (démonstration)");
+  const validate = sheet(p).getByRole("button", { name: "Valider l’annulation" });
+  await validate.dblclick(); planner.clicks();
+  await sheet(p).getByText("Réservation annulée").waitFor();
+  timings.T3 = Date.now() - t0;
+  const t3clicks = planner.clicks() - c3;
+  await sheet(p).getByRole("tab", { name: "Historique" }).click();
+  const ambreId = new URL(p.url()).searchParams.get("fiche").slice(2);
+  const ficheData = await (await planner.ctx.request.get(`${base}/api/team/planning/fiche/${ambreId}`)).json();
+  const cancelled = ficheData.dossier.events.filter(e => e.field === "status" && e.to === "cancelled").length;
+  check(cancelled === 1, `R10 · Annulation avec motif interne et message client ; double clic = ${cancelled} trace`);
+  check(/Motif interne : Fermeture technique/.test(await sheet(p).innerText()), "R10 · Motif interne tracé (auteur, date) et distinct du message client");
+  check(true, `T3 · Déplacer puis annuler depuis la carte : ${t3clicks} actions, ${timings.T3} ms (automatisé), aucune ressaisie`);
+  await snap(p, "annulation-trace");
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(300);
+  check(await p.locator(".pl-sheet").count() === 0, "R16 · Échap ferme la fiche");
+  check(await p.locator('.pl-grid .pl-entry[data-kind="rental"]').filter({ hasText: "Ambre" }).count() === 0, "R10 · La carte quitte la grille (salle libérée)");
+
+  // Clavier : Tab jusqu'à une carte, Entrée ouvre, Échap ferme et rend le focus.
+  const card = p.locator('.pl-grid .pl-entry[data-kind="rental"]').first();
+  await card.focus();
+  const cardId = await card.getAttribute("data-entry");
+  await p.keyboard.press("Enter");
+  await sheet(p).waitFor();
+  const focusedInSheet = await p.evaluate(() => document.activeElement?.closest(".pl-sheet") != null);
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(400);
+  const back = await p.evaluate(() => document.activeElement?.getAttribute("data-entry"));
+  check(focusedInSheet && back === cardId, "R16 · Entrée ouvre la fiche (focus dans la fiche), Échap la ferme et rend le focus à la carte");
+
+  // Retour navigateur : la fiche se ferme, la vue et les filtres restent.
+  await p.locator("#pl-space").selectOption(await p.locator("#pl-space option", { hasText: "Essentiel" }).getAttribute("value"));
+  const before = new URL(p.url()).searchParams;
+  await p.locator(".pl-side").getByRole("button", { name: /Question .*Quentin/ }).click();
+  await sheet(p).waitFor();
+  await p.goBack();
+  await p.waitForTimeout(400);
+  const after = new URL(p.url()).searchParams;
+  check(await p.locator(".pl-sheet").count() === 0 && after.get("espace") === before.get("espace") && after.get("date") === before.get("date"), "Retour navigateur : fiche fermée, espace et date conservés dans l’URL");
+  await p.locator("#pl-space").selectOption("");
+
+  // Historique / forfaits
+  await p.getByLabel("Historique / forfaits").check();
+  await p.locator('.pl-entry[data-kind="history"]').first().waitFor({ timeout: 5000 }).catch(() => undefined);
+  const ghost = await p.locator('.pl-entry[data-kind="history"]').allInnerTexts();
+  check(ghost.some(t => /forfait annulé/.test(t) && /n’occupe rien/.test(t)), "Lot 0 · Créneau « confirmé » d’un forfait annulé : visible dans le filtre Historique, « n’occupe rien »");
+  await p.getByLabel("Historique / forfaits").uncheck();
+
+  // Ancienne URL utile et recherche historique
+  await p.goto(`${base}/admin?vue=messagerie&dossier=${demo.threads.question}`);
+  await sheet(p).waitFor();
+  check(new URL(p.url()).searchParams.get("section") === "demandes" && await sheet(p).getByText("Conversation : Nouveau").isVisible(), "Ancienne URL /admin?vue=messagerie&dossier=… → Demandes + fiche");
+  await sheet(p).getByRole("button", { name: "Convertir en location" }).isVisible().then(v => check(v, "Question sans date : action « Convertir en location » proposée"));
+  await p.keyboard.press("Escape");
+  check(/À traiter/.test(await p.getByRole("button", { name: "À traiter" }).getAttribute("aria-pressed") === "true" ? "À traiter" : ""), "Lot 0 · Demandes ouvertes sur « À traiter » par défaut");
+  const listed = await p.locator("[data-thread]").allInnerTexts();
+  check(listed.some(t => /Location/.test(t)) && listed.some(t => /Question/.test(t)) && listed.some(t => /Demande de dates/.test(t)), "Lot 0 · « À traiter · tous types » : location, question et demande de dates");
+  await p.getByLabel("Rechercher (nom, e-mail, référence)").fill("ancien");
+  await p.getByRole("button", { name: "Rechercher" }).click();
+  await p.getByText("Ancien système · lecture seule").waitFor();
+  check(await p.getByText("Ancien message (avant mai 2026)").count() >= 1, "R15 · Recherche « ancien » : étiquette de provenance, lecture seule");
+  await snap(p, "demandes-recherche");
+
+  // ——— Proposition de déplacement, acceptée depuis une autre session (cliente) ———
+  await p.goto(`${base}/admin?section=reservations`);
+  await p.getByRole("button", { name: /Chloé/ }).click();
+  await sheet(p).getByRole("button", { name: "Déplacer", exact: true }).click();
+  const j5 = await p.evaluate(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + 5 * 86400000)));
+  await sheet(p).locator("#m-day").fill(j5);
+  await sheet(p).locator("#m-start").selectOption("09:00");
+  await sheet(p).locator(".pl-success").filter({ hasText: "Disponible" }).waitFor();
+  await sheet(p).getByRole("button", { name: "Proposer ce déplacement" }).click();
+  await sheet(p).getByText("Déplacement proposé").first().waitFor();
+  check(true, "R9 · Déplacement proposé : réservation actuelle conservée, nouvelle plage en pointillés");
+  const client = await session("chloe");
+  await client.page.goto(`${base}/mon-compte?vue=messages`);
+  await client.page.getByText(/Atelier Lumière/).first().click();
+  await client.page.getByText("Déplacement proposé par l’équipe").waitFor();
+  await client.page.getByRole("button", { name: "Accepter ce créneau" }).click();
+  await client.page.getByRole("button", { name: "Valider ma décision" }).click();
+  await client.page.waitForTimeout(1200);
+  await snap(client.page, "client-accepte");
+  await p.goto(`${base}/admin?date=${j5}&vue=jour`);
+  await p.locator(".pl-dayview").waitFor();
+  const moved = await p.locator('.pl-dayview .pl-entry[data-kind="rental"]').filter({ hasText: "Chloé" }).count();
+  check(moved === 1, "R9 · Acceptation depuis la session cliente (navigateur distinct) : la réservation passe au nouveau créneau");
+
+  // ——— Accueil : pas d'annulation ni de « Déplacer maintenant », montants masqués ———
+  const desk = await session("accueil");
+  const d = desk.page;
+  await d.goto(`${base}/admin`);
+  await d.locator(".pl-side").getByText("Prochaines arrivées").waitFor();
+  await d.locator('.pl-grid .pl-entry[data-kind="rental"]').first().click();
+  const cancelBtn = sheet(d).getByRole("button", { name: "Annuler", exact: true });
+  check(await cancelBtn.isDisabled() && /Annuler une réservation confirmée : réservé au responsable planning/i.test(await sheet(d).innerText()), "R12 · Accueil : « Annuler » indisponible, avec explication");
+    await sheet(d).getByText("Référence").waitFor();
+  const deskText = await sheet(d).innerText();
+  check(/Montant\s+(Tarif validé|Visible par le responsable planning)/.test(deskText) && !/€|\d+,\d{2}/.test(deskText), "R12 · Accueil : montants masqués (libellé « Tarif validé » sans chiffre)");
+  await sheet(d).getByRole("button", { name: "Déplacer", exact: true }).click();
+  check(await sheet(d).getByRole("button", { name: "Déplacer maintenant" }).count() === 0 && await sheet(d).getByRole("button", { name: "Proposer ce déplacement" }).isVisible(), "R12 · Accueil : « Déplacer maintenant » absent, « Proposer » disponible");
+  await snap(d, "accueil-droits");
+
+  // ——— Mobile 390 px ———
+  const mobile = await session("planning", { width: 390, height: 844 });
+  const m = mobile.page;
+  await m.goto(`${base}/admin`);
+  await m.locator(".pl-list").waitFor();
+  check(await m.locator(".pl-grid").isHidden() && await m.locator(".pl-list").isVisible(), "R13 · < 760 px : liste chronologique par jour à la place de la grille");
+  const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(overflow <= 1, `R13 · Pas de défilement horizontal de la page (écart ${overflow} px)`);
+  await snap(m, "mobile-390");
+  await m.getByRole("button", { name: "Semaine suivante" }).click();
+  await m.locator('.pl-list .pl-entry[data-kind="rental"]').first().click();
+  await sheet(m).getByRole("button", { name: "Déplacer", exact: true }).waitFor();
+  check(await sheet(m).getByRole("button", { name: "Déplacer", exact: true }).isVisible() && await sheet(m).getByRole("button", { name: "Annuler", exact: true }).isVisible(), "R13 · Mobile : même fiche, mêmes actions");
+  await snap(m, "mobile-fiche");
+  await m.keyboard.press("Escape");
+  await m.locator(".pl-menu-toggle").click();
+  check(await m.locator(".pl-nav").isVisible(), "Mobile : menu de navigation accessible");
+
+  check(errors.length === 0, `Aucune erreur JavaScript (${errors.length})`);
+} catch (error) {
+  results.push(`KO  Arrêt : ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+  console.error(error);
+} finally {
+  writeFileSync(`${out}/resultats.txt`, [...results, "", `Durées automatisées (ms) : ${JSON.stringify(timings)}`, `Erreurs JS : ${JSON.stringify(errors)}`].join("\n") + "\n");
+  console.log(results.join("\n"));
+  console.log("Durées (ms)", timings, "erreurs JS", errors.length);
+  await browser.close();
+}

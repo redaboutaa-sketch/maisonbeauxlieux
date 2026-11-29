@@ -48,6 +48,11 @@ export function PlanningHome() {
   const [extra, setExtra] = useState<"request" | "block" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const origin = useRef<HTMLElement | null>(null);
+  const originKey = useRef<string | null>(null);
+  const remember = (el: HTMLElement) => {
+    origin.current = el;
+    originKey.current = el.getAttribute("data-entry") ? `[data-entry="${el.getAttribute("data-entry")}"]` : el.getAttribute("data-thread") ? `[data-thread="${el.getAttribute("data-thread")}"]` : null;
+  };
   const fiche = url.get("fiche");
   const target: SheetTarget | null = (() => {
     if (!fiche) return null;
@@ -55,16 +60,17 @@ export function PlanningHome() {
     const entry = board.data?.entries.find(e => e.id === fiche.slice(2));
     return entry ? { type: "entry", entry } : null;
   })();
-  const openEntry = useCallback((entry: Entry, el: HTMLElement) => { origin.current = el; url.set({ fiche: entry.threadId ? `t:${entry.threadId}` : `e:${entry.id}` }); }, [url]);
-  const openThread = useCallback((id: string, el: HTMLElement) => { origin.current = el; url.set({ fiche: `t:${id}` }); }, [url]);
+  const openEntry = useCallback((entry: Entry, el: HTMLElement) => { remember(el); url.set({ fiche: entry.threadId ? `t:${entry.threadId}` : `e:${entry.id}` }); }, [url]);
+  const openThread = useCallback((id: string, el: HTMLElement) => { remember(el); url.set({ fiche: `t:${id}` }); }, [url]);
   const close = useCallback(() => {
     url.set({ fiche: null });
     const el = origin.current;
     window.setTimeout(() => {
       // Retour du focus sur l'élément d'origine (ou son équivalent après rafraîchissement).
       if (el && document.body.contains(el)) el.focus();
+      else if (originKey.current) document.querySelector<HTMLElement>(originKey.current)?.focus();
       else if (fiche) document.querySelector<HTMLElement>(`[data-thread="${fiche.slice(2)}"], [data-entry="${fiche.slice(2)}"]`)?.focus();
-    }, 30);
+    }, 60);
   }, [url, fiche]);
   useEffect(() => { if (!url.get("date") && today) url.set({ date: today }, false); }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
 

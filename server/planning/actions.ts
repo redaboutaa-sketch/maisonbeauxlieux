@@ -100,7 +100,7 @@ export async function previewMove(actor: Actor, threadId: string, input: z.infer
   let open: string;
   try { open = checkSchedule(policy, slot, new Date()); } catch (error) { open = "invalid"; blocker ??= (error as Error).message; }
   const nextPrice = quote?.price ?? null;
-  const priceText = !perms.amounts ? null
+  const priceText = !perms.amounts || conflicts.length || blocker ? null
     : nextPrice == null ? "Tarif à valider : aucune règle de prix ne couvre ce créneau."
     : nextPrice === d.validatedPrice ? "Même formule, même montant." : `Le montant change de ${d.validatedPrice ?? "—"} € à ${nextPrice} €.`;
   return {

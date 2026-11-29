@@ -1,0 +1,143 @@
+// Jeu de démonstration synthétique du planning d'accueil.
+// Cibles autorisées : base jetable des tests isolés (maison_support_fixture) ou base de recette (mbl_recette).
+// Jamais la production. Identités fictives @example.test, espaces de démonstration marqués « (fictif) ».
+// Écrit sur la sortie standard un JSON { accounts, threads, rooms } pour les tests navigateur ; les mots de passe
+// sont générés aléatoirement et ne doivent être conservés que dans un fichier local protégé.
+import { randomBytes, randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+
+const target = process.env.PLANNING_DEMO_TARGET;
+const url = process.env.DATABASE_URL ?? "";
+const database = url.split("/").pop()?.split("?")[0];
+if (!((target === "fixture" && database === "maison_support_fixture") || (target === "recette" && database === "mbl_recette"))) {
+  throw new Error("Jeu de démonstration réservé à la base jetable ou à mbl_recette (PLANNING_DEMO_TARGET).");
+}
+if (/mbl_prod/.test(url)) throw new Error("Production refusée.");
+const { db } = await import("../server/db");
+const S = await import("../shared/schema");
+const { parisLocal, parseParis } = await import("../shared/agenda");
+const { default: bcrypt } = await import("bcryptjs");
+
+const marker = "demo-planning-salle-a";
+const [existing] = await db.select().from(S.spaces).where(eq(S.spaces.slug, marker));
+if (existing) {
+  console.error("Jeu de démonstration déjà présent : aucune écriture.");
+  await db.$client.end();
+  process.exit(3);
+}
+const tag = target === "recette" ? " (fictif)" : "";
+const day = (n: number) => parisLocal(new Date(Date.now() + n * 86_400_000)).slice(0, 10);
+const at = (n: number, hm: string) => parseParis(`${day(n)}T${hm}`);
+const slot = (n: number, a: string, b: string) => ({ start: at(n, a).toISOString(), end: at(n, b).toISOString() });
+const pass = () => `Demo-${randomBytes(9).toString("base64url")}`;
+const hash = (p: string) => bcrypt.hash(p, 10);
+
+const accounts: Record<string, { email: string; password: string; id?: number }> = {
+  direction: { email: "demo-direction@example.test", password: pass() },
+  planning: { email: "demo-planning@example.test", password: pass() },
+  accueil: { email: "demo-accueil@example.test", password: pass() },
+  ambre: { email: "demo-ambre@example.test", password: pass() },
+  chloe: { email: "demo-chloe@example.test", password: pass() },
+};
+const names: Record<string, [string, string]> = { direction: ["Diane", "Direction"], planning: ["Paul", "Planning"], accueil: ["Alice", "Accueil"], ambre: ["Ambre", "Lefèvre"], chloe: ["Chloé", "Bernard"] };
+
+const out = await db.transaction(async tx => {
+  for (const [key, account] of Object.entries(accounts)) {
+    const [user] = await tx.insert(S.users).values({ firstName: names[key][0], lastName: names[key][1], email: account.email, password: await hash(account.password),
+      role: key === "direction" ? "admin" : "client", phone: "0600000000" }).returning({ id: S.users.id });
+    account.id = user.id;
+  }
+  const directionId = accounts.direction.id!;
+  for (const key of ["planning", "accueil"] as const) {
+    await tx.insert(S.supportAgents).values({ userId: accounts[key].id!, grantedBy: directionId });
+    await tx.insert(S.planningRoles).values({ userId: accounts[key].id!, role: key, grantedBy: directionId });
+  }
+  const room = (name: string, slug: string) => ({ name: `${name}${tag}`, slug, description: "Espace de démonstration du planning (données fictives).", surface: 15,
+    capacity: "2 personnes", hourlyPrice: "18.00", halfDayPrice: "60.00", dayPrice: "100.00", equipment: [], usageTypes: [] });
+  const [a, b, c] = await tx.insert(S.spaces).values([room("Espace Essentiel", marker), room("Atelier Lumière", "demo-planning-salle-b"), room("Salon sans règles", "demo-planning-salle-c")]).returning();
+  const rules = { capacity: 2, before: 15, after: 15, lead: 0, openings: Array.from({ length: 7 }, (_, d) => ({ day: d, start: "08:00", end: "20:00" })),
+    rates: [{ formula: "hour" as const, min: 60, max: 240 }], reason: "Règles de démonstration (fictives) — à remplacer par les règles validées par la direction" };
+  await tx.insert(S.agendaPolicies).values([{ spaceId: a.id, data: rules, editorId: directionId }, { spaceId: b.id, data: rules, editorId: directionId }]);
+  const [training] = await tx.insert(S.trainings).values({ title: `Extension de cils${tag}`, slug: "demo-planning-cils", duration: "2 jours", description: "Formation de démonstration (fictive).",
+    audience: "Professionnels", price: "390.00", priceOptions: [{ label: "Standard", price: "390.00" }], isActive: true }).returning();
+
+  const threadIds: Record<string, string> = {};
+  let refs = 0;
+  const thread = async (key: string, kind: "space_request" | "question" | "training_date_interest" | "training_application", name: string, email: string, subject: string, message: string,
+    context: { spaceId?: number; trainingId?: number; label?: string } = {}, clientId?: number, ageHours = 2) => {
+    const id = randomUUID();
+    const created = new Date(Date.now() - ageHours * 3600_000);
+    await tx.insert(S.supportThreads).values({ id, submissionKey: randomUUID(), submissionHash: "demo", reference: `MB-DE${String(++refs).padStart(2, "0")}${randomBytes(6).toString("hex").toUpperCase()}`,
+      kind, category: kind === "space_request" ? "location" : kind === "question" ? "autre" : "formation", subject, name, email, phone: "0600000000",
+      spaceId: context.spaceId, trainingId: context.trainingId, contextLabel: context.label, clientId, createdAt: created, updatedAt: created });
+    await tx.insert(S.supportMessages).values({ threadId: id, key: randomUUID(), author: "client", body: message, createdAt: created });
+    await tx.insert(S.supportHistory).values({ threadId: id, action: "created", toValue: "new", createdAt: created });
+    for (const recipient of [directionId, accounts.planning.id!, accounts.accueil.id!]) {
+      await tx.insert(S.supportNotifications).values({ threadId: id, audience: "team", recipientId: recipient, kind: "created", eventKey: `demo:new:${id}:${recipient}` });
+    }
+    threadIds[key] = id;
+    return id;
+  };
+  const quote = (title: string, s: { start: string; end: string } | null, price: string | null, availability = "checked") =>
+    ({ price, currency: "EUR" as const, availability, title, duration: s ? `${(Date.parse(s.end) - Date.parse(s.start)) / 3600_000} h` : "", dateSlots: s ? [s] : [], variant: "À l’heure" });
+  const rental = async (key: string, who: [string, string], email: string, space: typeof a, s: { start: string; end: string }, status: "received" | "confirmed" | "proposed",
+    opts: { clientId?: number; ageHours?: number; proposal?: { start: string; end: string }; price?: string } = {}) => {
+    const id = await thread(key, "space_request", `${who[0]} ${who[1]}`, email, `Demande de location · ${space.name}`, `Bonjour, je souhaite louer ${space.name} pour un soin.`,
+      { spaceId: space.id, label: space.name }, opts.clientId, opts.ageHours);
+    const hours = (Date.parse(s.end) - Date.parse(s.start)) / 3600_000;
+    const price = space.id === c.id ? null : (opts.price ?? (18 * hours).toFixed(2));
+    await tx.insert(S.agendaDossiers).values({ threadId: id, kind: "rental", spaceId: space.id, status, current: s, snapshot: quote(space.name, s, price, space.id === c.id ? "unknown" : "checked"),
+      form: { formula: "hour", offer: null, use: "Soin de démonstration", guests: 1, needs: null, organisation: null },
+      validatedPrice: status === "confirmed" ? price : null, proposal: opts.proposal ?? null, proposalQuote: opts.proposal ? quote(space.name, opts.proposal, price) : null });
+    await tx.insert(S.agendaEvents).values({ threadId: id, spaceId: space.id, field: "status", to: "received" });
+    if (status === "confirmed") {
+      await tx.insert(S.agendaOccupations).values({ id: randomUUID(), type: "rental", threadId: id, spaceId: space.id, startsAt: new Date(s.start), endsAt: new Date(s.end), before: 15, after: 15 });
+      await tx.insert(S.agendaEvents).values({ threadId: id, spaceId: space.id, actorId: accounts.planning.id!, field: "status", from: "received", to: "confirmed", data: { price } });
+    }
+    if (status === "proposed") await tx.insert(S.agendaEvents).values({ threadId: id, spaceId: space.id, actorId: accounts.planning.id!, field: "status", from: "received", to: "proposed",
+      reason: "Ce créneau vous convient-il ?", data: { proposal: opts.proposal } });
+    return id;
+  };
+
+  // Session de formation sur deux jours (J+1 et J+2, 13:30–17:00) dans l'Espace Essentiel.
+  const sessionId = randomUUID();
+  const sessionSlots = [slot(1, "13:30", "17:00"), slot(2, "13:30", "17:00")];
+  await tx.insert(S.agendaSessions).values({ id: sessionId, trainingId: training.id, spaceId: a.id, variant: "Standard", capacity: 6, slots: sessionSlots,
+    firstAt: new Date(sessionSlots[0].start), lastAt: new Date(sessionSlots[1].end), location: "Vendeville (démonstration)", status: "published", scheduleReason: "Démonstration" });
+  for (const s of sessionSlots) await tx.insert(S.agendaOccupations).values({ id: randomUUID(), type: "training", sessionId, spaceId: a.id, startsAt: new Date(s.start), endsAt: new Date(s.end), before: 15, after: 15 });
+  for (const [i, who] of [["Inès", "Roux"], ["Jade", "Petit"]].entries()) {
+    const id = await thread(`stagiaire${i}`, "training_application", `${who[0]} ${who[1]}`, `demo-stagiaire${i}@example.test`, `Demande d’inscription · ${training.title}`, "Inscription.", { trainingId: training.id, label: training.title }, undefined, 72);
+    await tx.insert(S.agendaDossiers).values({ threadId: id, kind: "training", sessionId, trainingId: training.id, status: "confirmed", snapshot: { ...quote(training.title, null, "390.00", "open"), dateSlots: sessionSlots },
+      funding: "personal", fundingStatus: "not_needed", form: { situation: "professional", organisation: null } });
+  }
+
+  // Demandes à traiter : location d'Ambre (J+2 10:00–12:00), question sans date, intérêt sans date.
+  await rental("ambre", ["Ambre", "Lefèvre"], accounts.ambre.email, a, slot(2, "10:00", "12:00"), "received", { clientId: accounts.ambre.id, ageHours: 20 });
+  await thread("question", "question", "Quentin Garnier", "demo-quentin@example.test", "Location un samedi ?", "Bonjour, est-il possible de louer une cabine un samedi matin, et à quel tarif ?", {}, undefined, 30);
+  const interest = await thread("interest", "training_date_interest", "Iris Moreau", "demo-iris@example.test", `Intérêt pour les prochaines dates · ${training.title}`, "Quelles sont les prochaines dates ?", { trainingId: training.id, label: training.title }, undefined, 50);
+  await tx.insert(S.agendaDossiers).values({ threadId: interest, kind: "interest", trainingId: training.id, status: "received", snapshot: quote(training.title, null, "390.00", "interest"), funding: "personal", fundingStatus: "pending", form: { situation: "professional", organisation: null } });
+  await tx.insert(S.agendaEvents).values({ threadId: interest, field: "status", to: "received" });
+  // Réservations confirmées : arrivée aujourd'hui, journée dense (J+3), réservation de Chloé (compte client lié) pour la proposition de déplacement.
+  await rental("basile", ["Basile", "Martin"], "demo-basile@example.test", b, slot(0, "09:30", "11:30"), "confirmed", { ageHours: 96 });
+  await rental("basile2", ["Basile", "Martin"], "demo-basile@example.test", b, slot(0, "16:00", "18:00"), "confirmed", { ageHours: 96 });
+  for (const [i, [h1, h2]] of [["08:30", "09:30"], ["10:00", "11:00"], ["11:30", "12:30"], ["13:00", "14:00"], ["14:30", "15:30"]].entries()) {
+    await rental(`dense${i}`, [["Lina", "Noé", "Maya", "Rose", "Zoé"][i], "Dupont"], `demo-dense${i}@example.test`, a, slot(3, h1, h2), "confirmed", { ageHours: 120 });
+  }
+  await rental("chloe", ["Chloé", "Bernard"], accounts.chloe.email, b, slot(4, "10:00", "12:00"), "confirmed", { clientId: accounts.chloe.id, ageHours: 100 });
+  // Deux propositions concurrentes non bloquantes sur le même créneau (J+5).
+  await rental("prop1", ["Élise", "Faure"], "demo-elise@example.test", b, slot(5, "14:00", "16:00"), "proposed", { proposal: slot(5, "14:00", "16:00"), ageHours: 40 });
+  await rental("prop2", ["Hugo", "Lambert"], "demo-hugo@example.test", b, slot(5, "14:00", "16:00"), "proposed", { proposal: slot(5, "14:30", "16:30"), ageHours: 30 });
+  // Conflit réel : une fermeture saisie par-dessus une location confirmée (J+6).
+  const victim = await rental("conflict", ["Nora", "Blanc"], "demo-nora@example.test", a, slot(6, "10:00", "11:00"), "confirmed", { ageHours: 140 });
+  await tx.insert(S.agendaOccupations).values({ id: randomUUID(), type: "closure", spaceId: a.id, startsAt: at(6, "09:00"), endsAt: at(6, "12:00"), note: "Intervention technique (démonstration)" });
+  void victim;
+  // Historique : forfait annulé avec un créneau resté « confirmé » (J+1, Atelier) et ancienne réservation sans horaire (J+2, Salon).
+  const [forfait] = await tx.insert(S.bookings).values({ userId: accounts.ambre.id!, spaceId: b.id, bookingType: "forfait_10h", status: "cancelled", amount: "180", date: null }).returning();
+  await tx.insert(S.forfaitSlots).values({ bookingId: forfait.id, spaceId: b.id, date: day(1), startTime: "09:00", endTime: "11:00", hours: 2, status: "confirmed" });
+  await tx.insert(S.bookings).values({ userId: accounts.chloe.id!, spaceId: c.id, bookingType: "half_day", status: "confirmed", amount: "60", date: new Date(`${day(2)}T00:00:00Z`), startTime: null, endTime: null });
+  // Ancien message (avant le nouveau module), retrouvable par la recherche en lecture seule.
+  await tx.insert(S.contactMessages).values({ name: "Ancienne Cliente Démo", email: "demo-ancien@example.test", subject: "Ancien message de démonstration", message: "Bonjour, ceci est un ancien message (démonstration)." });
+  return { rooms: { essentiel: a.id, atelier: b.id, salon: c.id }, sessionId, threads: threadIds, trainingId: training.id };
+});
+console.log(JSON.stringify({ target, accounts, ...out }));
+await db.$client.end();
