@@ -1,0 +1,439 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, X } from "lucide-react";
+import { formulas, parisLocal, rentalStates, trainingStates, fundingStates, type PublicSession } from "@shared/agenda";
+import { supportApi, supportDate, supportError } from "@/lib/support-api";
+import { Conversation, type Thread } from "@/components/support/conversation";
+import { MailRow } from "@/components/support/team-inbox";
+import {
+  T, addDays, conversationLabels, dayLabel, entryLabels, hhmm, kindLabels, longDay, newKey, paris,
+  type Entry, type Fiche, type FicheEvent, type Permissions,
+} from "./api";
+
+export type SheetTarget = { type: "thread"; id: string } | { type: "entry"; entry: Entry };
+const demandeLabels: Record<string, string> = { ...trainingStates, ...rentalStates };
+const teamBase = "/api/team/support/threads";
+const euro = (v: string | null | undefined) => v == null ? "—" : Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const slotText = (s: { start: string; end: string }) => `${longDay(parisLocal(s.start).slice(0, 10))}, ${hhmm(s.start)}–${hhmm(s.end)}`;
+const channelLabels = { phone: "Téléphone", email: "E-mail", onsite: "Sur place", other: "Autre" } as const;
+
+function useInvalidate() {
+  const cache = useQueryClient();
+  return () => cache.invalidateQueries({ predicate: q => /\/api\/team\/(planning|agenda|support)|support-team/.test(String(q.queryKey[0])) });
+}
+
+/** Une clé par panneau d'action : double clic et nouvelle tentative réutilisent la même décision. */
+function useDecision<T>(run: (key: string) => Promise<T>, done: (result: T) => void) {
+  const key = useRef(newKey());
+  const mutation = useMutation({ mutationFn: () => run(key.current), onSuccess: result => { done(result); key.current = newKey(); } });
+  return { ...mutation, submit: () => { if (!mutation.isPending) mutation.mutate(); } };
+}
+
+function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return <label htmlFor={id} className="pl-field"><span>{label}</span>{children}</label>;
+}
+function Err({ error }: { error: unknown }) {
+  if (!error) return null;
+  return <p role="alert" className="pl-alert">{supportError(error)}</p>;
+}
+
+function Chips({ fiche }: { fiche: Fiche }) {
+  const d = fiche.dossier;
+  return <p className="mt-1 flex flex-wrap gap-1">
+    {d && <span className="pl-chip" data-tone={["confirmed"].includes(d.status) ? "ok" : ["received", "review"].includes(d.status) ? "warn" : undefined}>Demande : {demandeLabels[d.status] ?? d.status}</span>}
+    <span className="pl-chip">Conversation : {conversationLabels[fiche.thread.status] ?? fiche.thread.status}</span>
+    <span className="pl-chip">{kindLabels[d?.kind ?? "question"]}</span>
+    {d?.proposal && d.status === "confirmed" && <span className="pl-chip" data-tone="warn">Déplacement proposé</span>}
+    {fiche.alerts.length > 0 && <span className="pl-chip" data-tone="err"><AlertTriangle aria-hidden className="h-3 w-3" />Alerte</span>}
+  </p>;
+}
+
+// ——— Panneaux d'action ———
+
+function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
+  const d = fiche.dossier!;
+  const p = fiche.permissions;
+  const [price, setPrice] = useState("");
+  const [priceReason, setPriceReason] = useState("");
+  const [scheduleReason, setScheduleReason] = useState("");
+  const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
+  const withPrice = p.priceException && price !== "";
+  const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
+    status: "confirmed", key, version: d.version,
+    ...(price && { price, priceReason }), ...(scheduleReason && { scheduleReason }), ...(withPrice && { agreement }),
+  }), () => done("Réservation confirmée : elle apparaît dans le planning."));
+  return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
+    {d.kind === "rental" && d.current && <p className="text-sm">Créneau : <strong>{slotText(d.current)}</strong> · {fiche.thread.spaceName}</p>}
+    {p.amounts && <p className="text-sm">Montant de la demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"}</p>}
+    {p.confirm === "catalog" && <p className="pl-note">Accueil (décision D5) : confirmation possible seulement si la demande respecte les règles de l’espace et le prix catalogue.</p>}
+    {p.manualPrice && d.kind === "rental" && <>
+      <Field id="c-schedule" label="Dérogation d’ouverture ou validation de capacité (interne, si règles absentes)"><input id="c-schedule" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} /></Field>
+      {p.priceException && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Montant différent avec accord du client (D3)</legend>
+        <Field id="c-price" label="Montant validé (EUR)"><input id="c-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
+        {price && <>
+          <Field id="c-price-reason" label="Motif du montant (interne)"><input id="c-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} /></Field>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Field id="c-agree-date" label="Accord du client le"><input id="c-agree-date" type="date" value={agreement.date} onChange={e => setAgreement({ ...agreement, date: e.target.value })} /></Field>
+            <Field id="c-agree-channel" label="Par"><select id="c-agree-channel" value={agreement.channel} onChange={e => setAgreement({ ...agreement, channel: e.target.value })}>
+              {Object.entries(channelLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          </div>
+          <Field id="c-agree-note" label="Précision (qui, quoi)"><input id="c-agree-note" value={agreement.note} onChange={e => setAgreement({ ...agreement, note: e.target.value })} maxLength={300} required /></Field>
+        </>}
+      </fieldset>}
+    </>}
+    <Err error={action.error} />
+    <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending}>{action.isPending ? "Confirmation…" : "Confirmer la réservation"}</button>
+  </form>;
+}
+
+function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
+  const d = fiche.dossier!;
+  const p = fiche.permissions;
+  const [slot, setSlot] = useState({ start: d.current ? parisLocal(d.current.start) : "", end: d.current ? parisLocal(d.current.end) : "" });
+  const [message, setMessage] = useState("Nous vous proposons le créneau ci-dessous. Merci de l’accepter depuis votre espace client.");
+  const [internal, setInternal] = useState("");
+  const [price, setPrice] = useState("");
+  const [priceReason, setPriceReason] = useState("");
+  const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
+    status: "proposed", key, version: d.version, proposal: slot, reason: message, ...(internal && { internalReason: internal }),
+    ...(price && { price, priceReason }),
+  }), (r: { unchanged?: boolean }) => done(r?.unchanged ? "Proposition identique déjà envoyée : aucun nouvel envoi." : "Proposition envoyée : elle apparaît en pointillés et ne bloque pas la salle."));
+  return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
+    <p className="pl-note">Une proposition ne bloque pas la salle. Si le créneau est pris avant l’acceptation, le dossier repasse « En étude » et une alerte apparaît.</p>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Field id="p-start" label="Début (heure de Paris)"><input id="p-start" type="datetime-local" required value={slot.start} onChange={e => setSlot({ ...slot, start: e.target.value })} /></Field>
+      <Field id="p-end" label="Fin"><input id="p-end" type="datetime-local" required value={slot.end} onChange={e => setSlot({ ...slot, end: e.target.value })} /></Field>
+    </div>
+    {p.manualPrice && <div className="grid gap-2 sm:grid-cols-2">
+      <Field id="p-price" label="Montant (EUR), s’il diffère ou manque"><input id="p-price" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
+      <Field id="p-price-reason" label="Motif du montant (interne)"><input id="p-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} /></Field>
+    </div>}
+    <Field id="p-message" label="Message au client *"><textarea id="p-message" rows={3} required value={message} onChange={e => setMessage(e.target.value)} maxLength={700} /></Field>
+    <Field id="p-internal" label="Motif interne (jamais montré au client)"><input id="p-internal" value={internal} onChange={e => setInternal(e.target.value)} maxLength={700} /></Field>
+    <Err error={action.error} />
+    <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending}>Envoyer la proposition</button>
+  </form>;
+}
+
+function Close({ fiche, done, mode }: { fiche: Fiche; done: (m: string) => void; mode: "cancelled" | "refused" }) {
+  const d = fiche.dossier!;
+  const cancel = mode === "cancelled";
+  const slot = d.current;
+  const [internal, setInternal] = useState("");
+  const [message, setMessage] = useState(cancel && slot
+    ? `Nous devons annuler votre réservation du ${longDay(parisLocal(slot.start).slice(0, 10))} (${hhmm(slot.start)}–${hhmm(slot.end)}). Toutes nos excuses ; nous revenons vers vous pour une solution.`
+    : "Nous ne pouvons pas donner suite à votre demande. Nous restons à votre disposition.");
+  const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
+    status: mode, key, version: d.version, reason: message, internalReason: internal,
+  }), () => done(cancel ? "Réservation annulée : la salle est libérée et la trace enregistrée." : "Demande refusée et tracée."));
+  const before = d.kind === "rental" ? Number(fiche.permissions && 0) : 0;
+  return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
+    {cancel && slot && d.kind === "rental" && <p className="pl-note">La salle <strong>{fiche.thread.spaceName}</strong> sera libérée le {slotText(slot)} (marges comprises).
+      Aucun remboursement automatique : le paiement en ligne est désactivé.{before ? "" : ""}</p>}
+    {cancel && d.kind === "training" && <p className="pl-note">Une place sera libérée dans la session ; la salle reste occupée par la session.</p>}
+    <Field id="x-internal" label="Motif interne * (jamais montré au client)"><input id="x-internal" required minLength={4} value={internal} onChange={e => setInternal(e.target.value)} maxLength={700} /></Field>
+    <Field id="x-message" label="Message au client *"><textarea id="x-message" rows={4} required minLength={4} value={message} onChange={e => setMessage(e.target.value)} maxLength={700} /></Field>
+    <Err error={action.error} />
+    <button type="submit" className="pl-btn pl-btn-danger" disabled={action.isPending}>{action.isPending ? "Enregistrement…" : cancel ? "Valider l’annulation" : "Valider le refus"}</button>
+  </form>;
+}
+
+type Preview = {
+  version: string; old: { spaceId: number; slot: { start: string; end: string }; minutes: number }; next: { spaceId: number; room: string; slot: { start: string; end: string }; minutes: number };
+  availability: "checked" | "unknown" | "outside" | "conflict"; capacity: number | null; guests: number;
+  price: { current?: string | null; next?: string | null; changed?: boolean; text?: string | null; hidden?: boolean };
+  conflicts: { label: string; explanation: string }[]; blocker: string | null; rulesMissing: boolean;
+  suggestions: { spaceId: number; room: string; start: string; end: string; why: string }[];
+};
+const quarter = Array.from({ length: 4 * 15 }, (_, i) => `${String(7 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+
+function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void; rooms: { id: number; name: string }[] }) {
+  const d = fiche.dossier!;
+  const p = fiche.permissions;
+  const cur = d.current!;
+  const minutesNow = (Date.parse(cur.end) - Date.parse(cur.start)) / 60_000;
+  const [space, setSpace] = useState(String(d.spaceId));
+  const [day, setDay] = useState(parisLocal(cur.start).slice(0, 10));
+  const [start, setStart] = useState(parisLocal(cur.start).slice(11));
+  const [duration, setDuration] = useState(String(minutesNow));
+  const [agree, setAgree] = useState(false);
+  const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
+  const [message, setMessage] = useState("Votre réservation est déplacée au créneau indiqué. Merci de votre compréhension.");
+  const [internal, setInternal] = useState("");
+  const end = useMemo(() => {
+    const [h, m] = start.split(":").map(Number);
+    const total = h * 60 + m + Number(duration || 0);
+    return total >= 24 * 60 ? null : `${day}T${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  }, [day, start, duration]);
+  const body = end ? { spaceId: Number(space), slot: { start: `${day}T${start}`, end } } : null;
+  const preview = useQuery<Preview>({ queryKey: [`${T}/move-preview`, fiche.thread.id, body], enabled: Boolean(body), staleTime: 0, retry: false,
+    queryFn: () => supportApi(`${T}/dossiers/${fiche.thread.id}/move/preview`, "POST", body) });
+  const run = (mode: "now" | "propose") => (key: string) => supportApi(`${T}/dossiers/${fiche.thread.id}/move`, "POST", {
+    ...body, mode, key, version: d.version, clientMessage: mode === "propose" ? message.replace("est déplacée au", "pourrait être déplacée au") : message,
+    ...(internal && { internalReason: internal }), ...(mode === "now" && { agreement }) });
+  const now = useDecision(run("now"), () => done("Déplacement effectué : l’ancien créneau est libéré, le nouveau est réservé."));
+  const propose = useDecision(run("propose"), () => done("Déplacement proposé : la réservation actuelle reste réservée, le nouveau créneau apparaît en pointillés."));
+  const pv = preview.data;
+  const err = now.error || propose.error;
+  const errData = (() => { try { const e = err as Error; return e ? JSON.parse(e.message.slice(e.message.indexOf(": ") + 2)) : null; } catch { return null; } })();
+  const suggestions = errData?.suggestions ?? pv?.suggestions ?? [];
+  const apply = (s: { spaceId: number; start: string; end: string }) => {
+    setSpace(String(s.spaceId)); setDay(parisLocal(s.start).slice(0, 10)); setStart(parisLocal(s.start).slice(11));
+    setDuration(String((Date.parse(s.end) - Date.parse(s.start)) / 60_000)); now.reset(); propose.reset();
+  };
+  return <div className="space-y-3">
+    <div className="pl-compare">
+      <div><strong>Créneau actuel</strong><br />{fiche.thread.spaceName}<br />{slotText(cur)}<br />{minutesNow} min</div>
+      <div><strong>Nouveau créneau</strong><br />{rooms.find(r => String(r.id) === space)?.name}<br />{end ? `${dayLabel(day)}, ${start}–${end.slice(11)}` : "Durée invalide"}<br />{duration} min</div>
+    </div>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Field id="m-space" label="Espace"><select id="m-space" value={space} onChange={e => setSpace(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+      <Field id="m-day" label="Jour"><input id="m-day" type="date" value={day} min={parisLocal(new Date()).slice(0, 10)} onChange={e => e.target.value && setDay(e.target.value)} /></Field>
+      <Field id="m-start" label="Heure de début (pas de 15 min)"><select id="m-start" value={start} onChange={e => setStart(e.target.value)}>{quarter.map(q => <option key={q} value={q}>{q}</option>)}</select></Field>
+      <Field id="m-duration" label="Durée (min)"><select id="m-duration" value={duration} onChange={e => setDuration(e.target.value)}>
+        {Array.from(new Set([minutesNow, 60, 90, 120, 150, 180, 240, 300, 360, 480])).sort((a, b) => a - b).map(m => <option key={m} value={m}>{m} min{m === minutesNow ? " (actuelle)" : ""}</option>)}</select></Field>
+    </div>
+    <div aria-live="polite" className="space-y-2">
+      {preview.isFetching && <p className="text-sm" role="status">Vérification de la disponibilité…</p>}
+      {pv && pv.availability === "checked" && <p className="pl-success">Disponible · capacité validée {pv.capacity} personne(s), {pv.guests} prévue(s).</p>}
+      {pv && pv.availability === "unknown" && <p className="pl-note">Horaires ou capacité non renseignés pour cet espace : disponibilité non vérifiable. {p.manualPrice ? "Une dérogation motivée sera demandée." : "Transmettez au responsable planning."}</p>}
+      {pv && pv.availability === "outside" && <p className="pl-note">Hors des plages d’ouverture validées.</p>}
+      {pv?.conflicts.map(c => <p key={c.explanation} className="pl-alert"><AlertTriangle aria-hidden className="mr-1 inline h-4 w-4" />{c.explanation} Le créneau actuel reste intact.</p>)}
+      {pv?.blocker && !pv.conflicts.length && <p className="pl-alert">{pv.blocker}</p>}
+      {pv && !pv.price.hidden && pv.price.text && <p className="text-sm">Incidence tarifaire : {pv.price.text}</p>}
+      {suggestions.length > 0 && <div><p className="text-sm font-medium">Plages libres proches :</p>
+        <ul className="mt-1 flex flex-wrap gap-2">{suggestions.map((s: Preview["suggestions"][number]) => <li key={s.spaceId + s.start}>
+          <button type="button" className="pl-btn" onClick={() => apply(s)}>{s.room} · {dayLabel(parisLocal(s.start).slice(0, 10))} {hhmm(s.start)}–{hhmm(s.end)}<span className="sr-only"> ({s.why})</span></button>
+        </li>)}</ul></div>}
+      {pv && pv.conflicts.length > 0 && suggestions.length === 0 && <p className="text-sm">Aucune plage libre trouvée automatiquement{pv.rulesMissing ? " (horaires non renseignés)" : ""}.</p>}
+    </div>
+    <Field id="m-message" label="Message au client *"><textarea id="m-message" rows={3} value={message} onChange={e => setMessage(e.target.value)} maxLength={700} /></Field>
+    <Field id="m-internal" label="Motif interne (jamais montré au client)"><input id="m-internal" value={internal} onChange={e => setInternal(e.target.value)} maxLength={700} /></Field>
+    {p.moveNow ? <fieldset className="space-y-2 rounded-lg border p-2">
+      <legend className="text-sm font-medium">Déplacer maintenant</legend>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /> Accord du client obtenu (obligatoire)</label>
+      {agree && <div className="grid gap-2 sm:grid-cols-3">
+        <Field id="m-agree-date" label="Le"><input id="m-agree-date" type="date" value={agreement.date} onChange={e => setAgreement({ ...agreement, date: e.target.value })} /></Field>
+        <Field id="m-agree-channel" label="Par"><select id="m-agree-channel" value={agreement.channel} onChange={e => setAgreement({ ...agreement, channel: e.target.value })}>
+          {Object.entries(channelLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field id="m-agree-note" label="Précision"><input id="m-agree-note" value={agreement.note} onChange={e => setAgreement({ ...agreement, note: e.target.value })} maxLength={300} placeholder="ex. appel de 10 h" /></Field>
+      </div>}
+      <button type="button" className="pl-btn pl-btn-primary" disabled={!agree || agreement.note.trim().length < 4 || !body || now.isPending} onClick={now.submit}>Déplacer maintenant</button>
+    </fieldset> : <p className="pl-note">« Déplacer maintenant » est réservé au responsable planning et à la direction. Vous pouvez proposer le déplacement au client.</p>}
+    <button type="button" className="pl-btn" disabled={!body || propose.isPending} onClick={propose.submit}>Proposer ce déplacement</button>
+    {err && <p role="alert" className="pl-alert">{supportError(err)}{errData?.kept ? " La réservation actuelle est conservée." : ""}</p>}
+  </div>;
+}
+
+function Convert({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void; rooms: { id: number; name: string }[] }) {
+  const [space, setSpace] = useState(String(rooms[0]?.id ?? ""));
+  const [slot, setSlot] = useState({ start: "", end: "" });
+  const [formula, setFormula] = useState("hour");
+  const [guests, setGuests] = useState("1");
+  const [use, setUse] = useState("");
+  const action = useDecision(key => supportApi(`${T}/threads/${fiche.thread.id}/convert`, "POST", { key, spaceId: Number(space), slot, formula, guests: Number(guests), use }),
+    () => done("Question convertie en demande de location sur le même fil (même référence, conversation conservée)."));
+  return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
+    <p className="text-sm">La demande reste « Reçue » et n’occupe aucune salle tant qu’elle n’est pas confirmée.</p>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Field id="v-space" label="Espace"><select id="v-space" value={space} onChange={e => setSpace(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+      <Field id="v-formula" label="Formule"><select id="v-formula" value={formula} onChange={e => setFormula(e.target.value)}>{Object.entries(formulas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      <Field id="v-start" label="Début souhaité"><input id="v-start" type="datetime-local" required value={slot.start} onChange={e => setSlot({ ...slot, start: e.target.value })} /></Field>
+      <Field id="v-end" label="Fin"><input id="v-end" type="datetime-local" required value={slot.end} onChange={e => setSlot({ ...slot, end: e.target.value })} /></Field>
+      <Field id="v-guests" label="Personnes"><input id="v-guests" type="number" min={1} max={200} value={guests} onChange={e => setGuests(e.target.value)} /></Field>
+      <Field id="v-use" label="Usage *"><input id="v-use" required minLength={3} value={use} onChange={e => setUse(e.target.value)} maxLength={240} /></Field>
+    </div>
+    <Err error={action.error} />
+    <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending}>Convertir en demande de location</button>
+  </form>;
+}
+
+function Attach({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
+  const d = fiche.dossier!;
+  const sessions = useQuery<PublicSession[]>({ queryKey: [`/api/agenda/training/${d.trainingId}`], enabled: Boolean(d.trainingId) });
+  const [session, setSession] = useState("");
+  const action = useDecision(key => supportApi(`${T}/dossiers/${fiche.thread.id}/attach`, "POST", { key, sessionId: session, version: d.version }),
+    () => done("Demande rattachée à la session : elle devient une inscription sur le même fil."));
+  const open = (sessions.data ?? []).filter(s => s.availability === "open" || s.availability === "waitlist");
+  return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
+    {open.length === 0 ? <p className="text-sm">Aucune session publiée pour cette formation. Publiez d’abord une session (Formations).</p> :
+      <Field id="a-session" label="Session publiée"><select id="a-session" required value={session} onChange={e => setSession(e.target.value)}>
+        <option value="">Choisir</option>{open.map(s => <option key={s.id} value={s.id}>{s.title} · {slotText(s.slots[0])}{s.availability === "waitlist" ? " · liste d’attente" : ` · ${s.seats} place(s)`}</option>)}</select></Field>}
+    <Err error={action.error} />
+    <button type="submit" className="pl-btn pl-btn-primary" disabled={!session || action.isPending}>Rattacher à cette session</button>
+  </form>;
+}
+
+function Withdraw({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
+  const action = useDecision(key => supportApi(`${T}/dossiers/${fiche.thread.id}/move/withdraw`, "POST", { key, clientMessage: "La proposition de déplacement est retirée : votre réservation actuelle est maintenue." }),
+    () => done("Proposition de déplacement retirée ; la réservation actuelle est inchangée."));
+  return <><button type="button" className="pl-btn" disabled={action.isPending} onClick={action.submit}>Retirer la proposition de déplacement</button><Err error={action.error} /></>;
+}
+
+// ——— Onglets ———
+
+function Summary({ fiche }: { fiche: Fiche }) {
+  const d = fiche.dossier;
+  const t = fiche.thread;
+  const p = fiche.permissions;
+  return <div className="space-y-3 text-sm">
+    {fiche.alerts.map(a => <p key={a.id} className="pl-alert">{a.message}</p>)}
+    <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-2 gap-y-1">
+      <dt className="text-[color:var(--pl-muted)]">Référence</dt><dd className="break-all">{t.reference}</dd>
+      <dt className="text-[color:var(--pl-muted)]">Client</dt><dd className="break-words">{t.name}<br />{t.email}{t.phone && <><br />{t.phone}</>}{!t.clientLinked && <><br /><span className="text-[color:var(--pl-muted)]">Pas encore rattaché à un compte client</span></>}</dd>
+      <dt className="text-[color:var(--pl-muted)]">Responsable</dt><dd>{t.assignee ?? "Non attribuée"}</dd>
+      {d?.snapshot && <><dt className="text-[color:var(--pl-muted)]">Objet</dt><dd>{d.snapshot.title}{d.snapshot.variant ? ` · ${d.snapshot.variant}` : ""}</dd></>}
+      {d?.current && <><dt className="text-[color:var(--pl-muted)]">Créneau</dt><dd>{slotText(d.current)} · {t.spaceName}</dd></>}
+      {d?.proposal && <><dt className="text-[color:var(--pl-muted)]">{d.status === "confirmed" ? "Déplacement proposé" : "Créneau proposé"}</dt><dd>{slotText(d.proposal)} · ne bloque pas</dd></>}
+      {d?.session && <><dt className="text-[color:var(--pl-muted)]">Session</dt><dd>{d.session.title} · {d.session.slots.map(s => slotText(s)).join(" ; ")}</dd></>}
+      {d?.kind === "rental" && <><dt className="text-[color:var(--pl-muted)]">Usage</dt><dd>{String(d.form.use ?? "—")} · {String(d.form.guests ?? "?")} personne(s)</dd></>}
+      {d && (p.amounts ? <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice != null ? `${euro(d.validatedPrice)} validé` : d.snapshot.price != null ? `${euro(d.snapshot.price)} (demande)` : "Tarif à confirmer"}</dd></>
+        : <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice !== undefined && d.status === "confirmed" ? "Tarif validé" : "Visible par le responsable planning"}</dd></>)}
+      {d?.funding && <><dt className="text-[color:var(--pl-muted)]">Financement</dt><dd>{fundingStates[d.fundingStatus as keyof typeof fundingStates] ?? d.fundingStatus}</dd></>}
+      {fiche.documents.length > 0 && <><dt className="text-[color:var(--pl-muted)]">Documents</dt><dd>{fiche.documents.map(doc => doc.name).join(", ")}</dd></>}
+    </dl>
+  </div>;
+}
+
+const fieldLabel = (e: FicheEvent) => e.field === "slot" ? "Créneau déplacé" : e.field === "reschedule" ? `Déplacement ${({ proposed: "proposé", refused: "refusé par le client", conflict: "impossible (créneau pris)", withdrawn: "retiré" } as Record<string, string>)[e.to ?? ""] ?? e.to}`
+  : e.field === "funding" ? `Financement : ${fundingStates[e.to as keyof typeof fundingStates] ?? e.to}` : e.field === "status" ? `Demande : ${demandeLabels[e.to ?? ""] ?? e.to}` : e.field;
+
+function History({ fiche, thread }: { fiche: Fiche; thread?: Thread }) {
+  const events = fiche.dossier?.events ?? [];
+  return <div className="space-y-3 text-sm">
+    <ol className="space-y-2">{events.map(e => {
+      const data = (e.data ?? {}) as { internalReason?: string; agreement?: { date: string; channel: keyof typeof channelLabels; note: string }; mode?: string; previous?: { start: string; end: string }; next?: { start: string; end: string } };
+      return <li key={e.id} className="rounded-lg border p-2">
+        <p><strong>{fieldLabel(e)}</strong> · {supportDate(e.at)}{e.actor ? ` · ${e.actor}` : ""}</p>
+        {data.previous && data.next && <p>{slotText(data.previous)} → {slotText(data.next)}{data.mode ? ` (${data.mode === "now" ? "déplacé maintenant" : "sur proposition"})` : ""}</p>}
+        {e.reason && <p>Message client : « {e.reason} »</p>}
+        {data.internalReason && <p className="text-[color:var(--pl-warn)]">Motif interne : {data.internalReason}</p>}
+        {data.agreement && <p>Accord client : {data.agreement.date} · {channelLabels[data.agreement.channel]} · {data.agreement.note}</p>}
+      </li>;
+    })}</ol>
+    {events.length === 0 && <p>Aucune décision enregistrée.</p>}
+    {thread?.mail && <section><h4 className="font-medium">E-mails</h4>
+      <ul className="mt-1 space-y-2">{thread.mail.length === 0 && <li>Aucun e-mail associé.</li>}
+        {thread.mail.map(job => <MailRow key={job.id} job={job} admin={fiche.permissions.role === "direction"} refresh={() => undefined} />)}</ul></section>}
+  </div>;
+}
+
+type Panel = "confirm" | "propose" | "refuse" | "cancel" | "move" | "convert" | "attach";
+
+function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; name: string }[]; onDone: (msg: string, threadId: string) => void }) {
+  const invalidate = useInvalidate();
+  const fiche = useQuery<Fiche>({ queryKey: [`${T}/fiche/${id}`], staleTime: 0 });
+  const thread = useQuery<Thread>({ queryKey: [teamBase, id], queryFn: () => supportApi(`${teamBase}/${id}`), staleTime: 0 });
+  const [tab, setTab] = useState<"summary" | "conversation" | "history">("summary");
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const take = useMutation({ mutationFn: () => supportApi(`${T}/threads/${id}/take`, "POST", {}), onSuccess: () => { invalidate(); setMessage("Demande prise en charge."); } });
+  const status = useMutation({ mutationFn: (s: string) => supportApi(`${teamBase}/${id}`, "PATCH", { status: s }), onSuccess: () => invalidate() });
+  const done = (m: string) => { setPanel(null); setMessage(m); invalidate(); onDone(m, id); };
+  if (fiche.isError) return <Err error={fiche.error} />;
+  if (!fiche.data) return <p role="status">Chargement de la fiche…</p>;
+  const f = fiche.data;
+  const a = f.actions;
+  const button = (name: Panel, label: string, action = a[name as keyof typeof a], danger = false) => action && <button key={name} type="button"
+    className={`pl-btn ${danger ? "" : ""}`} aria-pressed={panel === name} disabled={!action.allowed} title={action.reason}
+    aria-describedby={!action.allowed ? `why-${name}` : undefined} onClick={() => { setPanel(panel === name ? null : name); setMessage(null); setTab("summary"); }}>{label}</button>;
+  const denied = Object.entries(a).filter(([, v]) => v && !v.allowed && v.reason);
+  return <>
+    <header>
+      <p className="text-xs text-[color:var(--pl-muted)]">{f.thread.reference}</p>
+      <h2 className="pl-h2 break-words" tabIndex={-1} data-autofocus>{f.dossier?.snapshot.title ?? f.thread.subject} · {f.thread.name}</h2>
+      <Chips fiche={f} />
+      <div className="mt-2 flex flex-wrap gap-2" role="toolbar" aria-label="Actions sur le dossier">
+        {a.take?.allowed && <button type="button" className="pl-btn" disabled={take.isPending} onClick={() => take.mutate()}>Prendre en charge</button>}
+        {button("confirm", "Confirmer")}{button("propose", "Proposer un créneau")}{button("move", "Déplacer")}{button("refuse", "Refuser")}
+        {button("cancel", "Annuler", a.cancel, true)}{button("convert", "Convertir en location")}{button("attach", "Rattacher à une session")}
+        <button type="button" className="pl-btn" onClick={() => setTab("conversation")}>Contacter</button>
+      </div>
+      {denied.map(([k, v]) => <p key={k} id={`why-${k}`} className="mt-1 text-xs text-[color:var(--pl-muted)]">{v!.reason}</p>)}
+      <div className="pl-tabs" role="tablist">
+        {(["summary", "conversation", "history"] as const).map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+          {{ summary: "Résumé", conversation: "Conversation", history: "Historique" }[t]}</button>)}
+      </div>
+    </header>
+    <div className="pl-sheet-body space-y-3" role="tabpanel">
+      {message && <p role="status" className="pl-success">{message}</p>}
+      <Err error={take.error || status.error} />
+      {panel && f.dossier && tab === "summary" && <section className="pl-card space-y-2 p-3" aria-label="Action en cours">
+        {panel === "confirm" && <Confirm fiche={f} done={done} />}
+        {panel === "propose" && <Propose fiche={f} done={done} />}
+        {panel === "refuse" && <Close fiche={f} done={done} mode="refused" />}
+        {panel === "cancel" && <Close fiche={f} done={done} mode="cancelled" />}
+        {panel === "move" && <Move fiche={f} done={done} rooms={rooms} />}
+        {panel === "attach" && <Attach fiche={f} done={done} />}
+      </section>}
+      {panel === "convert" && !f.dossier && <section className="pl-card p-3"><Convert fiche={f} done={done} rooms={rooms} /></section>}
+      {f.dossier?.status === "confirmed" && f.dossier.proposal && a.move?.allowed && <Withdraw fiche={f} done={done} />}
+      {tab === "summary" && <Summary fiche={f} />}
+      {tab === "summary" && thread.data && <section className="pl-card p-3 text-sm"><h3 className="font-medium">Dernier message</h3>
+        {(() => { const last = [...thread.data.messages].reverse().find(m => m.author !== "note"); return last ? <p className="mt-1 whitespace-pre-wrap">{last.author === "client" ? "Client" : "Équipe"} · {supportDate(last.createdAt)}<br />{last.body}</p> : <p>Aucun message.</p>; })()}
+        <button type="button" className="pl-more mt-1" onClick={() => setTab("conversation")}>Répondre</button></section>}
+      {tab === "conversation" && <>
+        <label className="pl-field max-w-xs"><span>Statut de la conversation</span>
+          <select value={f.thread.status} disabled={status.isPending} onChange={e => status.mutate(e.target.value)}>
+            {Object.entries(conversationLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        {thread.data ? <Conversation thread={thread.data} base={teamBase} team listKey={["support-team"]} compact /> : <p role="status">Chargement de la conversation…</p>}
+      </>}
+      {tab === "history" && <History fiche={f} thread={thread.data} />}
+    </div>
+  </>;
+}
+
+function EntrySheet({ entry, permissions, rooms }: { entry: Entry; permissions: Permissions; rooms: { id: number; name: string }[] }) {
+  const invalidate = useInvalidate();
+  const impact = useQuery<{ count: number; confirmed: number; message: string }>({ queryKey: [`${T}/sessions/${entry.sessionId}/impact`], enabled: Boolean(entry.sessionId) });
+  const [reason, setReason] = useState("");
+  const release = useMutation({ mutationFn: () => supportApi(`/api/admin/agenda/blocks/${entry.occupationId}/release`, "POST", { reason }), onSuccess: () => invalidate() });
+  const room = rooms.find(r => r.id === entry.spaceId)?.name;
+  return <>
+    <header><p className="text-xs text-[color:var(--pl-muted)]">{entryLabels[entry.kind]}</p>
+      <h2 className="pl-h2" tabIndex={-1} data-autofocus>{entry.label}</h2>
+      <p className="text-sm">{room} · {entry.fullDay ? `${longDay(parisLocal(entry.start).slice(0, 10))}, journée entière` : slotText(entry)}</p></header>
+    <div className="pl-sheet-body space-y-3 text-sm">
+      {entry.kind === "training" && <>
+        <p>{entry.seats ?? 0} place(s) confirmée(s) sur {entry.capacity}{entry.dayCount && entry.dayCount > 1 ? ` · jour ${entry.dayIndex}/${entry.dayCount}` : ""}.</p>
+        {impact.data && <p className="pl-note">Avant tout déplacement de la session : {impact.data.count} inscrit(s) actif(s), dont {impact.data.confirmed} confirmé(s). {impact.data.message}</p>}
+        <p>La session se modifie dans <a className="underline" href="/admin?section=formations">Formations</a>.</p>
+      </>}
+      {(entry.kind === "block" || entry.kind === "closure") && <>
+        {entry.note && <p>Motif interne : {entry.note}</p>}
+        {permissions.rules ? <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (!release.isPending) release.mutate(); }}>
+          <label className="pl-field"><span>Motif de la libération *</span><input required minLength={4} value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <button className="pl-btn" type="submit" disabled={release.isPending}>Libérer le {entry.kind === "block" ? "blocage" : "créneau fermé"}</button>
+          {release.isSuccess && <p className="pl-success" role="status">Créneau libéré.</p>}<Err error={release.error} />
+        </form> : <p>Seuls le responsable planning et la direction modifient les blocages.</p>}
+      </>}
+      {(entry.kind === "legacy" || entry.kind === "history") && <>
+        <p className="pl-note">Donnée de l’ancien système, en lecture seule. Provenance : {entry.provenance === "forfait" ? "créneau de forfait" : "ancienne réservation"}{entry.legacyStatus ? ` (${entry.legacyStatus})` : ""}.</p>
+        <p>{entry.kind === "history" ? "Cet élément n’occupe pas la salle et n’entre dans aucun indicateur." : entry.fullDay ? "Horaire inconnu : la journée entière reste bloquée par précaution." : "Cet ancien créneau confirmé bloque la salle."}</p>
+        <p>Pour recréer une demande à partir de cette réservation, utilisez « Nouvelle demande ».</p>
+      </>}
+    </div>
+  </>;
+}
+
+/** Fiche latérale : s'ouvre depuis une carte, une alerte, une demande ou une recherche ; Échap ferme et rend le focus. */
+export function Sheet({ target, onClose, permissions, rooms, onDone }: {
+  target: SheetTarget; onClose: () => void; permissions: Permissions; rooms: { id: number; name: string }[]; onDone: (msg: string, threadId: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const focus = () => ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    const timer = window.setTimeout(focus, 30);
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    document.addEventListener("keydown", key);
+    return () => { window.clearTimeout(timer); document.removeEventListener("keydown", key); };
+  }, [target, onClose]);
+  return <>
+    <div className="pl-sheet-backdrop" onClick={onClose} aria-hidden />
+    <div ref={ref} className="pl-sheet" role="dialog" aria-modal="true" aria-label="Fiche">
+      <button type="button" className="pl-btn absolute right-3 top-3" onClick={onClose} aria-label="Fermer la fiche (Échap)"><X aria-hidden className="h-4 w-4" /></button>
+      {target.type === "thread" ? <ThreadSheet key={target.id} id={target.id} rooms={rooms} onDone={onDone} /> : <EntrySheet entry={target.entry} permissions={permissions} rooms={rooms} />}
+    </div>
+  </>;
+}
+export { addDays, paris };

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { AdminIndicators } from "@/components/admin-indicators";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth";
@@ -20,9 +20,12 @@ import { AdminContentTab } from "@/components/admin-content-tab";
 import { AdminDocumentsTab } from "@/components/admin-documents-tab";
 import { TeamInbox } from "@/components/support/team-inbox";
 import { SessionsAdmin } from "@/components/agenda/admin-sessions";
-import { AgendaPlanning } from "@/components/agenda/admin-planning";
-import { AgendaDossiers } from "@/components/agenda/admin-dossiers";
 import { AdminReviews } from "@/components/reviews/admin-reviews";
+import { AdminShell, useSection } from "@/components/planning/shell";
+import { PlanningHome } from "@/components/planning/home";
+import { RequestsView } from "@/components/planning/requests";
+import { Reservations, Spaces, TeamAccess } from "@/components/planning/sections";
+import type { Overview, Permissions } from "@/components/planning/api";
 import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 import { format, isFuture, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -598,9 +601,20 @@ export default function Admin() {
   const [, setLocation] = useLocation();
   const search = new URLSearchParams(useSearch());
   const view = search.get("vue");
-  const initialTab = view === "messagerie" ? "inbox" : view === "indicateurs" ? "indicators" : "overview";
   const selectedDossier = search.get("dossier");
   const { user, isLoading: authLoading, logout } = useAuth();
+  const { section, sub } = useSection();
+  // Accès : administrateurs (direction) et rôles d'équipe explicites (planning, accueil).
+  const { data: me, isLoading: meLoading, isError: meError } = useQuery<{ role: string; permissions: Permissions }>({
+    queryKey: ["/api/team/planning/me"], enabled: Boolean(user), retry: false,
+  });
+  const { data: overview } = useQuery<Overview>({ queryKey: ["/api/team/planning/overview"], enabled: Boolean(me?.permissions.board), staleTime: 30_000 });
+  const allowed = user?.role === "admin" || (me && me.role !== "agent");
+  useEffect(() => {
+    // Anciennes URL utiles : ?vue=messagerie&dossier=… → Demandes + fiche ; ?vue=indicateurs → Plus › Indicateurs.
+    if (view === "messagerie") setLocation(`/admin?section=demandes${selectedDossier ? `&fiche=t:${selectedDossier}` : ""}`, { replace: true });
+    else if (view === "indicateurs") setLocation("/admin?section=plus&sous=indicators", { replace: true });
+  }, [view, selectedDossier, setLocation]);
   const { toast } = useToast();
 
   const { data: bookings = [], isLoading: bLoading } = useQuery<EnrichedBooking[]>({
@@ -615,7 +629,7 @@ export default function Admin() {
 
   const { data: spaces = [] } = useQuery<Space[]>({
     queryKey: ["/api/spaces"],
-    enabled: user?.role === "admin",
+    enabled: Boolean(user),
   });
 
   const { data: trainings = [] } = useQuery<Training[]>({
@@ -639,7 +653,7 @@ export default function Admin() {
     enabled: user?.role === "admin",
   });
 
-  type PlanningSlot = { id: number; bookingId: number; spaceId: number; date: string; startTime: string; endTime: string; hours: number; status: string; notes?: string; space?: Space; user?: { firstName: string; lastName: string; email: string } };
+  type PlanningSlot = { id: number; bookingId: number; spaceId: number; date: string; startTime: string; endTime: string; hours: number; status: string; notes?: string; space?: Space; user?: { firstName: string; lastName: string; email: string }; booking?: { status: string } };
   const [planningWeekOffset, setPlanningWeekOffset] = useState(0);
   const { data: planningSlots = [], isLoading: planningLoading } = useQuery<PlanningSlot[]>({
     queryKey: ["/api/admin/forfait-slots"],
@@ -674,10 +688,12 @@ export default function Admin() {
   });
 
   useEffect(() => {
-    if (!authLoading && user?.role !== "admin") setLocation("/connexion", { replace: true });
-  }, [authLoading, user?.role, setLocation]);
+    if (authLoading || (user && meLoading)) return;
+    if (!user) setLocation("/connexion", { replace: true });
+    else if (!allowed && (meError || me)) setLocation(me?.role === "agent" ? "/mon-compte?vue=equipe" : "/connexion", { replace: true });
+  }, [authLoading, user, meLoading, meError, me, allowed, setLocation]);
 
-  if (authLoading) {
+  if (authLoading || (user && meLoading)) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
         <Skeleton className="h-10 w-48 mb-8" />
@@ -686,96 +702,32 @@ export default function Admin() {
     );
   }
 
-  if (!user || user.role !== "admin") return null;
+  if (!user || !allowed || !me) return null;
+  const admin = user.role === "admin";
+  const tabs = { reservations: ["bookings", "cancellations", "planning"], formations: ["sessions", "trainings"], espaces: ["spaces"],
+    clients: ["users", "messages", "documents", "signatures"], plus: ["equipe", "contenu", "reviews", "indicators", "overview", "inbox"] } as Record<string, string[]>;
+  const legacyTab = (() => {
+    const list = tabs[section];
+    if (!list) return null;
+    if (sub && list.includes(sub)) return admin || ["sessions", "equipe"].includes(sub) ? sub : null;
+    if (section === "formations") return "sessions";
+    if (section === "plus") return "equipe";
+    if (section === "clients" && admin) return "users";
+    return null;
+  })();
+  const roomList = spaces.map(s => ({ id: s.id, name: s.name }));
 
   const cancellationCount = bookings.filter(b => b.status === "cancelled").length;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="font-serif text-3xl font-bold text-foreground" data-testid="text-admin-title">
-            Administration
-          </h1>
-          <p className="mt-1 text-muted-foreground">Tableau de bord Maison Beauxlieux</p>
-        </div>
-        <div className="flex gap-2">
-          <Link href="/mon-compte">
-            <Button variant="outline" size="sm" data-testid="button-go-account">
-              Mon compte
-            </Button>
-          </Link>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={async () => { await logout(); setLocation("/"); }}
-            data-testid="button-admin-logout"
-          >
-            <LogOut className="mr-1.5 h-4 w-4" />
-            Déconnexion
-          </Button>
-        </div>
-      </div>
-
-      <Tabs defaultValue={initialTab} key={`${initialTab}:${selectedDossier}`}>
-        <TabsList className="mb-6 flex-wrap h-auto gap-1">
-          <TabsTrigger value="overview" data-testid="tab-admin-overview">
-            <LayoutDashboard className="mr-1.5 h-4 w-4" />
-            Vue d'ensemble
-          </TabsTrigger>
-          <TabsTrigger value="bookings" data-testid="tab-admin-bookings">
-            <CalendarDays className="mr-1.5 h-4 w-4" />
-            Réservations ({bookings.length})
-          </TabsTrigger>
-          <TabsTrigger value="sessions" data-testid="tab-admin-sessions">
-            <GraduationCap className="mr-1.5 h-4 w-4" />
-            Sessions
-          </TabsTrigger>
-          <TabsTrigger value="agenda-dossiers" data-testid="tab-admin-agenda-dossiers">Demandes</TabsTrigger>
-          <TabsTrigger value="agenda-planning" data-testid="tab-admin-agenda-planning">Planning partagé</TabsTrigger>
-          <TabsTrigger value="reviews" data-testid="tab-admin-reviews">Avis</TabsTrigger>
-          <TabsTrigger value="indicators" data-testid="tab-admin-indicators">Indicateurs</TabsTrigger>
-          <TabsTrigger value="cancellations" data-testid="tab-admin-cancellations">
-            <XCircle className="mr-1.5 h-4 w-4" />
-            Annulations ({cancellationCount})
-          </TabsTrigger>
-          <TabsTrigger value="spaces" data-testid="tab-admin-spaces">
-            <Building2 className="mr-1.5 h-4 w-4" />
-            Espaces
-          </TabsTrigger>
-          <TabsTrigger value="trainings" data-testid="tab-admin-trainings">
-            <GraduationCap className="mr-1.5 h-4 w-4" />
-            Formations
-          </TabsTrigger>
-          <TabsTrigger value="users" data-testid="tab-admin-users">
-            <Users className="mr-1.5 h-4 w-4" />
-            Utilisateurs ({users.length})
-          </TabsTrigger>
-          <TabsTrigger value="inbox" data-testid="tab-admin-inbox">
-            <MessageSquare className="mr-1.5 h-4 w-4" />
-            Messagerie
-          </TabsTrigger>
-          <TabsTrigger value="messages" data-testid="tab-admin-messages">
-            <MessageSquare className="mr-1.5 h-4 w-4" />
-            Anciens messages ({messages.length})
-          </TabsTrigger>
-          <TabsTrigger value="documents" data-testid="tab-admin-documents">
-            <FileText className="mr-1.5 h-4 w-4" />
-            Documents clients
-          </TabsTrigger>
-          <TabsTrigger value="signatures" data-testid="tab-admin-signatures">
-            <PenLine className="mr-1.5 h-4 w-4" />
-            Signatures ({sigs.length})
-          </TabsTrigger>
-          <TabsTrigger value="planning" data-testid="tab-admin-planning">
-            <CalendarDays className="mr-1.5 h-4 w-4" />
-            Planning
-          </TabsTrigger>
-          <TabsTrigger value="contenu" data-testid="tab-admin-contenu">
-            <Settings2 className="mr-1.5 h-4 w-4" />
-            Contenu du site
-          </TabsTrigger>
-        </TabsList>
+    <AdminShell permissions={me.permissions} admin={admin} todo={overview?.kpis.toProcess.count} name={`${user.firstName} ${user.lastName}`}
+      onLogout={async () => { await logout(); setLocation("/"); }}>
+      {section === "planning" && <PlanningHome />}
+      {section === "demandes" && <RequestsView rooms={roomList.length ? roomList : []} />}
+      {section === "reservations" && !legacyTab && <Reservations open={id => setLocation(`/admin?section=demandes&filtre=all&fiche=t:${id}`)} />}
+      {section === "espaces" && !legacyTab && <Spaces overview={overview} />}
+      {section === "clients" && !admin && <p>Section réservée à la direction.</p>}
+      <Tabs value={legacyTab ?? "__none"} key={`${section}:${legacyTab}`}>
 
         <TabsContent value="overview">
           {bLoading ? (
@@ -803,8 +755,6 @@ export default function Admin() {
           )}
         </TabsContent>
 
-        <TabsContent value="agenda-dossiers"><AgendaDossiers /></TabsContent>
-        <TabsContent value="agenda-planning"><AgendaPlanning /></TabsContent>
         <TabsContent value="reviews"><AdminReviews /></TabsContent>
         <TabsContent value="sessions">
           <SessionsAdmin />
@@ -936,6 +886,10 @@ export default function Admin() {
           )}
         </TabsContent>
 
+        <TabsContent value="equipe">
+          <TeamAccess legacy={admin ? <TeamInbox key={`${user.id}:team`} userId={user.id} /> : undefined} />
+        </TabsContent>
+
         <TabsContent value="inbox">
           <TeamInbox key={`${user.id}:${selectedDossier}`} userId={user.id} initialThread={selectedDossier} />
         </TabsContent>
@@ -1061,7 +1015,8 @@ export default function Admin() {
 
               const weekLabel = `Semaine du ${format(weekStart, "d MMMM", { locale: fr })} au ${format(days[5], "d MMMM yyyy", { locale: fr })}`;
 
-              const activeSlots = planningSlots.filter(s => s.status !== "cancelled");
+              // Un créneau « confirmé » d'un forfait annulé n'occupe rien : exclu de la semaine, signalé dans la liste.
+              const activeSlots = planningSlots.filter(s => s.status !== "cancelled" && (!s.booking || s.booking.status === "confirmed"));
               const slotsInWeek = activeSlots.filter(s => {
                 const sd = new Date(s.date + "T00:00:00");
                 return sd >= days[0] && sd <= days[5];
@@ -1136,8 +1091,8 @@ export default function Admin() {
                                   </TableCell>
                                   <TableCell className="text-sm">{s.hours}h</TableCell>
                                   <TableCell>
-                                    <Badge variant={s.status === "confirmed" ? "default" : s.status === "cancelled" ? "destructive" : "secondary"} className="text-xs">
-                                      {s.status === "confirmed" ? "Confirmé" : s.status === "cancelled" ? "Annulé" : "Planifié"}
+                                    <Badge variant={s.status === "confirmed" && (!s.booking || s.booking.status === "confirmed") ? "default" : s.status === "cancelled" ? "destructive" : "secondary"} className="text-xs">
+                                      {s.status === "confirmed" && s.booking && s.booking.status !== "confirmed" ? "Historique · forfait annulé, n’occupe rien" : s.status === "confirmed" ? "Confirmé" : s.status === "cancelled" ? "Annulé" : "Planifié"}
                                     </Badge>
                                   </TableCell>
                                 </TableRow>
@@ -1164,6 +1119,6 @@ export default function Admin() {
           <AdminContentTab />
         </TabsContent>
       </Tabs>
-    </div>
+    </AdminShell>
   );
 }

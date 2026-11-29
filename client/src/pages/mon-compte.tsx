@@ -28,6 +28,13 @@ import type { Booking, Space, Training, ForfaitSlot } from "@shared/schema";
 import { isForfait, FORFAIT_HOURS } from "@shared/schema";
 import { ClientMessages } from "@/components/support/client-messages";
 import { TeamInbox } from "@/components/support/team-inbox";
+
+/** Membres avec un rôle d'équipe explicite : accès direct au planning d'accueil. */
+function TeamPlanningLink() {
+  const { data } = useQuery<{ role: string }>({ queryKey: ["/api/team/planning/me"], retry: false });
+  if (!data || data.role === "agent") return null;
+  return <p className="rounded-lg border bg-card p-3 text-sm"><a className="font-medium underline" href="/admin">Ouvrir le planning d’accueil</a> : planning, demandes à traiter et fiches.</p>;
+}
 import { AgendaDossiers } from "@/components/agenda/admin-dossiers";
 import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 
@@ -722,7 +729,7 @@ export default function MonCompte() {
         </TabsList>
 
         <TabsContent value="messages"><ClientMessages key={user.id} userId={user.id} /></TabsContent>
-        {supportAccess?.mode === "agent" && <TabsContent value="team"><div className="space-y-8"><TeamInbox key={user.id} userId={user.id} /><AgendaDossiers admin={false} /></div></TabsContent>}
+        {supportAccess?.mode === "agent" && <TabsContent value="team"><div className="space-y-8"><TeamPlanningLink /><TeamInbox key={user.id} userId={user.id} /><AgendaDossiers admin={false} /></div></TabsContent>}
 
         {/* À venir */}
         <TabsContent value="upcoming">

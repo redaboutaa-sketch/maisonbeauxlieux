@@ -17,7 +17,7 @@ type Plan = {
   entries: { id: string; spaceId: number; type: keyof typeof labels; start: string; end: string; note?: string; before?: number; after?: number }[];
 };
 
-function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule | null }) {
+export function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule | null }) {
   const cache = useQueryClient();
   const [data, setData] = useState<Schedule>(init ? { ...init, reason: "" } : emptySchedule);
   const update = (patch: Partial<Schedule>) => setData({ ...data, ...patch });
@@ -67,7 +67,7 @@ function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule | null 
     {save.isSuccess && <p className="text-sm" role="status">Règles enregistrées.</p>}
   </form>;
 }
-function BlockForm({ rooms }: { rooms: Space[] }) {
+export function BlockForm({ rooms, open = false }: { rooms: Space[]; open?: boolean }) {
   const cache = useQueryClient();
   const [slot, setSlot] = useState<Slot>(emptySlot);
   const [spaceId, setSpace] = useState("");
@@ -75,7 +75,7 @@ function BlockForm({ rooms }: { rooms: Space[] }) {
   const [reason, setReason] = useState("");
   const save = useMutation({ mutationFn: () => supportApi(`${agendaAdmin}/blocks`, "POST", { spaceId: Number(spaceId), slot, type, reason }),
     onSuccess: () => { invalidateAgenda(cache); setSlot(emptySlot); setReason(""); } });
-  return <details className="rounded-lg border p-4">
+  return <details className="rounded-lg border bg-card p-4" open={open}>
     <summary className="font-medium">Ajouter un blocage ou une fermeture</summary>
     <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); if (!save.isPending) save.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-2">

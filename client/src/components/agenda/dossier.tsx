@@ -10,8 +10,8 @@ const names: Record<string, string> = { ...trainingStates, ...rentalStates, ...f
 const lookup = (map: Record<string, string>, key?: string | null) => key ? map[key] ?? key : "—";
 const blankSlot = { start: "", end: "" };
 
-function ProposalAnswer({ data, refresh }: { data: DossierDetail; refresh: () => void }) {
-  const event = data.events.find(e => e.field === "status" && e.to === "proposed");
+function ProposalAnswer({ data, refresh, move = false }: { data: DossierDetail; refresh: () => void; move?: boolean }) {
+  const event = data.events.find(e => e.field === (move ? "reschedule" : "status") && e.to === "proposed");
   const [confirm, setConfirm] = useState<boolean | null>(null);
   const response = useMutation({
     mutationFn: (accept: boolean) => supportApi(`/api/agenda/my/${data.threadId}/proposal`, "POST", { version: String(event?.id), accept }),
@@ -19,13 +19,15 @@ function ProposalAnswer({ data, refresh }: { data: DossierDetail; refresh: () =>
   });
   if (!data.proposalQuote || !event) return null;
   return <section className="space-y-3 rounded-lg border border-primary/40 p-4">
-    <h3 className="font-semibold">Créneau proposé par l’équipe</h3>
+    <h3 className="font-semibold">{move ? "Déplacement proposé par l’équipe" : "Créneau proposé par l’équipe"}</h3>
+    {move && <p className="text-sm">Votre réservation actuelle reste valable tant que vous n’avez pas accepté ce nouveau créneau.</p>}
+    {event.reason && <p className="text-sm">« {event.reason} »</p>}
     <QuoteDisplay data={data.proposalQuote} />
     {confirm == null ? <div className="flex flex-wrap gap-2">
       <Button size="sm" onClick={() => setConfirm(true)}>Accepter ce créneau</Button>
       <Button size="sm" variant="outline" onClick={() => setConfirm(false)}>Refuser</Button>
     </div> : <div className="space-y-2">
-      <p className="text-sm">{confirm ? "Confirmer ce créneau et son montant, sans paiement en ligne ?" : "Refuser ce créneau et remettre le dossier en étude ?"}</p>
+      <p className="text-sm">{confirm ? "Confirmer ce créneau et son montant, sans paiement en ligne ?" : move ? "Refuser ce déplacement et garder la réservation actuelle ?" : "Refuser ce créneau et remettre le dossier en étude ?"}</p>
       <Button size="sm" disabled={response.isPending} onClick={() => response.mutate(confirm)}>Valider ma décision</Button>{" "}
       <Button variant="outline" size="sm" disabled={response.isPending} onClick={() => setConfirm(null)}>Revenir</Button>
     </div>}
@@ -84,7 +86,7 @@ export function Dossier({ threadId, team = false, withLink = false }: { threadId
   if (!query.data || query.isError) return query.isError ? <ErrorText error={query.error} /> : <p role="status">Chargement du dossier…</p>;
   const data = query.data;
   return <section className="space-y-4 rounded-lg border bg-card p-4">
-    <h2 className="font-serif text-xl font-bold">Dossier · {lookup(names, data.status)}</h2>
+    <h2 className="font-serif text-xl font-bold">Demande : {lookup(names, data.status)}</h2>
     {team && <p className="break-words text-sm">{data.name} · {data.email} · {data.phone} · {data.reference}</p>}
     <QuoteDisplay data={data.snapshot} />
     {(data.session || data.current) && <div>
@@ -99,11 +101,12 @@ export function Dossier({ threadId, team = false, withLink = false }: { threadId
     {data.form.organisation && <p className="text-sm">Structure : {data.form.organisation}</p>}
     {data.kind === "rental" && <p className="text-sm">{data.form.use} · {data.form.guests} personne(s){data.form.offer && " · Offre de lancement demandée"}{data.form.needs && ` · ${data.form.needs}`}</p>}
     {data.status === "proposed" && (team ? data.proposalQuote && <QuoteDisplay data={data.proposalQuote} /> : <ProposalAnswer data={data} refresh={refresh} />)}
+    {data.status === "confirmed" && data.proposalQuote && !team && <ProposalAnswer data={data} refresh={refresh} move />}
     {team && <Decision key={data.threadId} data={data} refresh={refresh} />}
     {withLink && <Button size="sm" variant="outline" asChild><Link href={`/admin?vue=messagerie&dossier=${data.threadId}`}>Conversation, attribution et notes internes</Link></Button>}
     <details className="rounded-lg border p-3 text-sm">
       <summary className="font-medium">Historique des décisions</summary>
-      <ul className="mt-2 space-y-2">{data.events.map(e => <li key={e.id}>{formatParis(e.at)} · {e.field === "funding" ? "Financement : " : ""}{lookup(names, e.to)}{e.reason && ` · ${e.reason}`}</li>)}</ul>
+      <ul className="mt-2 space-y-2">{data.events.map(e => <li key={e.id}>{formatParis(e.at)} · {e.field === "funding" ? "Financement : " : e.field === "slot" ? "Créneau déplacé" : e.field === "reschedule" ? `Déplacement ${e.to === "proposed" ? "proposé" : e.to === "refused" ? "refusé" : e.to === "conflict" ? "impossible (créneau pris)" : "retiré"}` : ""}{["status", "funding"].includes(e.field) ? lookup(names, e.to) : ""}{e.reason && ` · ${e.reason}`}</li>)}</ul>
     </details>
   </section>;
 }

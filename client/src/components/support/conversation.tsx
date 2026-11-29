@@ -14,7 +14,7 @@ export type ThreadSummary = {
   context: SupportContext; createdAt: string; updatedAt: string; unread: number; unreadThrough: number | null;
   name?: string; email?: string; assigneeId?: number | null;
 };
-export type ThreadList = { rows: ThreadSummary[]; hasMore: boolean; unread: number };
+export type ThreadList = { rows: ThreadSummary[]; hasMore: boolean; unread: number; unreadThreads?: number };
 export type Message = { id: number; author: "client" | "team" | "note"; authorName: string | null; body: string; createdAt: string };
 export type MailJob = { id: string; kind: string; status: string; errorKind: string | null; createdAt: string; sentAt: string | null; attempts: number };
 export type Thread = ThreadSummary & {
@@ -40,10 +40,10 @@ export function ThreadRows({ rows, selected, onSelect, reviewThreshold }: {
           className="w-full rounded-lg border bg-background p-3 text-left hover:bg-muted/70 aria-pressed:border-primary aria-pressed:bg-muted focus-visible:outline focus-visible:outline-primary">
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 break-words font-medium">{row.subject}</span>
-            {row.unread > 0 && <Badge>{row.unread} non lu{row.unread > 1 ? "s" : ""}</Badge>}
+            {row.unread > 0 && <Badge title={`${row.unread} notification(s) technique(s) non lue(s)`}>Nouveau message</Badge>}
           </span>
           <span className="mt-1 block break-words text-xs text-muted-foreground">
-            {row.name && `${row.name} · `}{row.reference} · {categories[row.category]} · {statuses[row.status]}
+            {row.name && `${row.name} · `}{row.reference} · {categories[row.category]} · Conversation : {statuses[row.status]}
             {reviewThreshold != null && row.status === "archived" && Date.parse(row.updatedAt) <= reviewThreshold && " · Conservation à vérifier"}
           </span>
           <span className="mt-1 block text-xs text-muted-foreground">{supportDate(row.updatedAt)}</span>
@@ -90,8 +90,10 @@ export function ReplyForm({ endpoint, note, onSent }: { endpoint: string; note?:
   </form>;
 }
 
-export function Conversation({ thread, base, team, listKey }: {
+export function Conversation({ thread, base, team, listKey, compact = false }: {
   thread: Thread; base: string; team?: boolean; listKey: readonly unknown[];
+  /** Intégrée dans la fiche du planning : sans en-tête ni dossier (déjà affichés par la fiche). */
+  compact?: boolean;
 }) {
   const cache = useQueryClient();
   const [olderMessages, setOlderMessages] = useState<Message[]>([]);
@@ -124,13 +126,13 @@ export function Conversation({ thread, base, team, listKey }: {
   };
 
   return <section className="min-w-0 space-y-4" aria-label="Conversation">
-    <div className="space-y-1">
+    {!compact && <div className="space-y-1">
       <h3 className="break-words font-serif text-xl font-bold">{thread.subject}</h3>
-      <p className="break-words text-sm text-muted-foreground">{thread.reference} · {categories[thread.category]} · {statuses[thread.status]}</p>
+      <p className="break-words text-sm text-muted-foreground">{thread.reference} · {categories[thread.category]} · Conversation : {statuses[thread.status]}</p>
       {thread.context.label && <p className="break-words text-sm">Concerne : <strong>{thread.context.label}</strong></p>}
       {team && <p className="break-words text-sm">{thread.name} · {thread.email}{thread.phone ? ` · ${thread.phone}` : ""}</p>}
-    </div>
-    {thread.kind !== "question" && <Dossier threadId={thread.id} team={Boolean(team)} />}
+    </div>}
+    {!compact && thread.kind !== "question" && <Dossier threadId={thread.id} team={Boolean(team)} />}
     {!team && thread.kind !== "question" && <OwnReview key={thread.id} threadId={thread.id} />}
     {before && <Button size="sm" variant="outline" disabled={loadOlder.isPending} onClick={() => loadOlder.mutate(before)}>Voir les messages précédents</Button>}
     {loadOlder.isError && <p role="alert" className="text-sm text-destructive">{supportError(loadOlder.error)}</p>}
@@ -162,6 +164,7 @@ export function Conversation({ thread, base, team, listKey }: {
         {thread.history.map(event => <li key={event.id}>
           {supportDate(event.at)} · {event.action === "status" ? statuses[event.to as SupportStatus]
             : event.action === "created" ? "Demande reçue" : event.action === "claimed" ? "Rattachée au compte client"
+              : event.action === "converted" ? "Question convertie en demande de location"
               : event.to ? `Attribuée au membre n°${event.to}` : "Attribution retirée"}
           {event.actorName && ` · ${event.actorName}${event.actorLastName ? ` ${event.actorLastName}` : ""}`}
         </li>)}

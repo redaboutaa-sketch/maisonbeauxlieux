@@ -23,6 +23,7 @@ const mailReason: Record<string, string> = {
   smtp_temporary: "Refus temporaire du serveur e-mail", smtp_rejected: "Refus du serveur e-mail",
   smtp_unreachable: "Serveur e-mail inaccessible", delivery_unconfirmed: "État de livraison indéterminé",
   worker_interrupted: "Interruption pendant l’envoi", code_expired: "Code expiré ou révoqué", code_rotated: "Code invalidé",
+  test_neutralized: "Demande de test neutralisée", "legacy_digest_2026-11-29": "Ancienne alerte regroupée dans un récapitulatif",
 };
 
 function Attribute({ thread, settings, refresh }: { thread: Thread; settings: Settings; refresh: () => void }) {
@@ -32,7 +33,7 @@ function Attribute({ thread, settings, refresh }: { thread: Thread; settings: Se
   });
   return <div className="grid gap-3 rounded-lg border bg-muted/40 p-3 sm:grid-cols-2">
     <div className="space-y-1.5">
-      <Label htmlFor="thread-status">Statut du dossier</Label>
+      <Label htmlFor="thread-status">Statut de la conversation</Label>
       <select id="thread-status" className={selectClass} value={thread.status} disabled={mutation.isPending}
         onChange={e => mutation.mutate({ status: e.target.value })}>
         {statusKeys.map(key => <option key={key} value={key}>{statuses[key]}</option>)}
@@ -51,7 +52,7 @@ function Attribute({ thread, settings, refresh }: { thread: Thread; settings: Se
   </div>;
 }
 
-function MailRow({ job, admin, refresh }: { job: MailJob; admin: boolean; refresh: () => void }) {
+export function MailRow({ job, admin, refresh }: { job: MailJob; admin: boolean; refresh: () => void }) {
   const [show, setShow] = useState(false);
   const history = useQuery({
     queryKey: ["support-mail-events", job.id],
@@ -158,7 +159,7 @@ export function TeamInbox({ userId, initialThread = null }: { userId: number; in
   return <div className="space-y-4">
     <div className="flex flex-wrap justify-between gap-3">
       <div><h2 className="font-serif text-xl font-bold">Messagerie d’équipe</h2>
-        <p className="text-sm text-muted-foreground" aria-live="polite">{list.data ? `${list.data.unread} notification(s) non lue(s)` : "Demandes et échanges clients"}</p>
+        <p className="text-sm text-muted-foreground" aria-live="polite">{list.data ? `${list.data.unreadThreads ?? 0} demande(s) avec un message client non lu` : "Demandes et échanges clients"}</p>
       </div>
       <Button size="sm" variant="outline" onClick={() => { list.refetch(); settings.refetch(); if (selected) detail.refetch(); }}>Actualiser</Button>
     </div>
