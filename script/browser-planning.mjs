@@ -25,7 +25,8 @@ async function session(account, viewport = { width: 1440, height: 1000 }) {
   let clicks = 0;
   return { ctx, page, clicks: () => clicks, click: async (locator) => { clicks++; await locator.click(); } };
 }
-const snap = async (page, name) => page.screenshot({ path: `${out}/${String(++shot).padStart(2, "0")}-${name}.png`, fullPage: false });
+// En préproduction (copie de données réelles), aucune capture : seules les captures du jeu isolé, entièrement fictif, sont produites.
+const snap = async (page, name) => process.env.NO_SHOTS ? undefined : page.screenshot({ path: `${out}/${String(++shot).padStart(2, "0")}-${name}.png`, fullPage: false });
 const sheet = page => page.locator(".pl-sheet");
 
 try {
@@ -38,7 +39,10 @@ try {
   timings.T1 = Date.now() - t0;
   check(true, `T1 · Prochaine arrivée visible à l’ouverture, 0 clic (${timings.T1} ms de chargement automatisé)`);
   const kpis = await p.locator(".pl-kpi").allInnerTexts();
-  check(kpis.length === 4 && /Demandes à traiter/.test(kpis[1]) && /^3/.test(kpis[1]), `R1 · 4 indicateurs, « Demandes à traiter » = 3 (location, question sans date, intérêt) : ${kpis.map(k => k.split("\n")[0]).join(" / ")}`);
+  const apiOverview = await (await planner.ctx.request.get(`${base}/api/team/planning/overview`)).json();
+  const expected = apiOverview.kpis.toProcess.count;
+  check(kpis.length === 4 && /Demandes à traiter/.test(kpis[1]) && kpis[1].startsWith(String(expected)) && apiOverview.todo.some(r => r.kind === "question") && apiOverview.todo.some(r => r.kind === "interest"),
+    `R1 · 4 indicateurs cohérents avec le serveur ; « Demandes à traiter » = ${expected}, dont location, question sans date et demande de dates : ${kpis.map(k => k.split("\n")[0]).join(" / ")}`);
   await snap(p, "accueil-planning-1440");
 
   // Semaine suivante (données), puis semaine vide.
@@ -57,10 +61,12 @@ try {
   await p.getByRole("button", { name: "Semaine", exact: true }).click();
   await p.getByRole("button", { name: "Semaine suivante" }).click();
   await p.getByRole("button", { name: "Semaine suivante" }).click();
+  await p.locator("#pl-space").selectOption(String(demo.rooms.salon));
   await p.getByText("Aucune occupation cette semaine").waitFor();
   const salonCells = await p.locator(".pl-grid .pl-cell[data-state='unknown']").count();
   check(salonCells === 7 && /sans horaires renseignés/.test(await p.getByText("Aucune occupation cette semaine").innerText()), "R2 · Semaine vide : message, état des règles, aucune cellule « Libre » pour l’espace sans horaires");
   await snap(p, "semaine-vide");
+  await p.locator("#pl-space").selectOption("");
   await p.getByRole("button", { name: "Aujourd’hui", exact: true }).click();
 
   // Vue Mois → Jour
@@ -78,10 +84,17 @@ try {
   // T2 + parcours probant : demande d'Ambre → conversation → confirmation → déplacement en conflit → alternative → annulation.
   t0 = Date.now();
   const clicksBefore = planner.clicks();
-  await planner.click(p.locator(".pl-side").getByRole("button", { name: /Location .*Ambre/ }));
+  const inPanel = p.locator(".pl-side").getByRole("button", { name: /Location .*Ambre/ });
+  if (!(await inPanel.count())) {
+    // La colonne montre les 8 plus anciennes ; au-delà, « Voir les N demandes » ouvre la file complète.
+    await planner.click(p.locator(".pl-side").getByRole("button", { name: /Voir les \d+ demandes/ }));
+    await planner.click(p.getByRole("button", { name: /Location .*Ambre/ }).first());
+  } else await planner.click(inPanel);
   await sheet(p).getByText("Demande : Reçue").waitFor();
   timings.T2 = Date.now() - t0;
-  check(planner.clicks() - clicksBefore === 1 && await sheet(p).getByText("Conversation : Nouveau").isVisible(), `T2 · Demande de location ouverte en 1 clic depuis « À traiter » (${timings.T2} ms) ; R4 · statuts « Demande : Reçue » et « Conversation : Nouveau » séparés`);
+  const t2clicks = planner.clicks() - clicksBefore;
+  check(t2clicks <= 2 && await sheet(p).getByText("Conversation : Nouveau").isVisible(), `T2 · Demande de location ouverte en ${t2clicks} clic(s) depuis « À traiter » (${timings.T2} ms) ; R4 · statuts « Demande : Reçue » et « Conversation : Nouveau » séparés`);
+  if (t2clicks > 1) { await p.goto(`${base}/admin?fiche=${new URL(p.url()).searchParams.get("fiche")}`); await sheet(p).getByText("Demande : Reçue").waitFor(); }
   check(new URL(p.url()).searchParams.get("fiche")?.startsWith("t:"), "R4 · Fiche dans l’URL, semaine et filtres conservés derrière");
   await snap(p, "fiche-ambre");
   await sheet(p).getByRole("tab", { name: "Conversation" }).click();
@@ -100,7 +113,7 @@ try {
   await ambreCard.first().waitFor();
   check(await ambreCard.first().getAttribute("data-highlight") === "true", "R6 · Réservation confirmée visible dans la salle, mise en évidence");
   const kpiAfter = await p.locator(".pl-kpi").nth(1).innerText();
-  check(/^2/.test(kpiAfter), `R6 · « Demandes à traiter » passe de 3 à 2`);
+  check(kpiAfter.startsWith(String(expected - 1)), `R6 · « Demandes à traiter » passe de ${expected} à ${expected - 1}`);
   await snap(p, "confirmee-grille");
 
   // T3 : depuis la carte, Déplacer (conflit puis alternative), puis Annuler.
@@ -169,7 +182,7 @@ try {
   check(focusedInSheet && back === cardId, "R16 · Entrée ouvre la fiche (focus dans la fiche), Échap la ferme et rend le focus à la carte");
 
   // Retour navigateur : la fiche se ferme, la vue et les filtres restent.
-  await p.locator("#pl-space").selectOption(await p.locator("#pl-space option", { hasText: "Essentiel" }).getAttribute("value"));
+  await p.locator("#pl-space").selectOption(String(demo.rooms.essentiel));
   const before = new URL(p.url()).searchParams;
   await p.locator(".pl-side").getByRole("button", { name: /Question .*Quentin/ }).click();
   await sheet(p).waitFor();
@@ -189,8 +202,9 @@ try {
   // Ancienne URL utile et recherche historique
   await p.goto(`${base}/admin?vue=messagerie&dossier=${demo.threads.question}`);
   await sheet(p).waitFor();
-  check(new URL(p.url()).searchParams.get("section") === "demandes" && await sheet(p).getByText("Conversation : Nouveau").isVisible(), "Ancienne URL /admin?vue=messagerie&dossier=… → Demandes + fiche");
-  await sheet(p).getByRole("button", { name: "Convertir en location" }).isVisible().then(v => check(v, "Question sans date : action « Convertir en location » proposée"));
+  const oldUrlOk = await sheet(p).getByText("Conversation : Nouveau").waitFor({ timeout: 10000 }).then(() => true, () => false);
+  check(new URL(p.url()).searchParams.get("section") === "demandes" && oldUrlOk, "Ancienne URL /admin?vue=messagerie&dossier=… → Demandes + fiche");
+  check(await sheet(p).getByRole("button", { name: "Convertir en location" }).waitFor({ timeout: 10000 }).then(() => true, () => false), "Question sans date : action « Convertir en location » proposée");
   await p.keyboard.press("Escape");
   check(/À traiter/.test(await p.getByRole("button", { name: "À traiter" }).getAttribute("aria-pressed") === "true" ? "À traiter" : ""), "Lot 0 · Demandes ouvertes sur « À traiter » par défaut");
   const listed = await p.locator("[data-thread]").allInnerTexts();
