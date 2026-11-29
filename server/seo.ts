@@ -85,12 +85,15 @@ export async function respondWithPage(req: Request, res: Response, template: str
   if (!privatePage) {
     data.content = await storage.getSiteContent();
     queries.push({ queryKey: ["/api/content"], data: data.content });
-    if (path === "/espaces" || path === "/tarifs") {
+    if (path === "/" || path === "/espaces" || path === "/tarifs") {
       queries.push({ queryKey: ["/api/spaces"], data: await storage.getSpaces() });
     }
     if (path === "/formations" || path === "/tarifs" || path === "/calendrier") {
       data.trainings = await storage.getTrainings();
       queries.push({ queryKey: ["/api/trainings"], data: data.trainings });
+    } else if (path === "/") {
+      // Liste des fiches pour les liens de l'accueil ; pas dans `data` pour ne pas modifier le SEO de l'accueil.
+      queries.push({ queryKey: ["/api/trainings"], data: await storage.getTrainings() });
     }
     if (path === "/formations" || path === "/") {
       queries.push({ queryKey: ["/api/agenda/calendar?upcoming=1"], data: await publicSessions() });
