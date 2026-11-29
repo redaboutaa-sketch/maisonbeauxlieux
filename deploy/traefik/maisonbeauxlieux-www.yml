@@ -1,0 +1,18 @@
+# Provider file Traefik : www.maisonbeauxlieux.com -> https://maisonbeauxlieux.com (301, chemin et paramètres conservés).
+# Certificat www obtenu par le résolveur ACME existant « letsencrypt » (TLS-ALPN-01).
+# À activer uniquement après création de l'enregistrement DNS www : copier dans /opt/traefik/dynamic/.
+http:
+  routers:
+    mbl-www:
+      rule: Host(`www.maisonbeauxlieux.com`)
+      entryPoints: [websecure]
+      middlewares: [mbl-www-to-apex]
+      service: noop@internal
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    mbl-www-to-apex:
+      redirectRegex:
+        regex: "^https?://www\\.maisonbeauxlieux\\.com(.*)$"
+        replacement: "https://maisonbeauxlieux.com${1}"
+        permanent: true
