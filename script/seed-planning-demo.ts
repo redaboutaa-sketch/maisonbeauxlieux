@@ -16,7 +16,7 @@ if (!((target === "fixture" && database === "maison_support_fixture") || (target
 if (/mbl_prod/.test(url)) throw new Error("Production refusée.");
 const { db } = await import("../server/db");
 const S = await import("../shared/schema");
-const { parisLocal, parseParis, proposedSpaceRules } = await import("../shared/agenda");
+const { parisLocal, parseParis, proposedSpaceRules, spaceCapacityText } = await import("../shared/agenda");
 const { validityEnd } = await import("../server/planning/balance");
 const { default: bcrypt } = await import("bcryptjs");
 
@@ -91,7 +91,7 @@ const out = await db.transaction(async tx => {
     await tx.insert(S.planningRoles).values({ userId: accounts[key].id!, role: key, grantedBy: directionId }).onConflictDoNothing();
   }
   const room = (name: string, slug: string, half = "35.00", full = "55.00") => ({ name: `${name}${tag}`, slug, description: "Espace de démonstration du planning (données fictives).", surface: 15,
-    capacity: "5 personnes au total", hourlyPrice: "18.00", halfDayPrice: half, dayPrice: full, equipment: [], usageTypes: [] });
+    capacity: spaceCapacityText, hourlyPrice: "18.00", halfDayPrice: half, dayPrice: full, equipment: [], usageTypes: [] });
   // Six équivalents fictifs des espaces réels, plus un espace laissé « à compléter » pour montrer le blocage.
   const [a, b, c, d, e, f, g] = await tx.insert(S.spaces).values([
     room("Espace Essentiel", marker), room("Espace Équilibre", "demo-planning-salle-b"), room("Salon (règles à compléter)", "demo-planning-salle-c"),

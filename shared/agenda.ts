@@ -92,6 +92,8 @@ export const proposedSpaceRules: Omit<Schedule, "reason"> = {
   openings: [1, 2, 3, 4, 5, 6].map(day => ({ day, start: "09:00", end: "20:00" })), appointmentDays: [0],
   rates: [{ formula: "hour", min: 60, max: 630, step: 30 }, { formula: "half_day", min: 240, max: 240 }, { formula: "full_day", min: 480, max: 480 }],
 };
+/** Texte public de capacité des six espaces (fiche espace, réservation, méta-description, FAQ structurée). */
+export const spaceCapacityText = "5 personnes au total (professionnel·le et intervenant·e·s compris)";
 /** Durée conforme à la règle de la formule (bornes et pas). */
 export const durationFits = (rate: { min: number; max: number; step?: number }, elapsed: number) =>
   elapsed >= rate.min && elapsed <= rate.max && (!rate.step || (elapsed - rate.min) % rate.step === 0);

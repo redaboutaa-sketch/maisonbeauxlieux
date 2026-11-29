@@ -73,7 +73,7 @@ export default function Tarifs() {
             <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
             <div className="mt-3 h-px w-16 bg-primary" />
             <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Tarifs par espace</h2>
-            <p className="mt-3 text-sm text-[#888] max-w-xl">Chaque espace dispose de tarifs adaptés à sa superficie. Tous les forfaits en heures sont valables 12 mois.</p>
+            <p className="mt-3 text-sm text-[#888] max-w-xl">Chaque espace dispose de tarifs adaptés à sa superficie. Les forfaits en heures sont valables 12 mois calendaires à compter de leur achat validé.</p>
           </div>
 
           {spacesLoading ? (

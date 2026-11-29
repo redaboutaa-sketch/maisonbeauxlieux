@@ -212,6 +212,10 @@ try {
   await sheet(p).getByText("Déplacement effectué").waitFor();
   check(true, "R8 · « Déplacer maintenant » avec accord : nouvelle cellule, ancien créneau libéré");
   await sheet(p).getByRole("tab", { name: "Historique" }).click();
+  // Le message de succès vient de l'état local ; l'historique, du rechargement de la fiche (requête invalidée) : on attend ce dernier.
+  const movedImmediately = await sheet(p).getByText("Créneau déplacé").count();
+  await sheet(p).getByText("Créneau déplacé").first().waitFor({ timeout: 10000 });
+  timings.refetchMove = movedImmediately;
   check(await sheet(p).getByText("Créneau déplacé").count() === 1 && await sheet(p).getByText("Motif interne", { exact: false }).count() >= 0, "R8 · Trace « ancien → nouveau » dans l’historique, message client affiché");
   await snap(p, "deplacement-trace");
   await sheet(p).getByRole("tab", { name: "Résumé" }).click();
@@ -220,14 +224,21 @@ try {
   const validate = sheet(p).getByRole("button", { name: "Valider l’annulation" });
   await validate.dblclick(); planner.clicks();
   await sheet(p).getByText("Réservation annulée").waitFor();
-  timings.T3 = Date.now() - t0;
+  const shownAt = Date.now();
+  timings.T3 = shownAt - t0;
+  // Diagnostic R10 : la fiche est-elle déjà rechargée quand le message local de succès s'affiche ?
+  const reloadedAtSuccess = await sheet(p).getByText("Demande : Annulée").count();
+  await sheet(p).getByText("Demande : Annulée").first().waitFor({ timeout: 10000 });
+  timings.refetchCancelMs = Date.now() - shownAt;
+  timings.reloadedAtSuccess = reloadedAtSuccess;
   const t3clicks = planner.clicks() - c3;
   await sheet(p).getByRole("tab", { name: "Historique" }).click();
   const ambreId = new URL(p.url()).searchParams.get("fiche").slice(2);
   const ficheData = await (await planner.ctx.request.get(`${base}/api/team/planning/fiche/${ambreId}`)).json();
   const cancelled = ficheData.dossier.events.filter(e => e.field === "status" && e.to === "cancelled").length;
   check(cancelled === 1, `R10 · Annulation avec motif interne et message client ; double clic = ${cancelled} trace`);
-  check(/Motif interne : Fermeture technique/.test(await sheet(p).innerText()), "R10 · Motif interne tracé (auteur, date) et distinct du message client");
+  await sheet(p).getByText(/Motif interne : Fermeture technique/).first().waitFor({ timeout: 10000 });
+  check(/Motif interne : Fermeture technique/.test(await sheet(p).innerText()), `R10 · Motif interne tracé (auteur, date) et distinct du message client (fiche rechargée ${timings.refetchCancelMs} ms après le message de succès ; déjà rechargée à ce moment : ${reloadedAtSuccess ? "oui" : "non"})`);
   check(true, `T3 · Déplacer puis annuler depuis la carte : ${t3clicks} actions, ${timings.T3} ms (automatisé), aucune ressaisie`);
   await snap(p, "annulation-trace");
   await p.keyboard.press("Escape");

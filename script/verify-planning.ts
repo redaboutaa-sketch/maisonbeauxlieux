@@ -590,6 +590,13 @@ try {
   await quoteOf(ask(rp3.id, slot(W, "13:00", "14:00")), 409);
   await quoteOf(ask(rp3.id, slot(W, "10:45", "11:45")));
   await quoteOf(ask(rp3.id, slot(W, "13:15", "14:15")));
+  // Location à l'heure sans offre horaire publiée : ni prix automatique ni confirmation sans montant convenu (D3) ou forfait.
+  const hourly = await rentWith(ask(rp2.id, slot(W2, "14:00", "15:30")), "heure@example.invalid", "Hugo", "Heure");
+  assert.match((await planner(`${D}/${hourly}`, "PATCH", { status: "confirmed" }, 400)).message, /tarif doit être validé/);
+  await desk(`${D}/${hourly}`, "PATCH", { status: "confirmed", price: "27.00", priceReason: "Convenu" }, 403);
+  await planner(`${D}/${hourly}`, "PATCH", { status: "confirmed", price: "27.00", priceReason: "Montant convenu (fixture)", agreement: { date: futureDate(0), channel: "phone", note: "Accord du client (fixture)" } });
+  const hourlyEvent = (await db.select().from(S.agendaEvents).where(and(eq(S.agendaEvents.threadId, hourly), eq(S.agendaEvents.to, "confirmed"))))[0].data as { agreedPrice?: string; agreement?: { channel: string } };
+  assert.deepEqual([hourlyEvent.agreedPrice, hourlyEvent.agreement?.channel], ["27.00", "phone"], "Montant convenu tracé avec l’accord daté");
   // Prix modifié (D3) : ne contourne ni capacité ni conflit ni règles.
   const overB = await rentWith(ask(rp2.id, slot(W2, "10:00", "11:00"), "hour", 5), "prix@example.invalid", "Pia", "Prix");
   await db.update(S.agendaDossiers).set({ form: sql`jsonb_set(form, '{guests}', '6')` }).where(eq(S.agendaDossiers.threadId, overB));
@@ -603,7 +610,7 @@ try {
   assert.match((await direction(`${A}/sessions`, "POST", sessionBody({ capacity: 2, staff: 1, slots: [slot(sundayIn, "10:00", "12:00")] }), 409)).message, /sur rendez-vous/);
   const okSession = await direction(`${A}/sessions`, "POST", sessionBody({ capacity: 4, staff: 1 }));
   assert.ok(okSession.id, "Session : 1 intervenant·e + 4 apprenant·e·s = 5 accepté");
-  ok("Règles proposées · Capacité 5 au total (6 refusé, intervenant·e·s compris·es, sessions comprises) ; créneau client 09:15–19:45 ; débuts par 15 min ; 1 h puis pas de 30 min, demi-journée 4 h et journée 8 h au prix du catalogue, aucun prix horaire créé ; délai de 2 h ; conflit dû à la seule marge (30 min entre deux locations), marges enregistrées une fois, blocage sans marge propre ; prix modifié sans contournement ; aucune dérogation par motif pour une session");
+  ok("Règles proposées · Capacité 5 au total (6 refusé, intervenant·e·s compris·es, sessions comprises) ; créneau client 09:15–19:45 ; débuts par 15 min ; 1 h puis pas de 30 min, demi-journée 4 h et journée 8 h au prix du catalogue, aucun prix horaire créé ; délai de 2 h ; conflit dû à la seule marge (30 min entre deux locations), marges enregistrées une fois, blocage sans marge propre ; location à l’heure : aucun prix créé, confirmation par montant convenu D3 (planning, accord daté ; accueil refusé) ; prix modifié sans contournement ; aucune dérogation par motif pour une session");
 
   // ——— Forfaits : anciens créneaux (Mon compte) — restitution avant le début, aucune après ———
   const { forfaitAdjustment, recordDebit, forfaitOffers } = await import("../server/planning/credit");
