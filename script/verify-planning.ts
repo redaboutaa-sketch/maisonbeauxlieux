@@ -366,6 +366,34 @@ try {
     .where(sql`${S.supportThreads.kind} = 'question' and ${S.supportThreads.status} in ('new','active') and not exists (select 1 from agenda_dossiers d where d.thread_id = ${S.supportThreads.id})`))[0].n;
   assert.equal(finalOverview.kpis.toProcess.count, pending[0].n + openQuestions);
   assert.ok(!finalOverview.arrivals.some((a: { kind: string }) => a.kind === "history"));
+
+  // ——— Horaires d'ouverture et prochaines arrivées, heure de référence maîtrisée (hiver, UTC+1) ———
+  const [horloge] = await db.insert(S.spaces).values(room("Studio horloge", "horloge-fixture")).returning();
+  await planner(`${A}/rooms/${horloge.id}`, "PUT", { ...rules, openings: [{ day: 2, start: "14:00", end: "20:00" }, { day: 2, start: "08:00", end: "12:00" }, { day: 3, start: "08:00", end: "20:00" }] });
+  const hours = await desk(`${T}/board?from=2031-01-14&days=6&space=${horloge.id}`);
+  assert.deepEqual(hours.rooms[0].days[0], { date: "2031-01-14", state: "open", ranges: [{ start: "08:00", end: "12:00" }, { start: "14:00", end: "20:00" }] }, "Plusieurs plages, triées, telles que configurées");
+  assert.deepEqual(hours.rooms[0].days[1].ranges, [{ start: "08:00", end: "20:00" }]);
+  assert.equal(hours.rooms[0].days[5].state, "closed", "Dimanche sans plage : fermé");
+  const { overview } = await import("../server/planning/board");
+  const { getActor } = await import("../server/support/service");
+  const at = (iso: string, minutes = 60) => ({ startsAt: new Date(iso), endsAt: new Date(Date.parse(iso) + minutes * 60_000) });
+  // Insertion volontairement désordonnée ; instants UTC, Paris = UTC+1 en janvier.
+  const arrivalsFixture = [
+    ["2031-01-16T08:00:00Z", "jeudi 09:00"], ["2031-01-14T22:30:00Z", "mardi 23:30 (reste aujourd’hui)"], ["2031-01-14T07:00:00Z", "mardi 08:00 (passée)"],
+    ["2031-01-20T08:00:00Z", "lundi 09:00 (7e, hors liste)"], ["2031-01-14T23:30:00Z", "mercredi 00:30 Paris, mardi en UTC"], ["2031-01-14T13:00:00Z", "mardi 14:00"],
+    ["2031-01-18T08:00:00Z", "samedi 09:00"], ["2031-01-17T08:00:00Z", "vendredi 09:00"],
+  ] as const;
+  await db.insert(S.agendaOccupations).values(arrivalsFixture.map(([iso, note]) => ({ id: randomUUID(), spaceId: horloge.id, type: "rental" as const, ...at(iso), note })));
+  const controlled = await overview((await getActor(directionUser.id, true))!, new Date("2031-01-14T10:00:00Z"));
+  assert.equal(controlled.today, "2031-01-14");
+  assert.deepEqual(controlled.next.map((e: { start: string }) => e.start),
+    ["2031-01-14T13:00:00.000Z", "2031-01-14T22:30:00.000Z", "2031-01-14T23:30:00.000Z", "2031-01-16T08:00:00.000Z", "2031-01-17T08:00:00.000Z", "2031-01-18T08:00:00.000Z"],
+    "Ordre chronologique, arrivées restantes du jour en tête, arrivée passée exclue, six au plus");
+  assert.deepEqual(controlled.next.map((e: { day: string }) => e.day), ["2031-01-14", "2031-01-14", "2031-01-15", "2031-01-16", "2031-01-17", "2031-01-18"], "Jour calculé en heure de Paris");
+  assert.equal(controlled.kpis.arrivalsToday.count, 3, "Arrivées du jour : 08:00, 14:00 et 23:30 (00:30 appartient au lendemain)");
+  const later = await overview((await getActor(directionUser.id, true))!, new Date("2031-01-14T22:45:00Z"));
+  assert.equal(later.next[0].start, "2031-01-14T23:30:00.000Z", "À 23:45, l’arrivée de 00:30 vient en premier");
+  ok("Ouverture : plages multiples triées, jour fermé ; prochaines arrivées chronologiques à heure maîtrisée (restantes du jour, passée exclue, jour en heure de Paris, six au plus)");
   await writeFile(`${process.env.MAISON_FIXTURE_DIR ?? "/tmp"}/planning-results.txt`, results.join("\n") + "\n");
   console.log(results.join("\n"));
   console.log(`Planning vérifié : ${results.length} groupes de contrôles conformes.`);

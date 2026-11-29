@@ -17,16 +17,17 @@ export function EntryCard({ entry, open, highlight }: { entry: Entry; open: Open
   const name = `${entryLabels[entry.kind]}, ${time}, ${entry.label}${extra}${entry.conflict ? ", conflit" : ""}`;
   return <button type="button" className="pl-entry" data-kind={entry.kind} data-conflict={entry.conflict ? "true" : undefined} data-highlight={highlight ? "true" : undefined}
     aria-label={name} data-entry={entry.id} onClick={e => open(entry, e.currentTarget)}>
-    <span className="flex items-center gap-1"><Icon aria-hidden className="h-3 w-3 shrink-0" /><span className="pl-time">{time}</span>
-      {entry.conflict && <span className="inline-flex items-center gap-0.5 font-semibold text-[color:var(--pl-err)]"><AlertTriangle aria-hidden className="h-3 w-3" />Conflit</span>}</span>
-    <span className="block">{entry.label}{extra}</span>
+    {entry.conflict && <span className="pl-badge-conflict"><AlertTriangle aria-hidden className="h-3 w-3 shrink-0" />Conflit</span>}
+    <span className="pl-entry-time"><Icon aria-hidden className="h-3 w-3 shrink-0" /><span className="pl-time">{time}</span></span>
+    <span className="pl-entry-label">{entry.label}{extra}</span>
     {entry.kind === "proposal" && <span className="block italic">Proposé · ne bloque pas</span>}
     {entry.kind === "history" && entry.legacyStatus && <span className="block italic">{entry.legacyStatus} · n’occupe rien</span>}
   </button>;
 }
 
 function RuleState({ state, ranges }: { state: string; ranges: { start: string; end: string }[] }) {
-  if (state === "open") return <span className="pl-state">Libre {ranges.map(r => `${r.start}–${r.end}`).join(", ")}</span>;
+  // Horaires d'ouverture configurés, indépendants des réservations ; « Libre » est réservé aux plages réellement calculées (panneau Déplacer).
+  if (state === "open") return <span className="pl-state" data-testid="opening"><Clock aria-hidden className="h-3 w-3 shrink-0" /><span>Ouverture : {ranges.map(r => `${r.start}–${r.end}`).join(", ")}</span></span>;
   if (state === "closed") return <span className="pl-state"><Lock aria-hidden className="h-3 w-3" />Fermé</span>;
   return <span className="pl-state"><HelpCircle aria-hidden className="h-3 w-3" />Horaires non renseignés · non réservable en ligne</span>;
 }
@@ -34,7 +35,7 @@ function RuleState({ state, ranges }: { state: string; ranges: { start: string; 
 const overlapsDay = (e: Entry, day: string) => dayOf(e.start) <= day && dayOf(new Date(Date.parse(e.end) - 1).toISOString()) >= day;
 
 export function WeekGrid({ data, open, onDay, highlight }: { data: Board; open: Open; onDay: (day: string) => void; highlight?: string | null }) {
-  return <div className="pl-grid" style={{ ["--pl-days" as string]: data.days.length }} role="grid" aria-label="Planning des espaces par jour">
+  return <div className="pl-gridwrap"><div className="pl-grid" style={{ ["--pl-days" as string]: data.days.length }} role="grid" aria-label="Planning des espaces par jour">
     <div className="pl-head" role="columnheader">Espaces</div>
     {data.days.map(d => <div key={d.date} className="pl-head" role="columnheader" data-today={d.date === data.today ? "true" : undefined}>
       <button type="button" onClick={() => onDay(d.date)} className="underline-offset-2 hover:underline">{dayLabel(d.date)}</button>
@@ -53,7 +54,7 @@ export function WeekGrid({ data, open, onDay, highlight }: { data: Board; open: 
         </div>;
       })}
     </div>)}
-  </div>;
+  </div></div>;
 }
 
 const minutes = (iso: string) => { const [h, m] = hhmm(iso).split(":").map(Number); return h * 60 + m; };
@@ -62,7 +63,8 @@ export function DayView({ data, day, open }: { data: Board; day: string; open: O
   const startHour = 7, endHour = 22, px = 48 / 60;
   const items = data.entries.filter(e => overlapsDay(e, day));
   return <div>
-    <p className="mb-2 font-semibold">{longDay(day)}{data.days[0]?.dst ? ` · ${data.days[0].dst}` : ""}</p>
+    {data.days[0]?.dst && <p className="mb-2 text-sm font-semibold">{data.days[0].dst}</p>}
+    <div className="pl-dayrules">{data.rooms.map(room => <span key={room.id}><strong>{room.name}</strong> · <RuleState state={room.days[0]?.state ?? "unknown"} ranges={room.days[0]?.ranges ?? []} /></span>)}</div>
     <div className="pl-dayview" style={{ ["--pl-rooms" as string]: data.rooms.length }}>
       <div>{Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour">{String(startHour + i).padStart(2, "0")}:00</div>)}</div>
       {data.rooms.map(room => <div key={room.id} className="pl-daycol" aria-label={`${room.name}, ${longDay(day)}`} role="group">
@@ -120,7 +122,7 @@ export function MobileList({ data, open, from }: { data: Board; open: Open; from
     {data.days.map(d => {
       const items = data.entries.filter(e => overlapsDay(e, d.date));
       return <section key={d.date} aria-label={name(d.date)}>
-        <h3 className="pl-h2 mb-1">{name(d.date)}</h3>
+        {data.days.length > 1 && <h3 className="pl-h2 mb-1">{name(d.date)}</h3>}
         {items.length === 0 ? <p className="text-sm text-[color:var(--pl-muted)]">Aucune occupation.</p>
           : <ul className="space-y-1">{items.map(e => <li key={e.id + d.date}>
             <span className="text-xs text-[color:var(--pl-muted)]">{data.rooms.find(r => r.id === e.spaceId)?.name}</span>

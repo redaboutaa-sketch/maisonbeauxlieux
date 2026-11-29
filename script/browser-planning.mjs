@@ -28,6 +28,26 @@ async function session(account, viewport = { width: 1440, height: 1000 }) {
 // En préproduction (copie de données réelles), aucune capture : seules les captures du jeu isolé, entièrement fictif, sont produites.
 const snap = async (page, name) => process.env.NO_SHOTS ? undefined : page.screenshot({ path: `${out}/${String(++shot).padStart(2, "0")}-${name}.png`, fullPage: false });
 const sheet = page => page.locator(".pl-sheet");
+// Lisibilité des cartes : horaire sur une ligne, badge « Conflit » sur une ligne, aucun mot coupé lettre par lettre, rien qui déborde.
+const cardLayout = (page, scope) => page.evaluate(sel => {
+  const lineCount = el => { const lh = parseFloat(getComputedStyle(el).lineHeight) || 16; return Math.round(el.getBoundingClientRect().height / lh); };
+  const issues = [];
+  for (const card of document.querySelectorAll(`${sel} .pl-entry`)) {
+    const time = card.querySelector(".pl-time"), badge = card.querySelector(".pl-badge-conflict"), label = card.querySelector(".pl-entry-label");
+    if (time && lineCount(time) > 1) issues.push(`horaire sur ${lineCount(time)} lignes : ${time.textContent}`);
+    if (badge && badge.getBoundingClientRect().height > 22) issues.push("badge Conflit coupé");
+    if (card.scrollWidth > card.clientWidth + 1) issues.push(`débordement : ${card.textContent}`);
+    if (label) {
+      // Mot coupé : une ligne de rendu qui ne contient que 1 à 3 lettres d'un mot plus long.
+      const range = document.createRange(); range.selectNodeContents(label);
+      const rects = [...range.getClientRects()].filter(r => r.width > 0);
+      if (rects.some(r => r.width < 14) && rects.length > 4) issues.push(`texte morcelé : ${label.textContent}`);
+    }
+  }
+  const states = [...document.querySelectorAll(`${sel} .pl-state`)];
+  for (const st of states) if (st.scrollWidth > st.clientWidth + 1) issues.push(`libellé d’ouverture tronqué : ${st.textContent}`);
+  return { cards: document.querySelectorAll(`${sel} .pl-entry`).length, issues };
+}, scope);
 
 try {
   // ——— Responsable planning, 1440 px ———
@@ -43,6 +63,11 @@ try {
   const expected = apiOverview.kpis.toProcess.count;
   check(kpis.length === 4 && /Demandes à traiter/.test(kpis[1]) && kpis[1].startsWith(String(expected)) && apiOverview.todo.some(r => r.kind === "question") && apiOverview.todo.some(r => r.kind === "interest"),
     `R1 · 4 indicateurs cohérents avec le serveur ; « Demandes à traiter » = ${expected}, dont location, question sans date et demande de dates : ${kpis.map(k => k.split("\n")[0]).join(" / ")}`);
+  const nextTimes = await p.locator(".pl-side section").filter({ hasText: "Prochaines arrivées" }).locator("li button").evaluateAll(bs => bs.map(b => b.getAttribute("data-entry")));
+  const apiNext = apiOverview.next.map(e => e.id);
+  const sorted = apiOverview.next.every((e, i, all) => i === 0 || Date.parse(all[i - 1].start) <= Date.parse(e.start));
+  check(sorted && apiOverview.next.every(e => Date.parse(e.start) >= Date.parse(apiOverview.now)) && JSON.stringify(nextTimes) === JSON.stringify(apiNext),
+    `Prochaines arrivées : ordre chronologique du serveur repris à l’identique (${apiOverview.next.length})`);
   await snap(p, "accueil-planning-1440");
 
   // Semaine suivante (données), puis semaine vide.
@@ -53,10 +78,23 @@ try {
   check(await p.locator('.pl-grid .pl-entry[data-conflict="true"]').count() >= 2, "R3 · Conflit réel : liseré et libellé « Conflit » sur les deux occupations");
   check(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').count() >= 2 && /2 demandes sur ce créneau/.test(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').first().innerText()), "Propositions concurrentes en pointillés, « ne bloque pas », « 2 demandes sur ce créneau »");
   check(/jour 1\/2/.test(await p.locator('.pl-grid .pl-entry[data-kind="training"]').first().innerText()), "Formation sur plusieurs jours : « jour 1/2 » et places sur capacité");
+  const opening = p.locator(".pl-grid .pl-cell").filter({ has: p.locator(".pl-entry") }).locator('[data-testid="opening"]');
+  check(await opening.count() >= 3 && /^Ouverture : 08:00–20:00$/.test((await opening.first().innerText()).trim()) && await p.locator(".pl-grid .pl-state").filter({ hasText: /^Libre/ }).count() === 0,
+    "Ouverture : « Ouverture : 08:00–20:00 » (horaires configurés) affiché même dans les journées avec réservations ; plus aucun « Libre » dans la grille");
+  const layout = await cardLayout(p, ".pl-grid");
+  check(layout.cards >= 8 && layout.issues.length === 0, `Semaine dense lisible (${layout.cards} cartes) : horaires sur une ligne, badge « Conflit » entier, aucun texte morcelé ni débordement${layout.issues.length ? ` — ${layout.issues.join(" ; ")}` : ""}`);
+  const pageOverflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(pageOverflow <= 1, `1440 px : pas de défilement horizontal de la page (écart ${pageOverflow} px)`);
   await snap(p, "semaine-dense");
   await more.first().click();
   await p.locator(".pl-dayview").waitFor();
   check(new URL(p.url()).searchParams.get("vue") === "jour", "« + N » ouvre la vue Jour");
+  const dayTitle = (await p.locator("h2.pl-h2[aria-live]").innerText()).trim();
+  const titleCount = await p.locator(".pl-main").getByText(dayTitle, { exact: true }).count();
+  check(titleCount === 1, `Vue Jour : un seul titre de date (« ${dayTitle} » × ${titleCount})`);
+  check(/Ouverture : 08:00–20:00/.test(await p.locator(".pl-dayrules").innerText()), "Vue Jour : horaires d’ouverture par espace");
+  const dayLayout = await cardLayout(p, ".pl-dayview");
+  check(dayLayout.issues.length === 0, `Vue Jour : cartes lisibles${dayLayout.issues.length ? ` — ${dayLayout.issues.join(" ; ")}` : ""}`);
   await snap(p, "vue-jour");
   await p.getByRole("button", { name: "Semaine", exact: true }).click();
   await p.getByRole("button", { name: "Semaine suivante" }).click();
@@ -256,13 +294,40 @@ try {
 
   // ——— Mobile 390 px ———
   const mobile = await session("planning", { width: 390, height: 844 });
+  const mobileOverview = await (await mobile.ctx.request.get(`${base}/api/team/planning/overview`)).json();
+  const apiOverviewFirst = () => mobileOverview.next[0]?.id ?? null;
   const m = mobile.page;
   await m.goto(`${base}/admin`);
   await m.locator(".pl-list").waitFor();
   check(await m.locator(".pl-grid").isHidden() && await m.locator(".pl-list").isVisible(), "R13 · < 760 px : liste chronologique par jour à la place de la grille");
   const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 1, `R13 · Pas de défilement horizontal de la page (écart ${overflow} px)`);
+  const nextCard = m.locator('[data-testid="next-arrival"] button');
+  const nextBox = await nextCard.boundingBox();
+  check(Boolean(nextBox) && nextBox.y + nextBox.height <= 844 && (await nextCard.getAttribute("data-entry")) === apiOverviewFirst(),
+    `Mobile : prochaine arrivée dans le premier écran (bas à ${nextBox ? Math.round(nextBox.y + nextBox.height) : "?"} px sur 844), la même que le serveur`);
+  const kpiHeights = await m.locator(".pl-kpi").evaluateAll(ks => ks.map(k => Math.round(k.getBoundingClientRect().height)));
+  const rulesBox = await m.locator('[data-testid="missing-rules"]').boundingBox();
+  check(Math.max(...kpiHeights) <= 64 && (!rulesBox || rulesBox.height <= 64), `Mobile : indicateurs compacts (${kpiHeights.join("/")} px) et avertissement des règles replié (${rulesBox ? Math.round(rulesBox.height) : 0} px)`);
+  check(/Arrivées aujourd’hui/.test(await m.locator(".pl-kpi").first().getAttribute("aria-label") ?? ""), "Mobile : détail des indicateurs conservé dans le libellé accessible");
   await snap(m, "mobile-390");
+  await nextCard.click();
+  await sheet(m).waitFor();
+  check(await sheet(m).isVisible(), "Mobile : la prochaine arrivée ouvre sa fiche en un geste");
+  await snap(m, "mobile-arrivee-fiche");
+  await m.keyboard.press("Escape");
+  await m.getByRole("button", { name: "Jour", exact: true }).click();
+  await m.locator(".pl-list").waitFor();
+  const mTitle = (await m.locator("h2.pl-h2[aria-live]").innerText()).trim();
+  check(await m.locator(".pl-main").getByText(mTitle, { exact: true }).count() === 1 && await m.locator(".pl-list h3").count() === 0, "Mobile · vue Jour : un seul titre de date");
+  await snap(m, "mobile-jour");
+  await m.getByRole("button", { name: "Mois", exact: true }).click();
+  await m.locator(".pl-month button").first().waitFor();
+  const mOverflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(mOverflow <= 1, `Mobile · vue Mois sans défilement horizontal (écart ${mOverflow} px)`);
+  await snap(m, "mobile-mois");
+  await m.getByRole("button", { name: "Semaine", exact: true }).click();
+  await m.getByRole("button", { name: "Aujourd’hui", exact: true }).click();
   await m.getByRole("button", { name: "Semaine suivante" }).click();
   await m.locator('.pl-list .pl-entry[data-kind="rental"]').first().click();
   await sheet(m).getByRole("button", { name: "Déplacer", exact: true }).waitFor();

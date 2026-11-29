@@ -17,7 +17,7 @@ export type Entry = {
   spaceId: number; start: string; end: string; before: number; after: number; label: string;
   threadId?: string | null; reference?: string | null; sessionId?: string | null; occupationId?: string;
   seats?: number; capacity?: number; dayIndex?: number; dayCount?: number; fullDay?: boolean; provenance?: string; legacyStatus?: string;
-  status?: string; proposalKind?: "initial" | "move"; concurrent?: number; blocked?: boolean; conflict?: boolean; note?: string | null; room?: string;
+  status?: string; proposalKind?: "initial" | "move"; concurrent?: number; blocked?: boolean; conflict?: boolean; note?: string | null; room?: string; day?: string;
 };
 export type DayState = { date: string; state: "open" | "closed" | "unknown"; ranges: { start: string; end: string }[] };
 export type Room = { id: number; name: string; active: boolean; rules: null | { capacity: number | null; before: number; after: number; lead: number; hasOpenings: boolean }; days: DayState[] };

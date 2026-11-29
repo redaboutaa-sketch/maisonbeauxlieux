@@ -1,5 +1,6 @@
 // Jeu de démonstration synthétique du planning d'accueil.
-// Cibles autorisées : base jetable des tests isolés (maison_support_fixture) ou base de recette (mbl_recette).
+// Cibles autorisées : base jetable des tests isolés (maison_support_fixture), base de démonstration partageable (mbl_demo,
+// uniquement des données fictives) ou base de recette (mbl_recette, copie : le jeu s'ajoute sans modifier l'existant).
 // Jamais la production. Identités fictives @example.test, espaces de démonstration marqués « (fictif) ».
 // Écrit sur la sortie standard un JSON { accounts, threads, rooms } pour les tests navigateur ; les mots de passe
 // sont générés aléatoirement et ne doivent être conservés que dans un fichier local protégé.
@@ -9,8 +10,8 @@ import { eq } from "drizzle-orm";
 const target = process.env.PLANNING_DEMO_TARGET;
 const url = process.env.DATABASE_URL ?? "";
 const database = url.split("/").pop()?.split("?")[0];
-if (!((target === "fixture" && database === "maison_support_fixture") || (target === "recette" && database === "mbl_recette"))) {
-  throw new Error("Jeu de démonstration réservé à la base jetable ou à mbl_recette (PLANNING_DEMO_TARGET).");
+if (!((target === "fixture" && database === "maison_support_fixture") || (target === "demo" && database === "mbl_demo") || (target === "recette" && database === "mbl_recette"))) {
+  throw new Error("Jeu de démonstration réservé à la base jetable, à mbl_demo ou à mbl_recette (PLANNING_DEMO_TARGET).");
 }
 if (/mbl_prod/.test(url)) throw new Error("Production refusée.");
 const { db } = await import("../server/db");
@@ -54,7 +55,7 @@ if (existing) {
   await db.$client.end();
   process.exit(3);
 }
-const tag = target === "recette" ? " (fictif)" : "";
+const tag = target === "fixture" ? "" : " (fictif)";
 const day = (n: number) => parisLocal(new Date(Date.now() + n * 86_400_000)).slice(0, 10);
 const at = (n: number, hm: string) => parseParis(`${day(n)}T${hm}`);
 const slot = (n: number, a: string, b: string) => ({ start: at(n, a).toISOString(), end: at(n, b).toISOString() });

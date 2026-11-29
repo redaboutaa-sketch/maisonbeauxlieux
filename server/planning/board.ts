@@ -227,15 +227,16 @@ export async function requestList(actor: Actor, query: { view: RequestView; type
 
 // ——— Accueil : chiffres, files et alertes ———
 
-export async function overview(actor: Actor) {
+/** `now` n'est paramétrable que pour les contrôles (heure de référence maîtrisée) ; la route utilise l'heure du serveur. */
+export async function overview(actor: Actor, now = new Date()) {
   const perms = await boardActor(actor);
-  const now = new Date();
   const today = dayOf(now);
   const rooms = await roomsWithRules();
   const ids = rooms.map(r => r.id);
   const dayFrom = parisMidnight(today), dayTo = parisMidnight(addDays(today, 1));
   const horizon = parisMidnight(addDays(today, 31));
-  const upcoming = await entriesFor(perms, ids, dayFrom, horizon, false);
+  // Tri explicite : les occupations actives et l'historique arrivent de sources distinctes, sans ordre garanti.
+  const upcoming = (await entriesFor(perms, ids, dayFrom, horizon, false)).sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.spaceId - b.spaceId);
   const conflicts = markConflicts(upcoming);
   const arrivalKinds = ["rental", "training", "legacy"];
   const arrivals = upcoming.filter(e => arrivalKinds.includes(e.kind) && Date.parse(e.start) >= dayFrom.getTime() && Date.parse(e.start) < dayTo.getTime());
@@ -259,7 +260,7 @@ export async function overview(actor: Actor) {
         location: nextSession.s.location, seats: nextSession.seats, capacity: nextSession.s.capacity } : null,
     },
     todo: todo.slice(0, 40), waiting: waiting.slice(0, 20),
-    arrivals: arrivals.map(a => ({ ...a, room: room(a.spaceId) })), next: next.map(a => ({ ...a, room: room(a.spaceId) })),
+    arrivals: arrivals.map(a => ({ ...a, room: room(a.spaceId) })), next: next.map(a => ({ ...a, room: room(a.spaceId), day: dayOf(a.start) })),
     conflicts: conflicts.slice(0, 20).map(({ a, b }) => ({ room: room(a.spaceId), spaceId: a.spaceId, a: { id: a.id, label: a.label, start: a.start, end: a.end, threadId: a.threadId ?? null },
       b: { id: b.id, label: b.label, start: b.start, end: b.end, threadId: b.threadId ?? null } })),
     alerts: alerts.map(({ a, reference }) => ({ id: a.id, threadId: a.threadId, reference, kind: a.kind, message: a.message, at: a.createdAt.toISOString() })),

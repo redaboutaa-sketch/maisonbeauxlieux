@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Ban } from "lucide-react";
 import { supportError } from "@/lib/support-api";
-import { T, addDays, age, conversationLabels, dayLabel, hhmm, kindLabels, longDay, mondayOf, useUrlState, type Board, type Entry, type Month, type Overview, type RequestRow } from "./api";
+import { T, addDays, age, conversationLabels, dayLabel, dayOf, hhmm, kindLabels, longDay, mondayOf, useUrlState, type Board, type Entry, type Month, type Overview, type RequestRow } from "./api";
 import { DayView, MobileList, MonthView, WeekGrid, ruleSummary } from "./grid";
 import { Sheet, type SheetTarget } from "./sheet";
 import { NewRequest } from "./requests";
@@ -57,7 +57,7 @@ export function PlanningHome() {
   const target: SheetTarget | null = (() => {
     if (!fiche) return null;
     if (fiche.startsWith("t:")) return { type: "thread", id: fiche.slice(2) };
-    const entry = board.data?.entries.find(e => e.id === fiche.slice(2));
+    const entry = board.data?.entries.find(e => e.id === fiche.slice(2)) ?? overview.data?.next.find(e => e.id === fiche.slice(2));
     return entry ? { type: "entry", entry } : null;
   })();
   const openEntry = useCallback((entry: Entry, el: HTMLElement) => { remember(el); url.set({ fiche: entry.threadId ? `t:${entry.threadId}` : `e:${entry.id}` }); }, [url]);
@@ -90,7 +90,11 @@ export function PlanningHome() {
     : view === "jour" ? longDay(date) : `Semaine du ${longDay(from)}`;
   const empty = filtered && filtered.entries.length === 0;
   const kpiButton = (label: string, value: string | number, detail: string, onClick: () => void, testid: string) =>
-    <button type="button" className="pl-kpi" onClick={onClick} data-testid={testid}><strong>{value}</strong>{label}<span className="block">{detail}</span></button>;
+    <button type="button" className="pl-kpi" onClick={onClick} data-testid={testid} aria-label={`${value} · ${label} · ${detail}`} title={detail}>
+      <strong>{value}</strong><span className="pl-kpi-label">{label}</span><span className="pl-kpi-detail">{detail}</span></button>;
+  const arrivalDay = (e: Entry) => e.day ?? dayOf(e.start);
+  const when = (e: Entry) => `${arrivalDay(e) === o?.today ? "Aujourd’hui" : dayLabel(arrivalDay(e))} ${e.fullDay ? "journée" : hhmm(e.start)}`;
+  const nextArrival = o?.next[0];
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="pl-h1">Planning</h1><p className="text-sm text-[color:var(--pl-muted)]">{o ? `Aujourd’hui : ${longDay(o.today)}` : "Chargement…"}</p></div>
@@ -103,6 +107,13 @@ export function PlanningHome() {
     {notice && <p role="status" className="pl-success">{notice}</p>}
     {extra === "request" && <section className="pl-card p-4"><NewRequest rooms={rooms} done={(m, id) => { setExtra(null); setNotice(m); url.set({ fiche: `t:${id}` }); }} /></section>}
     {extra === "block" && <section className="pl-card p-4"><BlockForm rooms={rooms as never} open /></section>}
+    {o && <section className="pl-nextcard pl-card" aria-label="Prochaine arrivée" data-testid="next-arrival">
+      {nextArrival ? <button type="button" onClick={ev => openEntry(nextArrival, ev.currentTarget)} data-entry={nextArrival.id}>
+        <span className="text-xs uppercase tracking-wide text-[color:var(--pl-muted)]">Prochaine arrivée</span>
+        <strong className="block">{when(nextArrival)} · {nextArrival.room}</strong>
+        <span className="block text-sm">{nextArrival.label} · ouvrir la fiche</span></button>
+        : <p className="text-sm">Aucune arrivée prévue dans les 31 prochains jours.</p>}
+    </section>}
     {o && <section className="pl-kpis" aria-label="Indicateurs">
       {kpiButton("Arrivées aujourd’hui", o.kpis.arrivalsToday.count, o.kpis.arrivalsToday.count ? o.kpis.arrivalsToday.byRoom.map(r => `${r.name} ${r.count}`).join(" · ") : "Aucune arrivée prévue aujourd’hui",
         () => url.set({ vue: "jour", date: o.today }), "kpi-arrivals")}
@@ -114,8 +125,11 @@ export function PlanningHome() {
         o.kpis.nextTraining ? `${o.kpis.nextTraining.title} · ${o.kpis.nextTraining.seats}/${o.kpis.nextTraining.capacity} places${o.kpis.nextTraining.room ? ` · ${o.kpis.nextTraining.room}` : ""}` : "Aucune session publiée",
         () => o.kpis.nextTraining ? url.set({ vue: "jour", date: o.kpis.nextTraining.start.slice(0, 10) }) : url.set({ section: "formations" }), "kpi-training")}
     </section>}
-    {o && o.missingRules.length > 0 && <p className="pl-note">Règles d’espace manquantes : {o.missingRules.map(r => `${r.name} (${r.missing.join(", ")})`).join(" ; ")}.
-      Sans elles, le site affiche « Disponibilité à confirmer » et aucune confirmation directe n’est possible. {p?.rules ? <a className="underline" href="/admin?section=espaces">Renseigner les règles</a> : "À renseigner par le responsable planning."}</p>}
+    {o && o.missingRules.length > 0 && <details className="pl-note pl-rules-note" data-testid="missing-rules">
+      <summary>Règles à renseigner pour {o.missingRules.length} espace{o.missingRules.length > 1 ? "s" : ""} · confirmation directe impossible</summary>
+      <p className="mt-1">{o.missingRules.map(r => `${r.name} (${r.missing.join(", ")})`).join(" ; ")}.
+        Sans elles, le site affiche « Disponibilité à confirmer » et aucune confirmation directe n’est possible. {p?.rules ? <a className="underline" href="/admin?section=espaces">Renseigner les règles</a> : "À renseigner par le responsable planning."}</p>
+    </details>}
     <div className="pl-body">
       <section className="min-w-0 space-y-3" aria-label="Planning">
         <div className="pl-toolbar">
@@ -164,7 +178,7 @@ export function PlanningHome() {
         </section>
         <section className="pl-card"><h2 className="pl-h2">Prochaines arrivées</h2>
           <ul className="mt-1 space-y-1">{o?.next.map(e => <li key={e.id}><button type="button" onClick={ev => openEntry(e, ev.currentTarget)} data-entry={e.id}>
-            <strong>{e.start.slice(0, 10) === o.today ? "Aujourd’hui" : dayLabel(e.start.slice(0, 10))} {e.fullDay ? "journée" : hhmm(e.start)}</strong> · {e.room}<br /><span className="text-xs">{e.label}</span></button></li>)}</ul>
+            <strong>{when(e)}</strong> · {e.room}<br /><span className="text-xs">{e.label}</span></button></li>)}</ul>
           {o && o.next.length === 0 && <p className="text-sm">Aucune arrivée prévue dans les 31 prochains jours.</p>}
         </section>
       </aside>
