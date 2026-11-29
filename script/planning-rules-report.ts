@@ -45,6 +45,22 @@ try {
       if (problems.length) { issues++; out(`- ${o.source} ${o.id.slice(0, 8)} · espace #${o.space_id} · ${fmt(slot.start)}–${parisLocal(slot.end).slice(11)} : ${problems.join(" ; ")}`); }
     }
     if (!issues) out("- Aucune incompatibilité.");
+    // Demandes ouvertes : créneau demandé confronté aux règles (aucune modification ; à traiter en proposant un autre créneau).
+    const open = await q<{ thread_id: string; status: string; formula: string; guests: number; start: string; end: string }>(sql`
+      select thread_id::text, status, form->>'formula' as formula, (form->>'guests')::int as guests, current_slot->>'start' as start, current_slot->>'end' as "end"
+      from agenda_dossiers where kind = 'rental' and status in ('received','review','proposed') and current_slot is not null order by current_slot->>'start'`);
+    out(`\n## Demandes de location ouvertes face aux règles (${open.length})`);
+    for (const r of open) {
+      const slot = { start: r.start, end: r.end };
+      const problems: string[] = [];
+      if (Date.parse(r.start) <= now.getTime()) problems.push("créneau passé");
+      else { const w = window(slot); if (w) problems.push(w); }
+      const minutes = (Date.parse(r.end) - Date.parse(r.start)) / 60_000;
+      const rate = rules.rates.find(x => x.formula === r.formula);
+      if (rate && !(minutes >= rate.min && minutes <= rate.max && (!rate.step || (minutes - rate.min) % rate.step === 0))) problems.push(`durée ${minutes} min non conforme à « ${r.formula} »`);
+      if (r.guests > rules.capacity) problems.push(`${r.guests} personnes`);
+      out(`- dossier ${r.thread_id.slice(0, 8)} · ${r.status} · ${fmt(slot.start)}–${parisLocal(slot.end).slice(11)} · ${r.formula} : ${problems.length ? problems.join(" ; ") : "conforme"}`);
+    }
     const guests = await q<{ thread_id: string; guests: number; status: string }>(sql`select thread_id::text, (form->>'guests')::int as guests, status from agenda_dossiers
       where kind = 'rental' and status in ('received','review','proposed','confirmed') and (form->>'guests')::int > ${rules.capacity}`);
     out(`\n## Demandes de location au-delà de ${rules.capacity} personnes (${guests.length})`);

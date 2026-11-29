@@ -59,7 +59,7 @@ Un rôle est accordé nommément (Plus › Équipe et accès) à un compte exist
 
 ## Règles d’espace proposées (29/11/2026)
 
-**Statut** : proposition métier (capacité fixée par l’utilisateur, autres paramètres proposés), **configurée en préproduction** sur six espaces fictifs équivalents (`mbl_demo`), **non publiée** : en production, les six espaces réels n’ont toujours aucune règle (rapport du 29/11/2026).
+**Statut** : règles **validées** (29–30/11/2026), **configurées en préproduction** sur six espaces fictifs équivalents (`mbl_demo`), **non publiées** : en production, les six espaces réels n’ont aucune règle. Application prévue par `script/apply-space-rules.ts` (correspondance explicite 10–15, simulation vérifiée le 30/11) dans le lot `docs/deploiement-planning.md`.
 
 | Espace | Capacité totale | Préparation | Nettoyage | Délai minimum | Durées de location |
 |---|---|---|---|---|---|
@@ -91,7 +91,7 @@ Valeurs effectivement configurées (préproduction, `proposedSpaceRules` dans `s
 
 - Formulaire public : « Nombre total de personnes présentes, vous compris » (exemple : 1 formatrice + 4 apprenantes = 5). Le champ existait sous l’intitulé « Nombre total de personnes », sans préciser si le professionnel était inclus : les demandes existantes sont signalées, jamais réinterprétées.
 - Sessions : nouveau champ « intervenant·e·s » ; places apprenant + intervenant·e·s ≤ 5. Le nombre d’apprenants n’est pas déduit automatiquement de 5.
-- Fiches publiques de production (« 1 praticienne + 1 cliente », « + 3 clients », « + 4 clients ») : **non modifiées** avant déploiement autorisé ; les espaces fictifs de préproduction affichent « 5 personnes au total ».
+- Fiches publiques de production (« 1 praticienne + 1 cliente », « + 3 clients », « + 4 clients ») : **non modifiées** avant déploiement autorisé. Le champ `spaces.capacity` alimente fiches, réservation, méta-descriptions et FAQ structurée : il sera aligné sur `spaceCapacityText` (« 5 personnes au total (professionnel·le et intervenant·e·s compris) ») par le même script. Formation avec un intervenant : 4 places apprenants au plus.
 
 ### Aucune dérogation par motif
 
@@ -107,7 +107,8 @@ L’ancien réglage « Dérogation (non validée) » reste désactivé par défa
 ### Outils pour les six espaces réels (non exécutés en production)
 
 - `script/apply-space-rules.ts` : simulation par défaut ; `SPACE_RULES_APPLY=1 SPACE_RULES_EDITOR=<id direction>` applique la proposition (tracée comme une modification de règles). Refus en production sans `SPACE_RULES_PRODUCTION=confirmé`. Saisie manuelle équivalente : **Espaces › Règles d’ouverture d’un espace** (pas de durée et pas de début désormais éditables).
-- `script/planning-rules-report.ts` : rapport d’incompatibilités en lecture seule (occupations à venir hors 09:15–19:45, écarts de moins de 30 min, demandes au-delà de 5 personnes, sessions dépassant la capacité, forfaits sans date d’achat validée). Aucune réservation n’est annulée ni déplacée.
+- `script/planning-rules-report.ts` : rapport d’incompatibilités en lecture seule (occupations à venir hors 09:15–19:45, écarts de moins de 30 min, demandes ouvertes face aux règles, demandes au-delà de 5 personnes, sessions dépassant la capacité, réconciliation des forfaits, forfaits sans date d’achat validée). Aucune réservation n’est annulée ni déplacée.
+- `script/rollback-rehearsal.sh` : répétition du retour arrière après écritures sur base jetable fictive (réseau Docker dédié).
 
 ### Qui confirme quoi
 
@@ -144,17 +145,22 @@ L’ancien réglage « Dérogation (non validée) » reste désactivé par défa
 | Après le début | Le client ne peut plus annuler pour récupérer ses heures ; le planning non plus. Correction explicite de la **direction**, motif obligatoire, tracée (`correction`). |
 | Validité | 12 mois calendaires depuis la **date d’achat validée**, enregistrée par la direction (pièce justificative). Refusée avant la date d’entrée en vigueur (`FORFAIT_VALIDITY_FROM`) : aucune expiration rétroactive. Sans date fiable : aucune échéance, dossier signalé. À l’échéance : heures restantes visibles, indisponibles pour une nouvelle réservation ; réservations confirmées conservées. |
 | Avis J-30 / J-7 | Un avis par forfait et par échéance, capturés dans Mailpit en préproduction (`FORFAIT_EXPIRY_NOTICES=enabled`). Aucun envoi ni minuteur en production. |
-| Production | 1 forfait (30 h, annulé, payé), sans date de paiement enregistrée ; son créneau resté « confirmé » est déjà traité comme historique non bloquant. (Correction : « 2 forfaits » annoncés auparavant.) |
+| Production | 1 forfait (30 h, annulé, payé), sans date de paiement enregistrée ; son créneau resté « confirmé » est déjà traité comme historique non bloquant. |
 
-## Points encore indécidables (informations disponibles)
+## Décisions validées le 30/11/2026 (préparation du déploiement)
 
-1. **Location à l’heure sans forfait** : le catalogue en base porte un prix horaire (18,00 € pour chaque espace) jamais publié sur le site. Sans offre horaire publiée, aucun prix horaire n’est calculé : une location à l’heure se règle par forfait ou sur un montant validé (D3). Publier ou non une offre horaire reste à décider.
-2. **Demi-journée et journée** : 4 h et 8 h consécutives de temps client ; aucun créneau horaire fixe (matin/après-midi) n’est imposé.
-3. **Réservation confirmée avant l’échéance pour une date postérieure** : conservée ; aucune règle contractuelle n’est déduite.
-4. **Date d’achat des forfaits existants** : aucune date de paiement enregistrée ; validité non appliquée.
-5. **Correction après le début** : aucun barème de restitution ; décision au cas par cas par la direction.
-6. **Sessions un dimanche** : refusées (aucune règle « formation sur rendez-vous »).
-7. **Demandes déjà déposées** : le nombre de personnes saisi avant la précision « vous compris » peut exclure le professionnel ; à vérifier au cas par cas (aucune en production au 29/11/2026).
+| Sujet | Décision | Où |
+|---|---|---|
+| Location à l’heure | Aucune offre horaire publiée ; le 18 € en base n’est pas utilisé ; règlement par forfait ou montant convenu D3 (planning, direction, accord daté, tracé) | `hourlyOffer: false` (`shared/agenda.ts`) ; contrôle serveur « Règles proposées » |
+| Validité des forfaits | 12 mois calendaires depuis l’achat validé, pour les achats à partir du déploiement ; entrée en vigueur = date réelle du déploiement (Europe/Paris), `FORFAIT_VALIDITY_FROM` fixée à ce moment ; jamais 2025-01-01 en production | `server/planning/credit.ts`, `balance.ts` ; plan §4 |
+| Anciens forfaits | Aucune date inventée, aucune expiration rétroactive ; le forfait annulé reste annulé | aucune donnée modifiée |
+| Après l’échéance | Réservations confirmées et débitées conservées même après l’échéance ; aucune nouvelle consommation ; heures et historique consultables | `useForfait`, `adjustForfaitUse`, Mon compte |
+| Créneau commencé | Pas d’annulation client avec restitution ; correction de la direction seulement (motif, auteur, date, mouvement) ; aucun remboursement | `cancelForfaitSlot`, `correctForfaitUse` |
+| Dimanche | Formations désactivées ; locations sur rendez-vous (accord daté, canal, plage couvrant les marges) | `sessions.ts`, `dossiers.ts` |
+| Demi-journée | 4 h consécutives, sans plage imposée | `proposedSpaceRules` |
+| Capacité | 5 personnes au total pour les six espaces | `proposedSpaceRules`, `spaceCapacityText` |
+
+Seule question restante sans effet sur le lancement : aucun canal ne vend aujourd’hui de forfait (paiements en ligne désactivés) ; une date d’achat validée s’enregistre par l’API direction (`PUT /api/team/planning/forfaits/:id/purchase-date`), sans écran dédié.
 
 ## Lot 2 · extensions (non livrées)
 
