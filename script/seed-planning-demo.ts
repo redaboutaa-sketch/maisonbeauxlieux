@@ -19,6 +19,35 @@ const { parisLocal, parseParis } = await import("../shared/agenda");
 const { default: bcrypt } = await import("bcryptjs");
 
 const marker = "demo-planning-salle-a";
+if (process.env.PLANNING_DEMO_RESET === "1") {
+  // Retire uniquement les données fictives créées par ce script (comptes demo-*@example.test, espaces et formation demo-planning-*).
+  const n = await db.transaction(async tx => {
+    const { sql } = await import("drizzle-orm");
+    const demoThreads = sql`(select id from support_threads where email like 'demo-%@example.test')`;
+    const demoUsers = sql`(select id from users where email like 'demo-%@example.test')`;
+    const demoSpaces = sql`(select id from spaces where slug like 'demo-planning-%')`;
+    const demoSessions = sql`(select s.id from agenda_sessions s join trainings t on t.id = s.training_id where t.slug = 'demo-planning-cils')`;
+    const steps = [
+      sql`delete from planning_decisions where thread_id in ${demoThreads}`, sql`delete from planning_alerts where thread_id in ${demoThreads}`,
+      sql`delete from support_mail_events where mail_id in (select id from support_mail where thread_id in ${demoThreads})`,
+      sql`delete from support_mail where thread_id in ${demoThreads}`, sql`delete from support_notifications where thread_id in ${demoThreads}`,
+      sql`delete from support_history where thread_id in ${demoThreads}`, sql`delete from support_claims where thread_id in ${demoThreads}`,
+      sql`delete from review_invites where thread_id in ${demoThreads} or space_id in ${demoSpaces}`,
+      sql`delete from agenda_events where thread_id in ${demoThreads} or space_id in ${demoSpaces} or session_id in ${demoSessions}`,
+      sql`delete from agenda_occupations where space_id in ${demoSpaces}`, sql`delete from agenda_dossiers where thread_id in ${demoThreads}`,
+      sql`delete from support_messages where thread_id in ${demoThreads}`, sql`delete from support_threads where id in ${demoThreads}`,
+      sql`delete from agenda_sessions where id in ${demoSessions}`, sql`delete from agenda_policies where space_id in ${demoSpaces}`,
+      sql`delete from forfait_slots where booking_id in (select id from bookings where user_id in ${demoUsers})`, sql`delete from bookings where user_id in ${demoUsers}`,
+      sql`delete from contact_messages where email like 'demo-%@example.test'`,
+      // Les comptes fictifs et leurs rôles sont conservés (leurs mots de passe sont renouvelés au réensemencement).
+      sql`delete from spaces where slug like 'demo-planning-%'`, sql`delete from trainings where slug = 'demo-planning-cils'`,
+    ];
+    let total = 0;
+    for (const step of steps) total += (await tx.execute(step)).rowCount ?? 0;
+    return total;
+  });
+  console.error(`Données de démonstration retirées : ${n} ligne(s).`);
+}
 const [existing] = await db.select().from(S.spaces).where(eq(S.spaces.slug, marker));
 if (existing) {
   console.error("Jeu de démonstration déjà présent : aucune écriture.");
@@ -44,13 +73,14 @@ const names: Record<string, [string, string]> = { direction: ["Diane", "Directio
 const out = await db.transaction(async tx => {
   for (const [key, account] of Object.entries(accounts)) {
     const [user] = await tx.insert(S.users).values({ firstName: names[key][0], lastName: names[key][1], email: account.email, password: await hash(account.password),
-      role: key === "direction" ? "admin" : "client", phone: "0600000000" }).returning({ id: S.users.id });
+      role: key === "direction" ? "admin" : "client", phone: "0600000000" })
+      .onConflictDoUpdate({ target: S.users.email, set: { password: await hash(account.password) } }).returning({ id: S.users.id });
     account.id = user.id;
   }
   const directionId = accounts.direction.id!;
   for (const key of ["planning", "accueil"] as const) {
-    await tx.insert(S.supportAgents).values({ userId: accounts[key].id!, grantedBy: directionId });
-    await tx.insert(S.planningRoles).values({ userId: accounts[key].id!, role: key, grantedBy: directionId });
+    await tx.insert(S.supportAgents).values({ userId: accounts[key].id!, grantedBy: directionId }).onConflictDoNothing();
+    await tx.insert(S.planningRoles).values({ userId: accounts[key].id!, role: key, grantedBy: directionId }).onConflictDoNothing();
   }
   const room = (name: string, slug: string) => ({ name: `${name}${tag}`, slug, description: "Espace de démonstration du planning (données fictives).", surface: 15,
     capacity: "2 personnes", hourlyPrice: "18.00", halfDayPrice: "60.00", dayPrice: "100.00", equipment: [], usageTypes: [] });

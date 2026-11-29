@@ -48,11 +48,10 @@ services:
     container_name: mbl-app-preprod
     restart: unless-stopped
     env_file:
-      - path: /opt/maisonbeauxlieux/env/preprod.env
-      - path: /opt/maisonbeauxlieux/env/smtp.env      # SMTP réel facultatif (test de réception)
-        required: false
+      - path: /opt/maisonbeauxlieux/env/preprod.env   # SMTP = Mailpit (capture locale) : aucun envoi réel depuis la préproduction
     environment:
       NODE_EXTRA_CA_CERTS: /tls/ca.crt
+      SMTP_HOST: mailpit                              # imposé : réinitialisations et envois directs capturés par Mailpit
       SUPPORT_MAIL_MODE: disabled                     # imposé : la file n'est jamais traitée en préproduction
       REVIEW_INVITES_MODE: disabled
     volumes:
