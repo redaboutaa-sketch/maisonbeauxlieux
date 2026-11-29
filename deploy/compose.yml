@@ -53,8 +53,10 @@ services:
         required: false                                   # absent = retour à mbl_recette (copie de la production)
     environment:
       NODE_EXTRA_CA_CERTS: /tls/ca.crt
-      SMTP_HOST: mailpit                              # imposé : réinitialisations et envois directs capturés par Mailpit
-      SUPPORT_MAIL_MODE: disabled                     # imposé : la file n'est jamais traitée en préproduction
+      SMTP_HOST: mailpit                              # imposé : tout e-mail de préproduction est capturé par Mailpit, jamais envoyé
+      # SUPPORT_MAIL_MODE vient des fichiers : « disabled » dans preprod.env (copie mbl_recette : file jamais traitée),
+      # « smtp » dans preprod-demo.env (mbl_demo, adresses fictives) pour capturer rappels et expirations dans Mailpit.
+      # PLANNING_PROPOSAL_DEADLINES=enabled seulement dans preprod-demo.env (minuteur D4 de préproduction).
       REVIEW_INVITES_MODE: disabled
     volumes:
       - /opt/maisonbeauxlieux/secrets/mailpit-tls/ca.crt:/tls/ca.crt:ro
