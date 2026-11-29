@@ -8,7 +8,8 @@ import { Choice, Dates, ErrorText, Field } from "./forms";
 import { agendaAdmin, invalidateAgenda } from "./admin-sessions";
 
 const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"].map((d, i) => [String(i), d] as const);
-const emptySchedule: Schedule = { capacity: null, before: 0, after: 0, lead: 0, openings: [], rates: [], reason: "" };
+const emptySchedule: Schedule = { capacity: null, before: null, after: null, lead: null, openings: [], appointmentDays: [], rates: [], reason: "" };
+const num = (v: string) => v === "" ? null : Number(v);
 const emptySlot = { start: "", end: "" };
 const addDays = (date: string, count: number) => new Date(Date.parse(`${date}T12:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
 const labels = { training: "Formation", rental: "Location confirmée", block: "Blocage", closure: "Fermeture", legacy: "Occupation historique" } as const;
@@ -29,10 +30,17 @@ export function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule 
     <p className="text-sm text-muted-foreground">Ne reprenez pas les horaires généraux sans validation de cet espace. Sans plage ni capacité validée, le public voit « Disponibilité à confirmer ». Les prix continuent de venir du catalogue.</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Field id="policy-capacity" label="Capacité locative validée" value={data.capacity ?? ""} change={v => update({ capacity: v ? Number(v) : null })} type="number" min={1} max={200} />
-      <Field id="policy-before" label="Préparation (min)" value={data.before} change={v => update({ before: Number(v) })} type="number" min={0} max={10080} required />
-      <Field id="policy-after" label="Nettoyage (min)" value={data.after} change={v => update({ after: Number(v) })} type="number" min={0} max={10080} required />
-      <Field id="policy-lead" label="Délai minimum (min)" value={data.lead} change={v => update({ lead: Number(v) })} type="number" min={0} max={10080} required />
+      <Field id="policy-before" label="Préparation (min) · vide = à compléter" value={data.before ?? ""} change={v => update({ before: num(v) })} type="number" min={0} max={10080} />
+      <Field id="policy-after" label="Nettoyage (min) · vide = à compléter" value={data.after ?? ""} change={v => update({ after: num(v) })} type="number" min={0} max={10080} />
+      <Field id="policy-lead" label="Délai minimum (min) · vide = à compléter" value={data.lead ?? ""} change={v => update({ lead: num(v) })} type="number" min={0} max={10080} />
     </div>
+    <p className="text-sm text-muted-foreground">Un champ vide reste « à compléter » : il n’est jamais compté comme zéro, et la disponibilité en ligne reste « à confirmer » tant qu’il manque.</p>
+    <fieldset className="space-y-1"><legend className="font-medium">Jours sur rendez-vous uniquement</legend>
+      <div className="flex flex-wrap gap-3">{days.map(([value, label]) => <label key={value} className="flex items-center gap-1 text-sm">
+        <input type="checkbox" checked={data.appointmentDays?.includes(Number(value)) ?? false}
+          onChange={e => update({ appointmentDays: e.target.checked ? [...(data.appointmentDays ?? []), Number(value)].sort() : (data.appointmentDays ?? []).filter(d => d !== Number(value)) })} />{label}</label>)}</div>
+      <p className="text-sm text-muted-foreground">Ces jours-là, les demandes sont reçues mais jamais réservées automatiquement : l’équipe propose un créneau validé.</p>
+    </fieldset>
     <fieldset className="space-y-2"><legend className="font-medium">Plages hebdomadaires validées</legend>
       {data.openings.map((opening, i) => {
         const edit = (p: Partial<typeof opening>) => update({ openings: data.openings.map((row, j) => j === i ? { ...row, ...p } : row) });

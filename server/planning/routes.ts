@@ -7,7 +7,8 @@ import {
   attachSession, convertInput, convertQuestion, createTeamRequest, grantRole, moveDossier, moveInput, previewMove, resolveAlert,
   revokeRole, takeThread, teamMembers, teamRequestInput, updateSetting, withdrawMove,
 } from "./actions";
-import { permissionsFor, readSettings, settingLabels } from "./permissions";
+import { cancelForfaitSlot, forfaitLedger } from "./credit";
+import { fixedDecisions, permissionsFor, readSettings, settingDefaults, settingLabels, type SettingKey } from "./permissions";
 
 const uuid = z.string().uuid();
 const id = z.coerce.number().pipe(agendaId);
@@ -66,13 +67,16 @@ export function registerPlanningRoutes(app: Express) {
   app.post(`${base}/dossiers/:id/move/withdraw`, api(async req => withdrawMove(await team(req), uuid.parse(req.params.id),
     z.object({ key: z.string().uuid().optional(), clientMessage: z.string().trim().min(4).max(700), internalReason: z.string().trim().max(700).optional() }).strict().parse(req.body))));
   app.post(`${base}/alerts/:id/resolve`, api(async req => resolveAlert(await team(req), id.parse(req.params.id), z.string().trim().min(4).max(400).parse(req.body?.reason))));
+  app.post(`${base}/forfait-slots/:id/cancel`, api(async req => cancelForfaitSlot(id.parse(req.params.id), { team: await team(req) },
+    z.object({ reason: z.string().trim().min(4).max(700) }).strict().parse(req.body).reason)));
+  app.get(`${base}/forfaits`, api(async req => forfaitLedger(await team(req), req.query.booking ? id.parse(req.query.booking) : undefined)));
   app.get(`${base}/team`, api(async req => {
     const actor = await team(req);
     const settings = await readSettings();
     return { members: await teamMembers(actor), settings: Object.entries(settingLabels).map(([key, label]) => {
       const row = settings.rows.find(r => r.key === key);
-      return { key, label, enabled: row?.enabled ?? false, reason: row?.reason ?? null, updatedAt: row?.updatedAt?.toISOString() ?? null };
-    }) };
+      return { key, label, enabled: row?.enabled ?? settingDefaults[key as SettingKey], reason: row?.reason ?? (row ? null : "Décision de la direction du 29/11/2026 (valeur par défaut)"), updatedAt: row?.updatedAt?.toISOString() ?? null };
+    }), decisions: fixedDecisions };
   }));
   app.post(`${base}/team/roles`, api(async req => grantRole(await team(req), z.object({
     email: z.string().trim().email().max(254).transform(v => v.toLowerCase()), role: z.enum(["planning", "accueil"]), verified: z.literal(true) }).strict().parse(req.body))));

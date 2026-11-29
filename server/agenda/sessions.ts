@@ -3,7 +3,7 @@ import { and, asc, count, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, siteContent, supportThreads, trainings } from "@shared/schema";
 import { contentValue } from "@shared/seo";
-import { type AgendaQuote, type PublicSession, type sessionInput, type Slot, type trainingQuoteInput } from "@shared/agenda";
+import { margins, type AgendaQuote, type PublicSession, type sessionInput, type Slot, type trainingQuoteInput } from "@shared/agenda";
 import { trainingPriceOptions } from "@shared/training-pricing";
 import { db } from "../db";
 import { digest, notifyClient, queueSupportMail, SupportError, type Tx } from "../support/service";
@@ -127,7 +127,7 @@ export async function saveSession(id: string | null, data: z.infer<typeof sessio
         }
         await checkConflict(tx, data.spaceId, slot, policy, { sessionId: id ?? undefined });
       }
-      if (slots.some((slot, i) => i > 0 && slotsOverlap(slots[i - 1], slot, policy ?? undefined, policy ?? undefined))) {
+      if (slots.some((slot, i) => i > 0 && slotsOverlap(slots[i - 1], slot, margins(policy), margins(policy)))) {
         throw new SupportError(409, "Les marges de deux créneaux de cette session se chevauchent.");
       }
     }

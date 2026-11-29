@@ -3,12 +3,13 @@ import {
   agendaDossiers, agendaEvents, agendaOccupations, agendaPolicies, agendaSessions, bookings, contactMessages, documents,
   planningAlerts, spaces, supportMessages, supportNotifications, supportThreads, trainings, users,
 } from "@shared/schema";
-import { parseParis, parisLocal, type Schedule, type Slot } from "@shared/agenda";
+import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, type Schedule, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, threadScopeFor, type Actor } from "../support/service";
 import { historicalInactive, historicalOccupations, slotsOverlap } from "../agenda/rooms";
 import { versionOf, withoutAmounts } from "../agenda/dossiers";
 import { displayName, permissionsFor, type Permissions } from "./permissions";
+import { activeDeadlines } from "./deadlines";
 
 export const addDays = (day: string, count: number) => new Date(Date.parse(`${day}T12:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
 export const dayOf = (instant: string | Date) => parisLocal(instant).slice(0, 10);
@@ -21,8 +22,9 @@ export async function boardActor(actor: Actor) {
   return perms;
 }
 
-type RoomState = { state: "open" | "closed" | "unknown"; ranges: { start: string; end: string }[] };
+type RoomState = { state: "open" | "closed" | "unknown" | "appointment"; ranges: { start: string; end: string }[] };
 function dayState(policy: Schedule | null, day: string): RoomState {
+  if (policy?.appointmentDays?.includes(weekday(day))) return { state: "appointment", ranges: [] };
   if (!policy || !policy.openings.length) return { state: "unknown", ranges: [] };
   const ranges = policy.openings.filter(o => o.day === weekday(day)).map(o => ({ start: o.start, end: o.end })).sort((a, b) => a.start.localeCompare(b.start));
   return ranges.length ? { state: "open", ranges } : { state: "closed", ranges: [] };
@@ -33,7 +35,9 @@ async function roomsWithRules(spaceId?: number) {
     .leftJoin(agendaPolicies, eq(agendaPolicies.spaceId, spaces.id))
     .where(spaceId ? eq(spaces.id, spaceId) : eq(spaces.isActive, true)).orderBy(asc(spaces.id));
   return rows.map(r => ({ id: r.id, name: r.name, active: r.active, policy: r.policy ?? null,
-    rules: r.policy ? { capacity: r.policy.capacity, before: r.policy.before, after: r.policy.after, lead: r.policy.lead, hasOpenings: r.policy.openings.length > 0 } : null }));
+    rules: r.policy ? { capacity: r.policy.capacity, before: r.policy.before, after: r.policy.after, lead: r.policy.lead,
+      hasOpenings: r.policy.openings.length > 0 || Boolean(r.policy.appointmentDays?.length) } : null,
+    gaps: scheduleGaps(r.policy).map(g => scheduleGapLabels[g]) }));
 }
 
 export type BoardEntry = {
@@ -264,8 +268,7 @@ export async function overview(actor: Actor, now = new Date()) {
     conflicts: conflicts.slice(0, 20).map(({ a, b }) => ({ room: room(a.spaceId), spaceId: a.spaceId, a: { id: a.id, label: a.label, start: a.start, end: a.end, threadId: a.threadId ?? null },
       b: { id: b.id, label: b.label, start: b.start, end: b.end, threadId: b.threadId ?? null } })),
     alerts: alerts.map(({ a, reference }) => ({ id: a.id, threadId: a.threadId, reference, kind: a.kind, message: a.message, at: a.createdAt.toISOString() })),
-    missingRules: rooms.filter(r => !r.rules || !r.rules.hasOpenings || r.rules.capacity == null)
-      .map(r => ({ spaceId: r.id, name: r.name, missing: [!r.rules?.hasOpenings && "plages d’ouverture", r.rules?.capacity == null && "capacité"].filter(Boolean) })),
+    missingRules: rooms.filter(r => r.gaps.length).map(r => ({ spaceId: r.id, name: r.name, missing: r.gaps })),
   };
 }
 
@@ -286,10 +289,12 @@ export async function fiche(actor: Actor, threadId: string) {
   const docs = t.clientId && perms.legacy ? await db.select({ id: documents.id, name: documents.originalName, type: documents.mimeType, createdAt: documents.createdAt }).from(documents).where(eq(documents.userId, t.clientId)).limit(20) : [];
   const alerts = await db.select().from(planningAlerts).where(and(eq(planningAlerts.threadId, threadId), isNull(planningAlerts.resolvedAt)));
   const proposal = d?.proposal as (Slot & { spaceId?: number }) | null | undefined;
+  const deadlines = d && proposal ? await activeDeadlines(db, threadId, d.status === "confirmed") : null;
   const dossier = d ? {
     kind: d.kind, status: d.status, snapshot: d.snapshot, proposalQuote: d.proposalQuote, current: d.current, proposal: proposal ?? null,
     spaceId: d.spaceId, form: d.form, funding: d.funding, fundingStatus: d.fundingStatus, validatedPrice: d.validatedPrice, validatedReason: d.validatedReason,
     trainingId: d.trainingId, sessionId: d.sessionId, session: session ?? null, version: versionOf(d),
+    proposalDeadlines: deadlines ? { issuedAt: deadlines.issuedAt.toISOString(), remindAt: deadlines.remindAt.toISOString(), expiresAt: deadlines.expiresAt.toISOString() } : null,
     events: events.map(({ e, actor: first, actorLast }) => ({ id: e.id, field: e.field, from: e.from, to: e.to, reason: e.reason, data: e.data, at: e.at.toISOString(),
       actor: first ? `${first} ${actorLast?.[0] ?? ""}.`.trim() : null })),
   } : null;

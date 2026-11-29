@@ -65,7 +65,6 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     {d.kind === "rental" && d.current && <p className="text-sm">Créneau : <strong>{slotText(d.current)}</strong> · {fiche.thread.spaceName}</p>}
     {p.amounts && <p className="text-sm">Montant de la demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"}</p>}
-    {p.confirm === "catalog" && <p className="pl-note">Accueil (décision D5) : confirmation possible seulement si la demande respecte les règles de l’espace et le prix catalogue.</p>}
     {p.manualPrice && d.kind === "rental" && <>
       <Field id="c-schedule" label="Dérogation d’ouverture ou validation de capacité (interne, si règles absentes)"><input id="c-schedule" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} /></Field>
       {p.priceException && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Montant différent avec accord du client (D3)</legend>
@@ -139,7 +138,7 @@ function Close({ fiche, done, mode }: { fiche: Fiche; done: (m: string) => void;
 
 type Preview = {
   version: string; old: { spaceId: number; slot: { start: string; end: string }; minutes: number }; next: { spaceId: number; room: string; slot: { start: string; end: string }; minutes: number };
-  availability: "checked" | "unknown" | "outside" | "conflict"; capacity: number | null; guests: number;
+  availability: "checked" | "unknown" | "outside" | "conflict" | "appointment"; capacity: number | null; guests: number; gaps?: string[];
   price: { current?: string | null; next?: string | null; changed?: boolean; text?: string | null; hidden?: boolean };
   conflicts: { label: string; explanation: string }[]; blocker: string | null; rulesMissing: boolean;
   suggestions: { spaceId: number; room: string; start: string; end: string; why: string }[];
@@ -195,7 +194,8 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
     <div aria-live="polite" className="space-y-2">
       {preview.isFetching && <p className="text-sm" role="status">Vérification de la disponibilité…</p>}
       {pv && pv.availability === "checked" && <p className="pl-success">Disponible · capacité validée {pv.capacity} personne(s), {pv.guests} prévue(s).</p>}
-      {pv && pv.availability === "unknown" && <p className="pl-note">Horaires ou capacité non renseignés pour cet espace : disponibilité non vérifiable. {p.manualPrice ? "Une dérogation motivée sera demandée." : "Transmettez au responsable planning."}</p>}
+      {pv && pv.availability === "unknown" && <p className="pl-note">Règles à compléter pour cet espace{pv.gaps?.length ? ` (${pv.gaps.join(", ")})` : ""} : disponibilité non vérifiable. {p.manualPrice ? "Une dérogation motivée sera demandée." : "Transmettez au responsable planning."}</p>}
+      {pv && pv.availability === "appointment" && <p className="pl-note">Jour sur rendez-vous : jamais réservé automatiquement. {p.manualPrice ? "Confirmez ce rendez-vous validé avec une dérogation motivée, ou proposez-le au client." : "Proposez le créneau ; la confirmation relève du responsable planning ou du client."}</p>}
       {pv && pv.availability === "outside" && <p className="pl-note">Hors des plages d’ouverture validées.</p>}
       {pv?.conflicts.map(c => <p key={c.explanation} className="pl-alert"><AlertTriangle aria-hidden className="mr-1 inline h-4 w-4" />{c.explanation} Le créneau actuel reste intact.</p>)}
       {pv?.blocker && !pv.conflicts.length && <p className="pl-alert">{pv.blocker}</p>}
@@ -284,9 +284,10 @@ function Summary({ fiche }: { fiche: Fiche }) {
       {d?.snapshot && <><dt className="text-[color:var(--pl-muted)]">Objet</dt><dd>{d.snapshot.title}{d.snapshot.variant ? ` · ${d.snapshot.variant}` : ""}</dd></>}
       {d?.current && <><dt className="text-[color:var(--pl-muted)]">Créneau</dt><dd>{slotText(d.current)} · {t.spaceName}</dd></>}
       {d?.proposal && <><dt className="text-[color:var(--pl-muted)]">{d.status === "confirmed" ? "Déplacement proposé" : "Créneau proposé"}</dt><dd>{slotText(d.proposal)} · ne bloque pas</dd></>}
+      {d?.proposal && d.proposalDeadlines && <><dt className="text-[color:var(--pl-muted)]">Validité (D4)</dt><dd data-testid="proposal-deadline">Rappel le {supportDate(d.proposalDeadlines.remindAt)} · expire le {supportDate(d.proposalDeadlines.expiresAt)}</dd></>}
       {d?.session && <><dt className="text-[color:var(--pl-muted)]">Session</dt><dd>{d.session.title} · {d.session.slots.map(s => slotText(s)).join(" ; ")}</dd></>}
       {d?.kind === "rental" && <><dt className="text-[color:var(--pl-muted)]">Usage</dt><dd>{String(d.form.use ?? "—")} · {String(d.form.guests ?? "?")} personne(s)</dd></>}
-      {d && (p.amounts ? <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice != null ? `${euro(d.validatedPrice)} validé` : d.snapshot.price != null ? `${euro(d.snapshot.price)} (demande)` : "Tarif à confirmer"}</dd></>
+      {d && (p.amounts ? <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice != null ? `${euro(d.validatedPrice)} validé${d.snapshot.price != null && d.snapshot.price !== d.validatedPrice ? ` · catalogue ${euro(d.snapshot.price)}` : ""}` : d.snapshot.price != null ? `${euro(d.snapshot.price)} (demande)` : "Tarif à confirmer"}</dd></>
         : <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice !== undefined && d.status === "confirmed" ? "Tarif validé" : "Visible par le responsable planning"}</dd></>)}
       {d?.funding && <><dt className="text-[color:var(--pl-muted)]">Financement</dt><dd>{fundingStates[d.fundingStatus as keyof typeof fundingStates] ?? d.fundingStatus}</dd></>}
       {fiche.documents.length > 0 && <><dt className="text-[color:var(--pl-muted)]">Documents</dt><dd>{fiche.documents.map(doc => doc.name).join(", ")}</dd></>}
@@ -294,19 +295,22 @@ function Summary({ fiche }: { fiche: Fiche }) {
   </div>;
 }
 
-const fieldLabel = (e: FicheEvent) => e.field === "slot" ? "Créneau déplacé" : e.field === "reschedule" ? `Déplacement ${({ proposed: "proposé", refused: "refusé par le client", conflict: "impossible (créneau pris)", withdrawn: "retiré" } as Record<string, string>)[e.to ?? ""] ?? e.to}`
-  : e.field === "funding" ? `Financement : ${fundingStates[e.to as keyof typeof fundingStates] ?? e.to}` : e.field === "status" ? `Demande : ${demandeLabels[e.to ?? ""] ?? e.to}` : e.field;
+const fieldLabel = (e: FicheEvent) => e.field === "slot" ? "Créneau déplacé" : e.field === "reschedule" ? `Déplacement ${({ proposed: "proposé", refused: "refusé par le client", conflict: "impossible (créneau pris)", withdrawn: "retiré", expired: "expiré (72 h sans réponse)" } as Record<string, string>)[e.to ?? ""] ?? e.to}`
+  : e.field === "proposal_reminder" ? "Rappel envoyé au client (48 h)" : e.field === "proposal_expired" ? "Proposition expirée (72 h)"
+  : e.field === "forfait_restitution" ? "Crédit de forfait restitué" : e.field === "funding" ? `Financement : ${fundingStates[e.to as keyof typeof fundingStates] ?? e.to}` : e.field === "status" ? `Demande : ${demandeLabels[e.to ?? ""] ?? e.to}` : e.field;
 
 function History({ fiche, thread }: { fiche: Fiche; thread?: Thread }) {
   const events = fiche.dossier?.events ?? [];
   return <div className="space-y-3 text-sm">
     <ol className="space-y-2">{events.map(e => {
-      const data = (e.data ?? {}) as { internalReason?: string; agreement?: { date: string; channel: keyof typeof channelLabels; note: string }; mode?: string; previous?: { start: string; end: string }; next?: { start: string; end: string } };
+      const data = (e.data ?? {}) as { catalogPrice?: string | null; agreedPrice?: string; priceReason?: string; internalReason?: string; agreement?: { date: string; channel: keyof typeof channelLabels; note: string }; mode?: string; previous?: { start: string; end: string }; next?: { start: string; end: string } };
       return <li key={e.id} className="rounded-lg border p-2">
         <p><strong>{fieldLabel(e)}</strong> · {supportDate(e.at)}{e.actor ? ` · ${e.actor}` : ""}</p>
         {data.previous && data.next && <p>{slotText(data.previous)} → {slotText(data.next)}{data.mode ? ` (${data.mode === "now" ? "déplacé maintenant" : "sur proposition"})` : ""}</p>}
         {e.reason && <p>Message client : « {e.reason} »</p>}
         {data.internalReason && <p className="text-[color:var(--pl-warn)]">Motif interne : {data.internalReason}</p>}
+        {data.agreedPrice && <p>Montant convenu : <strong>{euro(data.agreedPrice)}</strong> · tarif catalogue : {data.catalogPrice != null ? euro(data.catalogPrice) : "non défini"}</p>}
+        {data.priceReason && <p className="text-[color:var(--pl-warn)]">Motif du montant (interne) : {data.priceReason}</p>}
         {data.agreement && <p>Accord client : {data.agreement.date} · {channelLabels[data.agreement.channel]} · {data.agreement.note}</p>}
       </li>;
     })}</ol>
@@ -397,6 +401,8 @@ function EntrySheet({ entry, permissions, rooms }: { entry: Entry; permissions: 
   const [reason, setReason] = useState("");
   const release = useMutation({ mutationFn: () => supportApi(`/api/admin/agenda/blocks/${entry.occupationId}/release`, "POST", { reason }), onSuccess: () => invalidate() });
   const room = rooms.find(r => r.id === entry.spaceId)?.name;
+  const slotId = entry.kind === "legacy" && entry.provenance === "forfait" ? Number(entry.id.replace(/^slot-/, "")) : null;
+  const restitute = useMutation({ mutationFn: () => supportApi<{ restored: number; unchanged: boolean }>(`${T}/forfait-slots/${slotId}/cancel`, "POST", { reason }), onSuccess: () => invalidate() });
   return <>
     <header><p className="text-xs text-[color:var(--pl-muted)]">{entryLabels[entry.kind]}</p>
       <h2 className="pl-h2" tabIndex={-1} data-autofocus>{entry.label}</h2>
@@ -419,6 +425,13 @@ function EntrySheet({ entry, permissions, rooms }: { entry: Entry; permissions: 
         <p className="pl-note">Donnée de l’ancien système, en lecture seule. Provenance : {entry.provenance === "forfait" ? "créneau de forfait" : "ancienne réservation"}{entry.legacyStatus ? ` (${entry.legacyStatus})` : ""}.</p>
         <p>{entry.kind === "history" ? "Cet élément n’occupe pas la salle et n’entre dans aucun indicateur." : entry.fullDay ? "Horaire inconnu : la journée entière reste bloquée par précaution." : "Cet ancien créneau confirmé bloque la salle."}</p>
         <p>Pour recréer une demande à partir de cette réservation, utilisez « Nouvelle demande ».</p>
+        {slotId && permissions.cancelConfirmed && <form className="space-y-2 rounded-lg border p-2" onSubmit={e => { e.preventDefault(); if (!restitute.isPending && !restitute.isSuccess) restitute.mutate(); }}>
+          <p className="font-medium">Annuler ce créneau de forfait (D7)</p>
+          <p>Le crédit débité pour ce créneau est restitué au forfait, une seule fois, sans pénalité. Aucun remboursement d’argent.</p>
+          <label className="pl-field"><span>Motif interne *</span><input required minLength={4} value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <button className="pl-btn pl-btn-danger" type="submit" disabled={restitute.isPending || restitute.isSuccess}>Annuler et restituer le crédit</button>
+          {restitute.data && <p className="pl-success" role="status">{restitute.data.unchanged ? "Aucun crédit à restituer (déjà restitué ou aucun débit actif)." : `${restitute.data.restored} h restituée(s) au forfait.`}</p>}<Err error={restitute.error} />
+        </form>}
       </>}
     </div>
   </>;

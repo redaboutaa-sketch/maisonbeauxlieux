@@ -47,7 +47,7 @@ export function Spaces({ catalog, overview }: { catalog?: ReactNode; overview?: 
 }
 
 type TeamData = { members: { id: number; firstName: string; lastName: string; email: string; effective: Role | "direction" }[];
-  settings: { key: string; label: string; enabled: boolean; reason: string | null; updatedAt: string | null }[] };
+  settings: { key: string; label: string; enabled: boolean; reason: string | null; updatedAt: string | null }[]; decisions?: { key: string; label: string }[] };
 
 export function TeamAccess({ legacy }: { legacy?: ReactNode }) {
   const cache = useQueryClient();
@@ -78,7 +78,8 @@ export function TeamAccess({ legacy }: { legacy?: ReactNode }) {
       {(grant.error || revoke.error) && <p role="alert" className="pl-alert">{supportError(grant.error || revoke.error)}</p>}
     </section>
     <section className="pl-card space-y-2 p-4"><h2 className="pl-h2">Décisions de la direction</h2>
-      <p className="text-sm">Désactivées par défaut (comportement restrictif). Chaque changement exige un motif et reste tracé.</p>
+      <p className="text-sm">Décisions arrêtées le 29/11/2026. Chaque changement exige un motif et reste tracé.</p>
+      {data.data?.decisions?.map(d => <p key={d.key} className="rounded border p-2 text-sm"><strong>{d.label}</strong> · <span className="pl-chip">Fixée</span></p>)}
       {data.data?.settings.map(s => <div key={s.key} className="space-y-1 rounded border p-2 text-sm">
         <p><strong>{s.label}</strong> · {s.enabled ? <span className="pl-chip" data-tone="ok">Activée</span> : <span className="pl-chip">Désactivée</span>}{s.reason && ` · ${s.reason}`}</p>
         <div className="flex flex-wrap items-end gap-2"><label className="pl-field"><span>Motif</span><input value={reasons[s.key] ?? ""} onChange={e => setReasons({ ...reasons, [s.key]: e.target.value })} maxLength={400} /></label>

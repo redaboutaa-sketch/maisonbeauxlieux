@@ -146,15 +146,15 @@ try {
   // Par la suite, « ambre » désigne la réservation confirmée.
   const ambre = winner;
 
-  // ——— Droits D5 : accueil confirme au prix catalogue seulement si la direction l'active ———
-  await direction(`${T}/team/settings/accueil_confirm_catalog`, "PUT", { enabled: true, reason: "Hypothèse de recette D5" });
+  // ——— D5 (décidée) : l'accueil ne confirme jamais directement, aucun réglage ne le permet ———
+  await direction(`${T}/team/settings/accueil_confirm_catalog`, "PUT", { enabled: true, reason: "Tentative de réactivation" }, 404);
   const deskRental = await rent(essentiel.id, slot(13, "10:00", "11:00"), "desk@example.invalid", "Denis", "Desk");
+  await desk(`${D}/${deskRental}`, "PATCH", { status: "confirmed" }, 403);
   await desk(`${D}/${deskRental}`, "PATCH", { status: "confirmed", price: "10.00", priceReason: "remise" }, 403);
-  await desk(`${D}/${deskRental}`, "PATCH", { status: "confirmed" });
-  const deskNoRules = await rent(sansRegles.id, slot(14, "10:00", "11:00"), "desk2@example.invalid", "Dina", "Desk");
-  await desk(`${D}/${deskNoRules}`, "PATCH", { status: "confirmed" }, 403);
-  await direction(`${T}/team/settings/accueil_confirm_catalog`, "PUT", { enabled: false, reason: "Retour au comportement restrictif" });
-  ok("D5 · Accueil : confirmation au prix catalogue avec règles validées seulement si activée ; montant manuel et espace sans règles refusés (403)");
+  assert.equal((await desk(`${T}/fiche/${deskRental}`)).actions.confirm.allowed, false);
+  await desk(`${D}/${deskRental}`, "PATCH", { status: "proposed", proposal: slot(13, "10:00", "11:00"), reason: "Ce créneau vous convient-il ?" });
+  assert.equal((await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, deskRental)))[0].status, "proposed", "L’accueil propose ; la confirmation reste au client (parcours du site) ou au planning");
+  ok("D5 · Accueil : aucune confirmation directe (403), réglage D5 inexistant (404) ; proposition de créneau possible ; droits du planning et de la direction inchangés");
 
   // ——— Montants filtrés pour l'accueil, y compris imbriqués ———
   const deskFiche = await desk(`${T}/fiche/${ambre}`);
@@ -291,16 +291,25 @@ try {
   assert.ok(!/Lefèvre|Martin|Ambre|Basile/.test(publicCalendar), "Calendrier public sans identité de location");
   ok("Annuler : accueil refusé (403), double clic = 1 événement, salle libérée ; échec d’e-mail → décision acquise, relance unique ; motif interne absent de l’API client, des e-mails et du calendrier public");
 
-  // ——— D3 : exception tarifaire datée et tracée ———
+  // ——— D3 (validée, active par défaut) : montant différent avec motif, accord daté et canal ———
   const priced = await rent(atelier.id, slot(19, "10:00", "12:00"), "price@example.invalid", "Prisca", "Prix");
-  await planner(`${D}/${priced}`, "PATCH", { status: "confirmed", price: "35.00", priceReason: "Geste commercial", agreement: { date: futureDate(0), channel: "phone", note: "Accord du client au téléphone" } }, 409);
-  await direction(`${T}/team/settings/price_exception_agreement`, "PUT", { enabled: true, reason: "Hypothèse de recette D3" });
+  await desk(`${D}/${priced}`, "PATCH", { status: "confirmed", price: "35.00", priceReason: "Geste commercial", agreement: { date: futureDate(0), channel: "phone", note: "Accord du client au téléphone" } }, 403);
   await planner(`${D}/${priced}`, "PATCH", { status: "confirmed", price: "35.00", priceReason: "Geste commercial" }, 409);
+  await planner(`${D}/${priced}`, "PATCH", { status: "confirmed", price: "35.00", agreement: { date: futureDate(0), channel: "phone", note: "Accord du client au téléphone" } }, 400);
   await planner(`${D}/${priced}`, "PATCH", { status: "confirmed", price: "35.00", priceReason: "Geste commercial", agreement: { date: futureDate(0), channel: "phone", note: "Accord du client au téléphone" } });
   const [d3] = await db.select().from(S.agendaEvents).where(and(eq(S.agendaEvents.threadId, priced), eq(S.agendaEvents.to, "confirmed")));
-  assert.equal((d3.data as { agreement: { channel: string } }).agreement.channel, "phone");
-  await direction(`${T}/team/settings/price_exception_agreement`, "PUT", { enabled: false, reason: "Retour au comportement restrictif" });
-  ok("D3 · Montant différent : refusé par défaut (409) ; activé, exige un accord daté, tracé dans l’historique");
+  const d3data = d3.data as { agreement: { channel: string; date: string }; catalogPrice: string; agreedPrice: string; priceReason: string };
+  assert.deepEqual([d3data.catalogPrice, d3data.agreedPrice, d3data.priceReason, d3data.agreement.channel], ["40.00", "35.00", "Geste commercial", "phone"]);
+  assert.ok(d3.actorId && d3.at, "Auteur et date de la modification");
+  const deskPriced = JSON.stringify(await desk(`${T}/fiche/${priced}`));
+  assert.ok(!/35[.,]00|40[.,]00|catalogPrice|agreedPrice|Geste commercial/.test(deskPriced), "Montants et motif masqués pour l’accueil");
+  assert.ok(JSON.stringify(await planner(`${T}/fiche/${priced}`)).includes("agreedPrice"));
+  const priced2 = await rent(atelier.id, slot(20, "10:00", "12:00"), "price2@example.invalid", "Paula", "Prix");
+  await direction(`${T}/team/settings/price_exception_agreement`, "PUT", { enabled: false, reason: "Suspension temporaire (contrôle)" });
+  await direction(`${D}/${priced2}`, "PATCH", { status: "confirmed", price: "30.00", priceReason: "Geste", agreement: { date: futureDate(0), channel: "email", note: "Accord par courriel" } }, 409);
+  await direction(`${T}/team/settings/price_exception_agreement`, "PUT", { enabled: true, reason: "Décision D3 du 29/11/2026" });
+  await direction(`${D}/${priced2}`, "PATCH", { status: "confirmed", price: "30.00", priceReason: "Geste", agreement: { date: futureDate(0), channel: "email", note: "Accord par courriel" } });
+  ok("D3 · Active par défaut pour direction et planning : montant catalogue et convenu distingués, motif interne, accord daté et canal, auteur et date ; accueil refusé (403) et montants masqués ; suspension tracée possible");
 
   // ——— Question → location, intérêt → session, saisie téléphone, prise en charge ———
   const qThread = (await db.select().from(S.supportThreads).where(eq(S.supportThreads.reference, question.reference)))[0];
@@ -394,6 +403,129 @@ try {
   const later = await overview((await getActor(directionUser.id, true))!, new Date("2031-01-14T22:45:00Z"));
   assert.equal(later.next[0].start, "2031-01-14T23:30:00.000Z", "À 23:45, l’arrivée de 00:30 vient en premier");
   ok("Ouverture : plages multiples triées, jour fermé ; prochaines arrivées chronologiques à heure maîtrisée (restantes du jour, passée exclue, jour en heure de Paris, six au plus)");
+
+  // ——— D1 : lundi–samedi 09:00–20:00, dimanche sur rendez-vous ; paramètres manquants jamais lus comme zéro ———
+  const weekdayOf = (n: number) => new Date(`${futureDate(n)}T12:00:00Z`).getUTCDay();
+  const sundayIn = (() => { let n = 35; while (weekdayOf(n) !== 0) n++; return n; })();
+  const d1 = { openings: [1, 2, 3, 4, 5, 6].map(day => ({ day, start: "09:00", end: "20:00" })), appointmentDays: [0] };
+  const [d1Partial, d1Complete] = await db.insert(S.spaces).values([room("Studio D1 partiel", "d1-partiel-fixture"), room("Studio D1 complet", "d1-complet-fixture")]).returning();
+  await planner(`${A}/rooms/${d1Partial.id}`, "PUT", { capacity: null, before: null, after: null, lead: null, ...d1, rates: [], reason: "D1 validée, autres paramètres à compléter" });
+  await planner(`${A}/rooms/${d1Complete.id}`, "PUT", { ...rules, ...d1, reason: "D1 validée, paramètres explicites (fixture)" });
+  const d1Board = await desk(`${T}/board?from=${futureDate(sundayIn)}&days=2&space=${d1Partial.id}`);
+  assert.deepEqual(d1Board.rooms[0].days.map((d: { state: string; ranges: unknown[] }) => [d.state, d.ranges]), [["appointment", []], ["open", [{ start: "09:00", end: "20:00" }]]]);
+  assert.deepEqual(d1Board.rooms[0].gaps, ["capacité", "marges de préparation et de nettoyage", "délai minimum", "durées autorisées des formules"], "Paramètres manquants listés, plages renseignées");
+  const stored = (await db.select().from(S.agendaPolicies).where(eq(S.agendaPolicies.spaceId, d1Partial.id)))[0].data;
+  assert.deepEqual([stored.capacity, stored.before, stored.after, stored.lead, stored.rates.length], [null, null, null, null, 0], "Aucune valeur manquante convertie en zéro");
+  const monday = sundayIn + 1;
+  assert.equal((await visitor(`${P}/rental/quote`, "POST", opening(d1Partial.id, slot(monday, "10:00", "11:00")))).availability, "unknown", "Paramètres à compléter : disponibilité à confirmer");
+  assert.equal((await visitor(`${P}/rental/quote`, "POST", opening(d1Complete.id, slot(monday, "10:00", "11:00")))).availability, "checked");
+  await visitor(`${P}/rental/quote`, "POST", opening(d1Complete.id, slot(monday, "08:00", "09:00")), 409);
+  const sundayQuote = await visitor(`${P}/rental/quote`, "POST", opening(d1Complete.id, slot(sundayIn, "10:00", "11:00")));
+  assert.equal(sundayQuote.availability, "unknown", "Dimanche : demande reçue, jamais réservable automatiquement");
+  const sundayRequest = await rent(d1Complete.id, slot(sundayIn, "10:00", "11:00"), "dimanche@example.invalid", "Dina", "Dimanche");
+  await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed" }, 409);
+  await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Rendez-vous validé avec la cliente" });
+  const partialRequest = await rent(d1Partial.id, slot(monday, "10:00", "11:00"), "partiel@example.invalid", "Paul", "Partiel");
+  await planner(`${D}/${partialRequest}`, "PATCH", { status: "confirmed" }, 409);
+  const d1Preview = await planner(`${T}/dossiers/${sundayRequest}/move/preview`, "POST", { spaceId: d1Partial.id, slot: slot(monday, "14:00", "15:00") });
+  assert.equal(d1Preview.availability, "unknown");
+  assert.ok(!d1Preview.suggestions.some((c: { spaceId: number }) => c.spaceId === d1Partial.id), "Aucune plage « libre » proposée dans un espace aux règles incomplètes");
+  ok("D1 · Ouverture 09:00–20:00 du lundi au samedi, dimanche « Sur rendez-vous » (demande reçue, confirmation seulement par créneau validé et motivé) ; capacité, marges, délai et formules manquants restent à compléter (jamais zéro, disponibilité « à confirmer »)");
+
+  // ——— D4 : rappel à 48 h, expiration à 72 h, horloge de test ———
+  const { processProposalDeadlines } = await import("../server/planning/deadlines");
+  const linkClient = (threadId: string) => db.update(S.supportThreads).set({ clientId: clientAUser.id }).where(eq(S.supportThreads.id, threadId));
+  const proposalEvent = async (threadId: string, field = "status") => (await db.select().from(S.agendaEvents)
+    .where(and(eq(S.agendaEvents.threadId, threadId), eq(S.agendaEvents.field, field), eq(S.agendaEvents.to, "proposed"))).orderBy(sql`${S.agendaEvents.id} desc`))[0];
+  const plus = (from: Date, h: number) => new Date(from.getTime() + h * 3600_000);
+  const p1 = await rent(atelier.id, slot(22, "10:00", "12:00"), "relance@example.invalid", "Rémi", "Relance");
+  await linkClient(p1);
+  const propose = { status: "proposed", proposal: slot(22, "10:00", "12:00"), reason: "Ce créneau vous convient-il ?" };
+  await planner(`${D}/${p1}`, "PATCH", propose);
+  const e1 = await proposalEvent(p1);
+  assert.equal((await planner(`${D}/${p1}`, "PATCH", propose)).unchanged, true, "Renvoi identique : aucun nouvel événement");
+  assert.equal((await proposalEvent(p1)).id, e1.id, "Renvoi identique : délai non réinitialisé");
+  assert.deepEqual((await processProposalDeadlines(plus(e1.at, 47.9))).reminded.filter(id => id === p1), []);
+  assert.deepEqual((await processProposalDeadlines(plus(e1.at, 48))).reminded.filter(id => id === p1), [p1], "Rappel à 48 h");
+  assert.deepEqual((await processProposalDeadlines(plus(e1.at, 50))).reminded.filter(id => id === p1), [], "Rappel unique");
+  assert.equal((await planner(`${T}/fiche/${p1}`)).dossier.proposalDeadlines.expiresAt, plus(e1.at, 72).toISOString());
+  const runs = await Promise.all([processProposalDeadlines(plus(e1.at, 72)), processProposalDeadlines(plus(e1.at, 72))]);
+  assert.equal(runs.flatMap(r => r.expired).filter(id => id === p1).length, 1, "Expiration unique malgré deux traitements simultanés");
+  await processProposalDeadlines(plus(e1.at, 80));
+  const [p1Row] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, p1));
+  assert.deepEqual([p1Row.status, p1Row.proposal], ["review", null], "Proposition initiale expirée : dossier « En étude »");
+  const p1Events = await db.select().from(S.agendaEvents).where(eq(S.agendaEvents.threadId, p1));
+  assert.deepEqual(["proposal_reminder", "proposal_expired"].map(f => p1Events.filter(e => e.field === f).length), [1, 1]);
+  assert.ok(p1Events.some(e => e.field === "status" && e.from === "proposed" && e.to === "review" && (e.data as { expired?: boolean })?.expired), "Expiration tracée dans l’historique");
+  await clientA(`${P}/my/${p1}/proposal`, "POST", { version: String(e1.id), accept: true }, 409);
+  // Déplacement proposé puis expiré : réservation actuelle conservée.
+  const p2 = await rent(atelier.id, slot(23, "10:00", "12:00"), "deplacement@example.invalid", "Dora", "Déplacement");
+  await linkClient(p2);
+  await planner(`${D}/${p2}`, "PATCH", { status: "confirmed" });
+  await planner(`${T}/dossiers/${p2}/move`, "POST", { spaceId: atelier.id, slot: slot(23, "14:00", "16:00"), mode: "propose", clientMessage: "Ce nouvel horaire vous irait-il ?" });
+  const e2 = await proposalEvent(p2, "reschedule");
+  const [p2Before] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, p2));
+  await processProposalDeadlines(plus(e2.at, 72));
+  const [p2After] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, p2));
+  const p2Occupied = await db.select().from(S.agendaOccupations).where(and(eq(S.agendaOccupations.threadId, p2), isNull(S.agendaOccupations.releasedAt)));
+  assert.deepEqual([p2After.status, p2After.proposal, p2After.current, p2Occupied.length, p2Occupied[0].startsAt.toISOString()], ["confirmed", null, p2Before.current, 1, p2Before.current!.start],
+    "Déplacement expiré : réservation actuelle conservée");
+  await clientA(`${P}/my/${p2}/proposal`, "POST", { version: String(e2.id), accept: true }, 409);
+  // Proposition acceptée : aucun rappel ensuite. Proposition dépassée : acceptation refusée même avant le traitement.
+  const p3 = await rent(atelier.id, slot(24, "10:00", "12:00"), "acceptee@example.invalid", "Alix", "Acceptée");
+  await linkClient(p3);
+  await planner(`${D}/${p3}`, "PATCH", { ...propose, proposal: slot(24, "10:00", "12:00") });
+  const e3 = await proposalEvent(p3);
+  await clientA(`${P}/my/${p3}/proposal`, "POST", { version: String(e3.id), accept: true });
+  const late = await processProposalDeadlines(plus(e3.at, 49));
+  assert.ok(!late.reminded.includes(p3) && !late.expired.includes(p3), "Proposition acceptée : ni rappel ni expiration");
+  const p4 = await rent(atelier.id, slot(25, "10:00", "12:00"), "tardive@example.invalid", "Tom", "Tardif");
+  await linkClient(p4);
+  await planner(`${D}/${p4}`, "PATCH", { ...propose, proposal: slot(25, "10:00", "12:00") });
+  const e4 = await proposalEvent(p4);
+  await db.update(S.agendaEvents).set({ at: new Date(Date.now() - 73 * 3600_000) }).where(eq(S.agendaEvents.id, e4.id));
+  await clientA(`${P}/my/${p4}/proposal`, "POST", { version: String(e4.id), accept: true }, 409);
+  assert.equal((await db.select().from(S.agendaOccupations).where(eq(S.agendaOccupations.threadId, p4))).length, 0, "Proposition dépassée : aucune occupation");
+  const deadlineMails = await db.select({ key: S.supportMail.eventKey }).from(S.supportMail).where(sql`${S.supportMail.eventKey} like 'agenda-mail:proposal-%'`);
+  assert.equal(new Set(deadlineMails.map(m => m.key)).size, deadlineMails.length, "Un seul e-mail par rappel ou expiration");
+  assert.ok(deadlineMails.some(m => m.key === `agenda-mail:proposal-reminder:${e1.id}`) && deadlineMails.some(m => m.key === `agenda-mail:proposal-expired:${e1.id}`));
+  ok("D4 · Horloge de test : rappel unique à 48 h, expiration unique à 72 h (même en parallèle) ; renvoi identique sans réinitialisation ; initiale → « En étude », déplacement → réservation conservée ; acceptation après échéance refusée (409) ; rien après acceptation ; e-mails en file sans doublon");
+
+  // ——— D6 / D7 : crédit de forfait restitué une seule fois, sans débit = sans crédit ———
+  const { forfaitAdjustment, recordDebit, forfaitOffers } = await import("../server/planning/credit");
+  assert.ok(forfaitOffers.every(o => o.unit === "heures" && o.debit === "réservation" && o.adjustment === null), "D6 : unité et débit explicites, ajustement à trancher");
+  assert.deepEqual(forfaitAdjustment(2, 2), { automatic: true, hours: 0 }, "Déplacement à durée identique : aucun mouvement");
+  assert.equal(forfaitAdjustment(2, 3).automatic, false, "Durée différente : pas de calcul arbitraire");
+  const [pack] = await db.insert(S.bookings).values({ userId: clientAUser.id, spaceId: atelier.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "200", date: null }).returning();
+  const [oldPack] = await db.insert(S.bookings).values({ userId: clientAUser.id, spaceId: atelier.id, bookingType: "forfait_10h", status: "cancelled", paymentStatus: "paid", amount: "200", date: null }).returning();
+  const [s1, s2, s3, s4] = await db.insert(S.forfaitSlots).values([
+    { bookingId: pack.id, spaceId: atelier.id, date: futureDate(26), startTime: "10:00", endTime: "12:00", hours: 2, status: "confirmed" },
+    { bookingId: pack.id, spaceId: atelier.id, date: futureDate(27), startTime: "10:00", endTime: "13:00", hours: 3, status: "confirmed" },
+    { bookingId: pack.id, spaceId: atelier.id, date: futureDate(28), startTime: "10:00", endTime: "11:00", hours: 1, status: "cancelled" },
+    { bookingId: oldPack.id, spaceId: atelier.id, date: futureDate(29), startTime: "10:00", endTime: "11:00", hours: 1, status: "confirmed" },
+  ]).returning();
+  await recordDebit(s2, clientAUser.id);
+  const balance = async () => ((await clientA("/api/forfaits")) as { id: number; remainingHours: number }[]).find(f => f.id === pack.id)!.remainingHours;
+  assert.equal(await balance(), 5);
+  const twice = await Promise.all([clientA(`/api/forfait-slots/${s1.id}`, "DELETE"), clientA(`/api/forfait-slots/${s1.id}`, "DELETE")]);
+  assert.deepEqual(twice.map(r => r.restored).sort(), [0, 2], "Double clic : une seule restitution");
+  assert.equal(await balance(), 7);
+  await clientB(`/api/forfait-slots/${s2.id}`, "DELETE", undefined, 403);
+  await desk(`${T}/forfait-slots/${s2.id}/cancel`, "POST", { reason: "Annulation par la maison" }, 403);
+  await planner(`${T}/forfait-slots/${s2.id}/cancel`, "POST", {}, 400);
+  assert.equal((await planner(`${T}/forfait-slots/${s2.id}/cancel`, "POST", { reason: "Annulation par la maison" })).restored, 3);
+  assert.equal((await planner(`${T}/forfait-slots/${s2.id}/cancel`, "POST", { reason: "Relance" })).restored, 0, "Rejeu : aucune restitution supplémentaire");
+  assert.equal(await balance(), 10);
+  assert.equal((await clientA(`/api/forfait-slots/${s3.id}`, "DELETE")).restored, 0, "Créneau déjà annulé : aucun crédit");
+  assert.equal((await planner(`${T}/forfait-slots/${s4.id}/cancel`, "POST", { reason: "Forfait annulé" })).restored, 0, "Forfait non actif : aucun crédit");
+  const movements = await db.select().from(S.creditMovements).where(eq(S.creditMovements.bookingId, pack.id));
+  assert.deepEqual(movements.map(m => `${m.slotId === s1.id ? "s1" : "s2"}:${m.kind}:${m.source}:${m.hours}`).sort(),
+    ["s1:debit:constat:2", "s1:restitution:annulation:2", "s2:debit:reservation:3", "s2:restitution:annulation:3"], "Débit initial et restitution tracés");
+  assert.equal((await db.select().from(S.creditMovements).where(eq(S.creditMovements.bookingId, oldPack.id))).length, 0);
+  assert.equal((await db.select().from(S.agendaEvents).where(eq(S.agendaEvents.field, "forfait_restitution"))).length, 2, "Annulation tracée (auteur, date, motif)");
+  assert.equal((await planner(`${T}/forfaits?booking=${pack.id}`)).movements.length, 4);
+  await desk(`${T}/forfaits?booking=${pack.id}`, "GET", undefined, 403);
+  ok("D6/D7 · Forfaits en heures, débit à la réservation (constaté), ajustement à trancher (inactif) ; restitution du crédit débité une seule fois (double clic, rejeu), aucune si aucun débit, tracée ; accueil et autre client refusés ; aucun remboursement");
   await writeFile(`${process.env.MAISON_FIXTURE_DIR ?? "/tmp"}/planning-results.txt`, results.join("\n") + "\n");
   console.log(results.join("\n"));
   console.log(`Planning vérifié : ${results.length} groupes de contrôles conformes.`);

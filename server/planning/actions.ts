@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningRoles, spaces, supportAgents, supportHistory, supportThreads, users,
 } from "@shared/schema";
-import { agendaId, formatParis, formulas, keys, money, parisLocal, slotInput, type Schedule, type Slot } from "@shared/agenda";
+import { agendaId, formatParis, formulas, keys, money, parisLocal, scheduleGapLabels, scheduleGaps, slotInput, type Schedule, type Slot } from "@shared/agenda";
 import { categoryKeys } from "@shared/support";
 import { db } from "../db";
 import { createSupportThread, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
@@ -35,7 +35,8 @@ async function suggestions(tx: typeof db | Tx, row: typeof agendaDossiers.$infer
   const fits = async (id: number, start: number): Promise<Candidate | null> => {
     const candidate = { start: new Date(start).toISOString(), end: new Date(start + duration).toISOString() };
     const { policy } = await roomConfiguration(tx, id);
-    if (!policy || policy.capacity == null || guests > policy.capacity) return null;
+    // « Libre » seulement si toutes les règles sont renseignées (marges et délai compris) : jamais de valeur supposée.
+    if (!policy || scheduleGaps(policy).length || policy.capacity == null || guests > policy.capacity) return null;
     let open: string;
     try { open = checkSchedule(policy, candidate, new Date()); } catch { return null; }
     if (open !== "available") return null;
@@ -107,12 +108,12 @@ export async function previewMove(actor: Actor, threadId: string, input: z.infer
     reference: t.reference, version: versionOf(d),
     old: { spaceId: d.spaceId, slot: d.current, minutes: (Date.parse(d.current!.end) - Date.parse(d.current!.start)) / 60_000 },
     next: { spaceId: input.spaceId, room: room.name, slot, minutes: (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000 },
-    availability: conflicts.length ? "conflict" : open === "available" && policy?.capacity != null ? "checked" : open === "outside" ? "outside" : "unknown",
+    availability: conflicts.length ? "conflict" : open === "available" && !scheduleGaps(policy).length ? "checked" : open === "outside" ? "outside" : open === "appointment" ? "appointment" : "unknown",
     capacity: policy?.capacity ?? null, guests: Number(d.form.guests),
     price: perms.amounts ? { current: d.validatedPrice, next: nextPrice, changed: nextPrice !== d.validatedPrice, text: priceText } : { hidden: true },
     conflicts: conflicts.map(c => ({ type: c.type, label: c.label, start: c.start, end: c.end, marginOnly: c.marginOnly, explanation: explain(room.name, slot, c) })),
     blocker, suggestions: conflicts.length || blocker ? await suggestions(db, d, input.spaceId, slot) : [],
-    rulesMissing: !policy || !policy.openings.length || policy.capacity == null,
+    rulesMissing: scheduleGaps(policy).length > 0, gaps: scheduleGaps(policy).map(g => scheduleGapLabels[g]),
   };
 }
 

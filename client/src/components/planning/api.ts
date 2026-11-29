@@ -19,8 +19,8 @@ export type Entry = {
   seats?: number; capacity?: number; dayIndex?: number; dayCount?: number; fullDay?: boolean; provenance?: string; legacyStatus?: string;
   status?: string; proposalKind?: "initial" | "move"; concurrent?: number; blocked?: boolean; conflict?: boolean; note?: string | null; room?: string; day?: string;
 };
-export type DayState = { date: string; state: "open" | "closed" | "unknown"; ranges: { start: string; end: string }[] };
-export type Room = { id: number; name: string; active: boolean; rules: null | { capacity: number | null; before: number; after: number; lead: number; hasOpenings: boolean }; days: DayState[] };
+export type DayState = { date: string; state: "open" | "closed" | "unknown" | "appointment"; ranges: { start: string; end: string }[] };
+export type Room = { id: number; name: string; active: boolean; rules: null | { capacity: number | null; before: number | null; after: number | null; lead: number | null; hasOpenings: boolean }; gaps: string[]; days: DayState[] };
 export type Board = { now: string; today: string; permissions: Permissions; rooms: Room[]; days: { date: string; hours: number; dst: string | null }[]; entries: Entry[];
   conflicts: { spaceId: number; a: ConflictSide; b: ConflictSide }[] };
 export type ConflictSide = { id: string; label: string; start: string; end: string; threadId: string | null };
@@ -55,6 +55,7 @@ export type Fiche = {
     form: Record<string, string | number | null>; funding: string | null; fundingStatus: string | null; validatedPrice: string | null; validatedReason: string | null;
     trainingId: number | null; sessionId: string | null; session: null | { id: string; slots: Slot[]; location: string; status: string; capacity: number; title: string };
     version: string; events: FicheEvent[]; amountsHidden?: boolean;
+    proposalDeadlines?: { issuedAt: string; remindAt: string; expiresAt: string } | null;
   };
   documents: { id: number; name: string; type: string; createdAt: string }[];
   alerts: { id: number; kind: string; message: string; at: string }[];

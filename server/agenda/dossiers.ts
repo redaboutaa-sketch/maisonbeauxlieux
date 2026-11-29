@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningDecisions, supportThreads } from "@shared/schema";
-import { dateKey, formulas, fundingStates, keys, money, rentalForm, rentalQuoteInput, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
+import { dateKey, formulas, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
@@ -39,7 +39,8 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
   if (policy?.capacity != null && input.guests > policy.capacity) throw new SupportError(400, "Le nombre de personnes dépasse la capacité validée pour cet espace.");
   const open = checkSchedule(policy, slot, new Date());
   if (open === "outside" && (!committing || !scheduleReason || scheduleReason.length < 4)) throw new SupportError(409, "Le créneau est hors des plages validées.");
-  if (committing && (open !== "available" || policy?.capacity == null) && (!scheduleReason || scheduleReason.length < 4)) {
+  const complete = open === "available" && scheduleGaps(policy).length === 0;
+  if (committing && !complete && (!scheduleReason || scheduleReason.length < 4)) {
     throw new SupportError(409, "Validez les plages et la capacité, ou consignez une dérogation vérifiée.");
   }
   if (!originated) await checkConflict(store, room.id, slot, policy, { threadId: excludeThread });
@@ -54,7 +55,7 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
     price = `${exactCents / BigInt(100)}.${String(exactCents % BigInt(100)).padStart(2, "0")}`;
   }
   return quoteWithFingerprint({
-    price, currency: "EUR", availability: open === "available" && policy?.capacity != null ? "checked" : "unknown",
+    price, currency: "EUR", availability: complete ? "checked" : "unknown",
     title: room.name, duration: `${Math.floor(elapsed / 60)} h${elapsed % 60 ? ` ${elapsed % 60} min` : ""}`, dateSlots: [slot],
     variant: formulas[input.formula],
   }, [room.id, input.formula, input.offer ?? null, input.guests]);
@@ -124,7 +125,7 @@ export function withoutAmounts<T extends { snapshot?: unknown; proposalQuote?: u
   const strip = (quote: unknown) => quote && typeof quote === "object" ? { ...quote, price: null, priceHidden: true } : quote;
   const events = Array.isArray(dossier.events) ? dossier.events.map((event: { data?: Record<string, unknown> | null }) => {
     if (!event.data) return event;
-    const { price: _p, priceReason: _r, ...data } = event.data;
+    const { price: _p, priceReason: _r, catalogPrice: _c, agreedPrice: _a, debitedHours: _h, ...data } = event.data;
     return { ...event, data: { ...data, ...(data.proposal && typeof data.proposal === "object" ? { proposal: data.proposal } : {}) } };
   }) : dossier.events;
   return { ...dossier, snapshot: strip(dossier.snapshot), proposalQuote: strip(dossier.proposalQuote), validatedPrice: null, validatedReason: null, amountsHidden: true, events };
@@ -253,6 +254,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
         if (perms.confirm === "catalog" && row.snapshot.price == null) throw new SupportError(403, "Tarif à confirmer : transmettez au responsable planning.");
       }
       let agreement: z.infer<typeof agreementInput> | undefined;
+      let catalogPrice: string | null | undefined;
       if (row.kind === "rental" && ["confirmed", "proposed", "cancelled"].includes(next)) {
         await lockRooms(tx, [row.spaceId]);
         if (next === "cancelled") {
@@ -268,6 +270,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
             }
             throw error;
           });
+          catalogPrice = quote.price;
           const acceptedPrice = form.price != null ? normalizedPrice(form.price) : quote.price;
           if (acceptedPrice == null) throw new SupportError(400, "Le tarif doit être validé avant confirmation ou contre-proposition.");
           if (form.price != null && acceptedPrice !== quote.price && (!form.priceReason || form.priceReason.length < 4)) throw new SupportError(400, "Motivez le montant validé hors des règles de prix.");
@@ -305,6 +308,8 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
       const [event] = await tx.insert(agendaEvents).values({
         threadId, actorId: actor.id, sessionId: row.sessionId, spaceId: row.spaceId, field: "status", from: row.status, to: next,
         reason: form.reason, data: { scheduleReason: form.scheduleReason, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
+          // D3 : montant catalogue et montant convenu distingués (auteur = actorId, date = createdAt de l'événement).
+          ...(catalogPrice !== undefined && changes.validatedPrice !== undefined && catalogPrice !== changes.validatedPrice ? { catalogPrice, agreedPrice: changes.validatedPrice } : {}),
           internalReason: form.internalReason || undefined, agreement, ...(outcome.released ? { released: outcome.released } : {}) },
       }).returning();
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
@@ -344,6 +349,10 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
     const proposalEvent = await activeProposalEvent(tx, threadId, move);
     if (row.kind !== "rental" || (row.status !== "proposed" && !move) || !row.proposal || !row.proposalQuote?.price || String(proposalEvent?.id) !== proposalKey) {
       throw new SupportError(409, "Cette proposition n’est plus active. Actualisez le dossier.");
+    }
+    // D4 : une proposition est valable 72 heures depuis son émission ; au-delà, elle ne peut plus être acceptée.
+    if (Date.now() >= proposalEvent.at.getTime() + 72 * 3600_000) {
+      throw new SupportError(409, "Cette proposition a expiré. L’équipe revient vers vous avec une nouvelle proposition.");
     }
     const target = row.proposal as Slot & { spaceId?: number };
     const targetSpace = target.spaceId ?? row.spaceId!;

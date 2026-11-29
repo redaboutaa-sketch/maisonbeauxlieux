@@ -22,6 +22,7 @@ function ProposalAnswer({ data, refresh, move = false }: { data: DossierDetail; 
     <h3 className="font-semibold">{move ? "Déplacement proposé par l’équipe" : "Créneau proposé par l’équipe"}</h3>
     {move && <p className="text-sm">Votre réservation actuelle reste valable tant que vous n’avez pas accepté ce nouveau créneau.</p>}
     {event.reason && <p className="text-sm">« {event.reason} »</p>}
+    <p className="text-sm font-medium">Proposition valable jusqu’au {formatParis(new Date(Date.parse(event.at) + 72 * 3600_000).toISOString())}. Passé ce délai, elle ne pourra plus être acceptée{move ? " et votre réservation actuelle restera inchangée" : ""}.</p>
     <QuoteDisplay data={data.proposalQuote} />
     {confirm == null ? <div className="flex flex-wrap gap-2">
       <Button size="sm" onClick={() => setConfirm(true)}>Accepter ce créneau</Button>

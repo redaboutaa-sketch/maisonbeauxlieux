@@ -14,7 +14,7 @@ export const planningRoles = pgTable("planning_roles", {
   revokedAt: instant("revoked_at"),
 });
 
-// Autorisations métier soumises à décision de la direction (D3, D5). Absence de ligne = refus.
+// Réglages des décisions de la direction (D3). Absence de ligne = valeur décidée par défaut (voir server/planning/permissions.ts).
 export const planningSettings = pgTable("planning_settings", {
   key: text("key").primaryKey(),
   enabled: boolean("enabled").notNull().default(false),

@@ -28,6 +28,7 @@ export function EntryCard({ entry, open, highlight }: { entry: Entry; open: Open
 function RuleState({ state, ranges }: { state: string; ranges: { start: string; end: string }[] }) {
   // Horaires d'ouverture configurés, indépendants des réservations ; « Libre » est réservé aux plages réellement calculées (panneau Déplacer).
   if (state === "open") return <span className="pl-state" data-testid="opening"><Clock aria-hidden className="h-3 w-3 shrink-0" /><span>Ouverture : {ranges.map(r => `${r.start}–${r.end}`).join(", ")}</span></span>;
+  if (state === "appointment") return <span className="pl-state" data-testid="appointment"><CalendarClock aria-hidden className="h-3 w-3 shrink-0" /><span>Sur rendez-vous</span></span>;
   if (state === "closed") return <span className="pl-state"><Lock aria-hidden className="h-3 w-3" />Fermé</span>;
   return <span className="pl-state"><HelpCircle aria-hidden className="h-3 w-3" />Horaires non renseignés · non réservable en ligne</span>;
 }
@@ -43,7 +44,7 @@ export function WeekGrid({ data, open, onDay, highlight }: { data: Board; open: 
     </div>)}
     {data.rooms.map(room => <div key={room.id} className="contents" role="row">
       <div className="pl-roomcell" role="rowheader">{room.name}
-        {!room.rules?.hasOpenings && <span className="block text-[0.7rem] font-normal text-[color:var(--pl-muted)]">Règles à renseigner</span>}</div>
+        {room.gaps.length > 0 && <span className="block text-[0.7rem] font-normal text-[color:var(--pl-muted)]" title={`À renseigner : ${room.gaps.join(", ")}`}>{room.rules?.hasOpenings ? "Règles à compléter" : "Règles à renseigner"}</span>}</div>
       {data.days.map((d, i) => {
         const cell = data.entries.filter(e => e.spaceId === room.id && overlapsDay(e, d.date));
         const state = room.days[i];

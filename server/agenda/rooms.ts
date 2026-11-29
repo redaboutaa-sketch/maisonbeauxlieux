@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { agendaEvents, agendaOccupations, agendaPolicies, agendaSessions, bookings, forfaitSlots, spaces, supportThreads, trainings } from "@shared/schema";
-import { parseParis, parisLocal, type Schedule, type Slot, type SlotInput } from "@shared/agenda";
+import { margins as marginsOf, parseParis, parisLocal, type Schedule, type Slot, type SlotInput } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, type Tx } from "../support/service";
 
@@ -92,9 +92,12 @@ export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date) {
   const startLocal = parisLocal(start);
   const endLocal = parisLocal(end);
   if (start <= now) throw new SupportError(400, "La date de début doit être future.");
-  if (policy && start.getTime() < now.getTime() + policy.lead * 60_000) throw new SupportError(409, "Le délai minimum de réservation n’est pas respecté.");
-  if (!policy?.openings.length) return "unknown";
+  // Délai minimum non renseigné : aucun contrôle automatique, mais la disponibilité reste « à confirmer » (voir scheduleGaps).
+  if (policy?.lead != null && start.getTime() < now.getTime() + policy.lead * 60_000) throw new SupportError(409, "Le délai minimum de réservation n’est pas respecté.");
   const day = new Date(`${startLocal.slice(0, 10)}T12:00:00Z`).getUTCDay();
+  // Jour « sur rendez-vous » (D1) : demande acceptée, jamais réservable automatiquement ; l'équipe propose un créneau validé.
+  if (policy?.appointmentDays?.includes(day)) return "appointment";
+  if (!policy?.openings.length) return "unknown";
   return policy.openings.some(o => o.day === day && startLocal.slice(0, 10) === endLocal.slice(0, 10)
     && o.start <= startLocal.slice(11) && o.end >= endLocal.slice(11)) ? "available" : "outside";
 }
@@ -109,7 +112,8 @@ export type ConflictInfo = {
 export async function findConflicts(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: { sessionId?: string; threadId?: string }, margins = true): Promise<ConflictInfo[]> {
   const start = new Date(Date.parse(slot.start) - 15 * 86_400_000);
   const end = new Date(Date.parse(slot.end) + 15 * 86_400_000);
-  const own = margins && policy ? policy : { before: 0, after: 0 };
+  // Marges non renseignées : chevauchement réel seulement (borne basse), la disponibilité restant « à confirmer ».
+  const own = margins ? marginsOf(policy) : { before: 0, after: 0 };
   const entries = await store.select({ row: agendaOccupations, title: trainings.title, reference: supportThreads.reference }).from(agendaOccupations)
     .leftJoin(agendaSessions, eq(agendaSessions.id, agendaOccupations.sessionId)).leftJoin(trainings, eq(trainings.id, agendaSessions.trainingId))
     .leftJoin(supportThreads, eq(supportThreads.id, agendaOccupations.threadId))
@@ -126,7 +130,7 @@ export async function findConflicts(store: Executor, spaceId: number, slot: Slot
   }
   const legacy = await historicalOccupations(store, [spaceId], start.toISOString(), end.toISOString());
   for (const row of legacy) {
-    if (!slotsOverlap(slot, row, own, policy ?? undefined)) continue;
+    if (!slotsOverlap(slot, row, own, own)) continue;
     found.push({ id: row.id, type: "legacy", start: row.start, end: row.end, label: row.fullDay ? "une réservation historique (journée entière, horaire inconnu)" : "une réservation historique",
       marginOnly: !slotsOverlap(slot, row), before: own.before, after: own.after, fullDay: row.fullDay });
   }

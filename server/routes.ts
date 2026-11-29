@@ -13,6 +13,7 @@ import { SITE_URL } from "@shared/seo";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
 import { registerPlanningRoutes } from "./planning/routes";
+import { cancelForfaitSlot, recordDebit } from "./planning/credit";
 import { traceLegacyCancel } from "./planning/actions";
 import { registerReviewRoutes } from "./reviews/routes";
 import { issueConversion, registerMeasurement } from "./measurement";
@@ -489,15 +490,17 @@ export async function registerRoutes(
         status: "confirmed",
         notes: notes ? String(notes) : null,
       });
+      await recordDebit(slot, req.session.userId!); // D7 : débit tracé à la réservation
       res.json(slot);
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.delete("/api/forfait-slots/:id", requireAuth, async (req: any, res) => {
     try {
-      await storage.cancelForfaitSlot(Number(req.params.id), req.session.userId!);
-      res.json({ success: true });
-    } catch (e: any) { res.status(e.message === "Non autorisé" ? 403 : 500).json({ message: e.message }); }
+      // D7 : annulation + restitution du crédit débité, une seule fois, tracée.
+      const result = await cancelForfaitSlot(Number(req.params.id), { client: req.session.userId! });
+      res.json({ success: true, restored: result.restored, unchanged: result.unchanged });
+    } catch (e: any) { res.status(e instanceof SupportError ? e.status : 500).json({ message: e.message }); }
   });
 
   app.get("/api/admin/planning", requireAdmin, async (req, res) => {

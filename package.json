@@ -19,6 +19,7 @@
     "db:agenda": "tsx script/sync-support-dev.ts agenda",
     "db:review": "tsx script/sync-support-dev.ts review",
     "db:planning": "tsx script/sync-support-dev.ts planning",
+    "db:credit": "tsx script/sync-support-dev.ts credit",
     "planning:check": "bash script/verify-support-isolated.sh --planning"
   },
   "dependencies": {

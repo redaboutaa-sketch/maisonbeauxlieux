@@ -5,6 +5,7 @@ import { createServer } from "http";
 import { ONLINE_PAYMENTS_ENABLED } from "../shared/payment-policy";
 import { registerSeoRoutes } from "./seo";
 import { startSupportMail } from "./support/mail";
+import { startProposalDeadlines } from "./planning/deadlines";
 
 const app = express();
 const httpServer = createServer(app);
@@ -75,6 +76,7 @@ async function initStripe() {
 (async () => {
   await registerRoutes(httpServer, app);
   startSupportMail();
+  startProposalDeadlines(); // inactif sauf PLANNING_PROPOSAL_DEADLINES=enabled (préproduction)
   registerSeoRoutes(app);
   app.use("/api", (_req, res) => {
     res.status(404).set("X-Robots-Tag", "noindex").json({ message: "Route API non trouvée" });

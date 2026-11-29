@@ -4,19 +4,23 @@ import { db } from "../db";
 import { SupportError, type Actor, type TeamRole, type Tx } from "../support/service";
 
 /**
- * Autorisations métier soumises à validation de la direction. Absentes ou désactivées = comportement restrictif.
- * D5 : l'accueil confirme une location conforme aux règles et au prix catalogue.
- * D3 : direction et responsable planning confirment un montant différent avec un accord client daté et tracé.
+ * Décisions de la direction (29/11/2026) :
+ * D3 validée : direction et responsable planning appliquent un montant différent du tarif catalogue, avec motif interne,
+ *    accord daté du client et canal ; activée par défaut (une ligne explicite « désactivée » la suspend, motif à l'appui).
+ * D5 refusée : l'accueil ne confirme jamais directement une réservation (aucun réglage ne le permet).
  */
 export const settingKeys = {
-  accueilConfirmCatalog: "accueil_confirm_catalog",
   priceExceptionAgreement: "price_exception_agreement",
 } as const;
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
+export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true };
 export const settingLabels: Record<SettingKey, string> = {
-  accueil_confirm_catalog: "D5 · L’accueil peut confirmer une location conforme aux règles, au prix catalogue",
-  price_exception_agreement: "D3 · Direction et responsable planning peuvent confirmer un montant différent avec l’accord daté du client",
+  price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
 };
+/** Décisions arrêtées, affichées en lecture seule. */
+export const fixedDecisions = [
+  { key: "D5", label: "D5 (décidée) · L’accueil ne confirme pas directement une réservation : il prépare la demande et propose un créneau ; la confirmation revient au responsable planning, à la direction ou au client par le parcours du site." },
+] as const;
 
 export type Permissions = {
   role: TeamRole;
@@ -29,11 +33,11 @@ export type Permissions = {
 
 export async function readSettings(store: typeof db | Tx = db) {
   const rows = await store.select().from(planningSettings).where(inArray(planningSettings.key, Object.values(settingKeys)));
-  const enabled = (key: SettingKey) => rows.some(row => row.key === key && row.enabled);
-  return { accueilConfirmCatalog: enabled(settingKeys.accueilConfirmCatalog), priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rows };
+  const enabled = (key: SettingKey) => rows.find(row => row.key === key)?.enabled ?? settingDefaults[key];
+  return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rows };
 }
 
-export function permissionsOf(actor: Actor, settings: { accueilConfirmCatalog: boolean; priceExceptionAgreement: boolean }): Permissions {
+export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement: boolean }): Permissions {
   const role: TeamRole = actor.role ?? (actor.mode === "admin" ? "direction" : "agent");
   const lead = role === "direction" || role === "planning";
   // « agent » : ancien périmètre conservé (fils attribués, décisions sur ces fils, pas de planning).
@@ -44,7 +48,8 @@ export function permissionsOf(actor: Actor, settings: { accueilConfirmCatalog: b
     fullNames: lead || legacyAgent,
     amounts: lead || legacyAgent,
     allThreads: role !== "agent",
-    confirm: lead || legacyAgent ? "always" : settings.accueilConfirmCatalog ? "catalog" : "never",
+    // D5 : l'accueil ne confirme jamais ; l'ancien périmètre « agent » (fils attribués) est conservé tel quel.
+    confirm: lead || legacyAgent ? "always" : "never",
     propose: true, refuse: true,
     moveNow: lead, proposeMove: role !== "agent", cancelConfirmed: lead || legacyAgent,
     manualPrice: lead || legacyAgent, priceException: lead && settings.priceExceptionAgreement,

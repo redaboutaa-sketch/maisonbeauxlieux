@@ -45,11 +45,17 @@ export const sessionInput = z.object({
   priceOverride: money.nullable(), overrideReason: z.string().trim().max(400).optional(),
   scheduleReason: z.string().trim().max(400).optional(),
 }).strict();
+/**
+ * Règles d'un espace. Une valeur absente (null) reste « à compléter » : elle n'est jamais lue comme zéro ni comme
+ * une autorisation (disponibilité « à confirmer », confirmation directe soumise à dérogation motivée).
+ * appointmentDays : jours « sur rendez-vous » (D1 : dimanche) — jamais réservables automatiquement.
+ */
 export const scheduleInput = z.object({
   capacity: z.number().int().min(1).max(200).nullable(),
-  before: minutes, after: minutes, lead: minutes,
+  before: minutes.nullable(), after: minutes.nullable(), lead: minutes.nullable(),
   openings: z.array(z.object({ day: z.number().int().min(0).max(6), start: hhmm, end: hhmm })).max(42)
     .refine(rows => rows.every(row => row.start < row.end), "Les plages sont bornées sur une journée."),
+  appointmentDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
   rates: z.array(z.object({
     formula: z.enum(keys(formulas)), min: z.number().int().min(1).max(1440), max: z.number().int().min(1).max(1440),
   }).refine(v => v.min <= v.max, "Bornes de durée invalides.")).max(3)
@@ -58,6 +64,19 @@ export const scheduleInput = z.object({
 }).strict();
 export const trainingQuoteInput = trainingForm.pick({ trainingId: true, sessionId: true, variant: true });
 export type Schedule = z.infer<typeof scheduleInput>;
+export const scheduleGapLabels = { openings: "plages d’ouverture", capacity: "capacité", margins: "marges de préparation et de nettoyage", lead: "délai minimum", rates: "durées autorisées des formules" } as const;
+/** Paramètres encore à renseigner (aucun n'est remplacé par une valeur par défaut). */
+export function scheduleGaps(policy: Schedule | null | undefined): (keyof typeof scheduleGapLabels)[] {
+  if (!policy) return ["openings", "capacity", "margins", "lead", "rates"];
+  return [
+    !policy.openings.length && !policy.appointmentDays?.length && "openings",
+    policy.capacity == null && "capacity",
+    (policy.before == null || policy.after == null) && "margins",
+    policy.lead == null && "lead",
+    !policy.rates.length && "rates",
+  ].filter(Boolean) as (keyof typeof scheduleGapLabels)[];
+}
+export const margins = (policy: Schedule | null | undefined) => ({ before: policy?.before ?? 0, after: policy?.after ?? 0 });
 export type SlotInput = z.infer<typeof slotInput>;
 export type Slot = { start: string; end: string };
 export type PublicSession = {
