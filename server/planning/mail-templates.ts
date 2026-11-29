@@ -20,11 +20,11 @@ export function proposalMail(kind: ProposalMailKind, move: boolean, expiresAt: D
   };
   if (!move) return {
     subject: "Votre proposition de créneau a expiré",
-    body: `Référence : ${reference}\n\nLa proposition de créneau faite pour votre demande est arrivée à échéance le ${until} sans réponse. Elle ne peut plus être acceptée.\n\nVotre demande reste ouverte : elle repasse en étude et l’équipe revient vers vous avec une nouvelle proposition.\n\nPour suivre le dossier : ${account}`,
+    body: `Référence : ${reference}\n\nLa proposition de créneau faite pour votre demande est arrivée à échéance le ${until} (heure de Paris) sans réponse. Elle ne peut plus être acceptée.\n\nVotre demande reste ouverte : elle repasse en étude et l’équipe revient vers vous avec une nouvelle proposition.\n\nPour suivre le dossier : ${account}`,
   };
   return {
     subject: "Proposition de déplacement expirée : votre réservation est maintenue",
-    body: `Référence : ${reference}\n\nLa proposition de déplacement de votre réservation est arrivée à échéance le ${until} sans réponse. Elle ne peut plus être acceptée.\n\nVotre réservation actuelle est conservée, sans aucun changement de date, d’horaire ni d’espace.\n\nPour suivre le dossier : ${account}`,
+    body: `Référence : ${reference}\n\nLa proposition de déplacement de votre réservation est arrivée à échéance le ${until} (heure de Paris) sans réponse. Elle ne peut plus être acceptée.\n\nVotre réservation actuelle est conservée, sans aucun changement de date, d’horaire ni d’espace.\n\nPour suivre le dossier : ${account}`,
   };
 }
 

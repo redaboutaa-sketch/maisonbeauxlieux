@@ -525,7 +525,7 @@ try {
   assert.ok(remindInitial && expireInitial && expireMove, "Modèles dédiés envoyés (rappel initial, expiration initiale, expiration de déplacement)");
   assert.equal(mailFor("relance@example.invalid", /Rappel|expiré/).length, 2, "Un seul rappel et une seule expiration");
   assert.match(remindInitial.text, /valable jusqu’au .+ \(heure de Paris\)/);
-  assert.match(expireInitial.text, /repasse en étude/);
+  assert.match(expireInitial.text, /repasse en étude/); assert.match(expireMove.text, /échéance le .+ \(heure de Paris\)/);
   assert.match(expireMove.text, /réservation actuelle est conservée/);
   assert.doesNotMatch(`${expireMove.subject}\n${expireMove.text}`, /annul/i, "Expiration d’un déplacement : aucune annonce d’annulation");
   const remindMove = proposalMail("reminder", true, plus(e2.at, 72), "REF-TEST", "https://fixture.example/mon-compte");
