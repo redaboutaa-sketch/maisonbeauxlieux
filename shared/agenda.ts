@@ -47,7 +47,7 @@ export const sessionInput = z.object({
 }).strict();
 /**
  * Règles d'un espace. Une valeur absente (null) reste « à compléter » : elle n'est jamais lue comme zéro ni comme
- * une autorisation (disponibilité « à confirmer », confirmation directe soumise à dérogation motivée).
+ * une autorisation (disponibilité « à confirmer », confirmation et proposition refusées tant qu’elles manquent).
  * appointmentDays : jours « sur rendez-vous » (D1 : dimanche) — jamais réservables automatiquement.
  */
 export const scheduleInput = z.object({

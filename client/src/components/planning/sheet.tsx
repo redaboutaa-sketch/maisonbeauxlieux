@@ -56,17 +56,26 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
   const [price, setPrice] = useState("");
   const [priceReason, setPriceReason] = useState("");
   const [scheduleReason, setScheduleReason] = useState("");
+  const [appointmentNote, setAppointmentNote] = useState("");
   const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
   const withPrice = p.priceException && price !== "";
+  const rules = d.kind === "rental" ? d.rules : null;
+  const derogation = Boolean(rules?.derogation && p.manualPrice && rules && ["incomplete", "outside"].includes(rules.state));
+  const blocked = Boolean(rules && ["incomplete", "outside", "lead", "past"].includes(rules.state) && !derogation);
   const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
     status: "confirmed", key, version: d.version,
-    ...(price && { price, priceReason }), ...(scheduleReason && { scheduleReason }), ...(withPrice && { agreement }),
+    ...(price && { price, priceReason }), ...(derogation && scheduleReason && { scheduleReason }), ...(appointmentNote && { appointmentNote }), ...(withPrice && { agreement }),
   }), () => done("Réservation confirmée : elle apparaît dans le planning."));
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     {d.kind === "rental" && d.current && <p className="text-sm">Créneau : <strong>{slotText(d.current)}</strong> · {fiche.thread.spaceName}</p>}
+    {rules?.state === "incomplete" && <p className="pl-alert" data-testid="rules-blocked">Règles de l’espace à compléter ({rules.gaps.join(", ")}) : confirmation impossible. Un motif ne remplace pas ces règles ; {fiche.permissions.rules ? "renseignez-les dans « Règles des espaces »" : "le responsable planning doit d’abord les renseigner"}.</p>}
+    {rules?.state === "outside" && <p className="pl-alert" data-testid="rules-blocked">Créneau hors des plages d’ouverture : proposez un autre créneau au client.</p>}
+    {rules?.state === "lead" && <p className="pl-alert" data-testid="rules-blocked">Délai minimum de réservation non respecté : proposez un autre créneau.</p>}
+    {rules?.state === "past" && <p className="pl-alert" data-testid="rules-blocked">Créneau passé : proposez un autre créneau.</p>}
+    {rules?.state === "appointment" && <Field id="c-appointment" label="Jour sur rendez-vous : rendez-vous convenu avec le client (date, canal) *"><input id="c-appointment" required minLength={4} value={appointmentNote} onChange={e => setAppointmentNote(e.target.value)} maxLength={400} placeholder="ex. convenu par téléphone le 28/11" /></Field>}
     {p.amounts && <p className="text-sm">Montant de la demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"}</p>}
-    {p.manualPrice && d.kind === "rental" && <>
-      <Field id="c-schedule" label="Dérogation d’ouverture ou validation de capacité (interne, si règles absentes)"><input id="c-schedule" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} /></Field>
+    {p.manualPrice && d.kind === "rental" && !blocked && <>
+      {derogation && <Field id="c-schedule" label="Dérogation aux règles (activée par la direction) : motif interne *"><input id="c-schedule" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} /></Field>}
       {p.priceException && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Montant différent avec accord du client (D3)</legend>
         <Field id="c-price" label="Montant validé (EUR)"><input id="c-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
         {price && <>
@@ -81,7 +90,7 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
       </fieldset>}
     </>}
     <Err error={action.error} />
-    <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending}>{action.isPending ? "Confirmation…" : "Confirmer la réservation"}</button>
+    <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending || blocked}>{action.isPending ? "Confirmation…" : "Confirmer la réservation"}</button>
   </form>;
 }
 
@@ -93,9 +102,11 @@ function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
   const [internal, setInternal] = useState("");
   const [price, setPrice] = useState("");
   const [priceReason, setPriceReason] = useState("");
+  const [appointmentNote, setAppointmentNote] = useState("");
+  const sunday = slot.start ? new Date(`${slot.start.slice(0, 10)}T12:00:00Z`).getUTCDay() === 0 : false;
   const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
     status: "proposed", key, version: d.version, proposal: slot, reason: message, ...(internal && { internalReason: internal }),
-    ...(price && { price, priceReason }),
+    ...(price && { price, priceReason }), ...(sunday && appointmentNote && { appointmentNote }),
   }), (r: { unchanged?: boolean }) => done(r?.unchanged ? "Proposition identique déjà envoyée : aucun nouvel envoi." : "Proposition envoyée : elle apparaît en pointillés et ne bloque pas la salle."));
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     <p className="pl-note">Une proposition ne bloque pas la salle. Si le créneau est pris avant l’acceptation, le dossier repasse « En étude » et une alerte apparaît.</p>
@@ -103,6 +114,7 @@ function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
       <Field id="p-start" label="Début (heure de Paris)"><input id="p-start" type="datetime-local" required value={slot.start} onChange={e => setSlot({ ...slot, start: e.target.value })} /></Field>
       <Field id="p-end" label="Fin"><input id="p-end" type="datetime-local" required value={slot.end} onChange={e => setSlot({ ...slot, end: e.target.value })} /></Field>
     </div>
+    {sunday && <Field id="p-appointment" label="Dimanche sur rendez-vous : rendez-vous convenu avec le client (date, canal) *"><input id="p-appointment" required minLength={4} value={appointmentNote} onChange={e => setAppointmentNote(e.target.value)} maxLength={400} /></Field>}
     {p.manualPrice && <div className="grid gap-2 sm:grid-cols-2">
       <Field id="p-price" label="Montant (EUR), s’il diffère ou manque"><input id="p-price" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
       <Field id="p-price-reason" label="Motif du montant (interne)"><input id="p-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} /></Field>
@@ -158,6 +170,7 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
   const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
   const [message, setMessage] = useState("Votre réservation est déplacée au créneau indiqué. Merci de votre compréhension.");
   const [internal, setInternal] = useState("");
+  const [appointmentNote, setAppointmentNote] = useState("");
   const end = useMemo(() => {
     const [h, m] = start.split(":").map(Number);
     const total = h * 60 + m + Number(duration || 0);
@@ -168,7 +181,7 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
     queryFn: () => supportApi(`${T}/dossiers/${fiche.thread.id}/move/preview`, "POST", body) });
   const run = (mode: "now" | "propose") => (key: string) => supportApi(`${T}/dossiers/${fiche.thread.id}/move`, "POST", {
     ...body, mode, key, version: d.version, clientMessage: mode === "propose" ? message.replace("est déplacée au", "pourrait être déplacée au") : message,
-    ...(internal && { internalReason: internal }), ...(mode === "now" && { agreement }) });
+    ...(internal && { internalReason: internal }), ...(mode === "now" && { agreement }), ...(appointmentNote && pv?.availability === "appointment" && { appointmentNote }) });
   const now = useDecision(run("now"), () => done("Déplacement effectué : l’ancien créneau est libéré, le nouveau est réservé."));
   const propose = useDecision(run("propose"), () => done("Déplacement proposé : la réservation actuelle reste réservée, le nouveau créneau apparaît en pointillés."));
   const pv = preview.data;
@@ -194,8 +207,11 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
     <div aria-live="polite" className="space-y-2">
       {preview.isFetching && <p className="text-sm" role="status">Vérification de la disponibilité…</p>}
       {pv && pv.availability === "checked" && <p className="pl-success">Disponible · capacité validée {pv.capacity} personne(s), {pv.guests} prévue(s).</p>}
-      {pv && pv.availability === "unknown" && <p className="pl-note">Règles à compléter pour cet espace{pv.gaps?.length ? ` (${pv.gaps.join(", ")})` : ""} : disponibilité non vérifiable. {p.manualPrice ? "Une dérogation motivée sera demandée." : "Transmettez au responsable planning."}</p>}
-      {pv && pv.availability === "appointment" && <p className="pl-note">Jour sur rendez-vous : jamais réservé automatiquement. {p.manualPrice ? "Confirmez ce rendez-vous validé avec une dérogation motivée, ou proposez-le au client." : "Proposez le créneau ; la confirmation relève du responsable planning ou du client."}</p>}
+      {pv && pv.rulesMissing && <p className="pl-alert" data-testid="rules-blocked">Règles de cet espace à compléter{pv.gaps?.length ? ` (${pv.gaps.join(", ")})` : ""} : déplacement impossible vers cet espace tant qu’elles ne sont pas renseignées. Un motif ne les remplace pas.</p>}
+      {pv && pv.availability === "appointment" && !pv.rulesMissing && <>
+        <p className="pl-note">Jour sur rendez-vous : jamais réservé automatiquement. Indiquez le rendez-vous convenu avec le client.</p>
+        <Field id="m-appointment" label="Rendez-vous convenu (date, canal) *"><input id="m-appointment" value={appointmentNote} onChange={e => setAppointmentNote(e.target.value)} maxLength={400} /></Field>
+      </>}
       {pv && pv.availability === "outside" && <p className="pl-note">Hors des plages d’ouverture validées.</p>}
       {pv?.conflicts.map(c => <p key={c.explanation} className="pl-alert"><AlertTriangle aria-hidden className="mr-1 inline h-4 w-4" />{c.explanation} Le créneau actuel reste intact.</p>)}
       {pv?.blocker && !pv.conflicts.length && <p className="pl-alert">{pv.blocker}</p>}

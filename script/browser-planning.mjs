@@ -337,6 +337,18 @@ try {
   const moved = await p.locator('.pl-dayview .pl-entry[data-kind="rental"]').filter({ hasText: "Chloé" }).count();
   check(moved === 1, "R9 · Acceptation depuis la session cliente (navigateur distinct) : la réservation passe au nouveau créneau");
 
+  // ——— Règles incomplètes : confirmation bloquée, aucun champ de motif proposé (dérogation non validée) ———
+  await p.goto(`${base}/admin?fiche=t:${demo.threads.ines}`);
+  await sheet(p).getByRole("button", { name: "Confirmer", exact: true }).click();
+  const blockedNote = sheet(p).locator('[data-testid="rules-blocked"]');
+  await blockedNote.waitFor();
+  check(/Règles de l’espace à compléter .*Un motif ne remplace pas/.test(await blockedNote.innerText()) && await sheet(p).getByRole("button", { name: "Confirmer la réservation" }).isDisabled()
+    && await sheet(p).locator("#c-schedule").count() === 0, "Dérogation · Espace aux règles incomplètes : confirmation bloquée, paramètres manquants nommés, aucun champ « motif » proposé");
+  const forced = await planner.ctx.request.patch(`${base}/api/team/agenda/dossiers/${demo.threads.ines}`, { data: { status: "confirmed", scheduleReason: "Motif de contournement" }, headers: { "X-Site-Request": "1" } });
+  check(forced.status() === 409, `Dérogation · Envoi direct avec un motif refusé par le serveur (${forced.status()})`);
+  await snap(p, "regles-incompletes-bloque");
+  await p.keyboard.press("Escape");
+
   // ——— Accueil : pas d'annulation ni de « Déplacer maintenant », montants masqués ———
   const desk = await session("accueil");
   const d = desk.page;
@@ -380,6 +392,18 @@ try {
   const rulesBox = await m.locator('[data-testid="missing-rules"]').boundingBox();
   check(Math.max(...kpiHeights) <= 64 && (!rulesBox || rulesBox.height <= 64), `Mobile : indicateurs compacts (${kpiHeights.join("/")} px) et avertissement des règles replié (${rulesBox ? Math.round(rulesBox.height) : 0} px)`);
   check(/Arrivées aujourd’hui/.test(await m.locator(".pl-kpi").first().getAttribute("aria-label") ?? ""), "Mobile : détail des indicateurs conservé dans le libellé accessible");
+  // Semaine en cours : la liste commence aujourd'hui ; les jours passés restent consultables (repliés).
+  const firstDay = await m.locator(".pl-list > section").first().getAttribute("data-day");
+  const pastCount = await m.locator('[data-testid="mobile-past"] section').count();
+  const weekday = (new Date(`${mobileOverview.today}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const pastOpen = await m.locator('[data-testid="mobile-past"]').getAttribute("open");
+  check(firstDay === mobileOverview.today && pastCount === weekday && pastOpen === null,
+    `Mobile · semaine : premier jour affiché = aujourd’hui (${firstDay}), ${pastCount} jour(s) passé(s) repliés`);
+  if (weekday > 0) {
+    await m.locator('[data-testid="mobile-past"] summary').click();
+    check(await m.locator('[data-testid="mobile-past"] section').first().isVisible(), "Mobile · jours passés consultables d’un geste");
+    await m.locator('[data-testid="mobile-past"] summary').click();
+  }
   await snap(m, "mobile-390");
   await nextCard.click();
   await sheet(m).waitFor();

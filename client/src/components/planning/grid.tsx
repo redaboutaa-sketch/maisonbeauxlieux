@@ -122,18 +122,33 @@ export function MonthView({ data, onDay }: { data: Month; onDay: (day: string) =
 
 export function MobileList({ data, open, from }: { data: Board; open: Open; from: string }) {
   const name = (day: string) => day === data.today ? "Aujourd’hui" : day === addDays(data.today, 1) ? "Demain" : longDay(day);
+  const itemsOf = (day: string) => data.entries.filter(e => overlapsDay(e, day));
+  const section = (day: string) => {
+    const items = itemsOf(day);
+    return <section key={day} aria-label={name(day)} data-day={day}>
+      {data.days.length > 1 && <h3 className="pl-h2 mb-1">{name(day)}</h3>}
+      {items.length === 0 ? <p className="text-sm text-[color:var(--pl-muted)]">Aucune occupation.</p>
+        : <ul className="space-y-1">{items.map(e => <li key={e.id + day}>
+          <span className="text-xs text-[color:var(--pl-muted)]">{data.rooms.find(r => r.id === e.spaceId)?.name}</span>
+          <EntryCard entry={e} open={open} />
+        </li>)}</ul>}
+    </section>;
+  };
+  // Semaine en cours : la liste commence à aujourd'hui (ou à la prochaine activité si la journée est vide) ;
+  // les jours précédents restent consultables, repliés en tête de liste.
+  const days = data.days.map(d => d.date);
+  const upcoming = days.filter(d => d >= data.today);
+  const nextBusy = upcoming.find(d => itemsOf(d).length > 0);
+  const start = data.days.length > 1 && upcoming.length && upcoming.length < days.length ? data.today : null;
+  if (!start) return <div className="pl-list space-y-3">{days.map(section)}{from && null}</div>;
+  const before = days.filter(d => d < start);
+  const jump = () => document.querySelector(`.pl-list [data-day="${nextBusy}"]`)?.scrollIntoView({ block: "start" });
   return <div className="pl-list space-y-3">
-    {data.days.map(d => {
-      const items = data.entries.filter(e => overlapsDay(e, d.date));
-      return <section key={d.date} aria-label={name(d.date)}>
-        {data.days.length > 1 && <h3 className="pl-h2 mb-1">{name(d.date)}</h3>}
-        {items.length === 0 ? <p className="text-sm text-[color:var(--pl-muted)]">Aucune occupation.</p>
-          : <ul className="space-y-1">{items.map(e => <li key={e.id + d.date}>
-            <span className="text-xs text-[color:var(--pl-muted)]">{data.rooms.find(r => r.id === e.spaceId)?.name}</span>
-            <EntryCard entry={e} open={open} />
-          </li>)}</ul>}
-      </section>;
-    })}
-    {from && null}
+    <details className="pl-past" data-testid="mobile-past">
+      <summary>Jours passés de la semaine ({before.length})</summary>
+      <div className="mt-2 space-y-3">{before.map(section)}</div>
+    </details>
+    {!itemsOf(start).length && nextBusy && <p className="text-sm" data-testid="mobile-next">Aujourd’hui : aucune occupation. <button type="button" className="pl-link" onClick={jump}>Prochaine activité : {name(nextBusy)}</button></p>}
+    {days.filter(d => d >= start).map(section)}
   </div>;
 }

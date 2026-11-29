@@ -49,48 +49,77 @@ Un rôle est accordé nommément (Plus › Équipe et accès) à un compte exist
 
 | Décision | Appliqué | Reste désactivé ou à trancher |
 |---|---|---|
-| **D1** Ouverture lun.–sam. 09:00–20:00, dimanche sur rendez-vous | Règles d’espace : plages + « jours sur rendez-vous ». Planning : « Ouverture : 09:00–20:00 », « Sur rendez-vous » le dimanche. Le dimanche, une demande est reçue mais jamais réservable automatiquement (disponibilité « à confirmer ») ; l’équipe propose un créneau validé ou confirme avec une dérogation motivée. Fermetures, blocages et réservations inchangés. | Capacité, marges, délai minimum et durées des formules : non fournis. Champ vide = « à compléter » (jamais zéro) : disponibilité « à confirmer », pas de plage « libre » proposée, confirmation directe soumise à dérogation. |
+| **D1** Ouverture lun.–sam. 09:00–20:00, dimanche sur rendez-vous (**validée**) | Règles d’espace : plages + « jours sur rendez-vous ». Planning : « Ouverture : 09:00–20:00 », « Sur rendez-vous » le dimanche. Le dimanche, une demande est reçue mais jamais réservée automatiquement ; l’équipe confirme ou propose un **rendez-vous convenu** (note obligatoire : date, canal), tracé dans l’historique. Fermetures, blocages et réservations inchangés. | Capacité, marges, délai minimum et durées des formules : non fournis (tableau ci-dessous). |
 | **D3** Montant différent | Direction et responsable planning, côté serveur : montant catalogue et montant convenu enregistrés séparément, motif interne, accord daté et canal, auteur et date (historique). Accueil : refus (403), montants masqués. Aucun paiement, remboursement ni appel Stripe. | — |
 | **D5** Pas de confirmation par l’accueil | Réglage supprimé ; l’accueil prépare, prend en charge et propose. Droits de la direction et du planning inchangés. | — |
-| **D4** Proposition valable 72 h | Rappel à 48 h, expiration à 72 h depuis l’événement qui a émis la proposition (un renvoi identique n’en crée pas). Initiale → « En étude » ; déplacement → réservation actuelle conservée ; acceptation après échéance refusée ; trace dans l’historique ; e-mails par la file (clé unique). | Minuteur actif **uniquement** si `PLANNING_PROPOSAL_DEADLINES=enabled` (préproduction). Aucun minuteur en production. Texte des e-mails : modèle générique « votre demande a évolué ». |
-| **D6** Offres de forfaits maintenues | Constat ci-dessous ; aucune conversion, aucun recalcul de solde. | Ajustement quand la durée change : à trancher, aucun automatisme. |
-| **D7** Restitution du crédit | Annulation d’un créneau de forfait (client ou équipe) : restitution du crédit effectivement débité, une seule fois (verrou + index unique), aucune si aucun débit actif, trace débit / annulation / restitution dans `credit_movements`. Déplacement à durée identique : aucun mouvement. | Aucun déplacement de créneau de forfait n’est proposé dans l’interface (inchangé). |
+| **D4** Proposition valable 72 h | Rappel à 48 h, expiration à 72 h depuis l’événement qui a émis la proposition (un renvoi identique n’en crée pas). Initiale → « En étude » ; déplacement → réservation actuelle conservée ; acceptation après échéance refusée ; trace dans l’historique ; e-mails par la file (clé unique), **modèles dédiés** (ci-dessous). | Minuteur actif **uniquement** si `PLANNING_PROPOSAL_DEADLINES=enabled` (préproduction). Aucun minuteur en production. |
+| **D6** Offres de forfaits maintenues | Constat ci-dessous ; aucune conversion, aucun recalcul de solde, aucune expiration. | Ajustement quand la durée change ; validité de 12 mois ; rattachement au planning. |
+| **D7** Restitution du crédit | Annulation d’un créneau de forfait (client ou équipe) : le créneau sort du solde (restitution), une seule fois, tracée dans `credit_movements` ; rien si aucun débit actif. | Annulation d’un créneau déjà passé : à trancher (voir Forfaits). |
+
+### Règles incomplètes et dérogation (autorisations actuelles)
+
+Une **dérogation générale** (confirmer sur simple motif un créneau hors des plages d’ouverture, ou dans un espace aux règles incomplètes) **n’a pas été validée**. Elle est désactivée : le réglage « Dérogation (non validée, désactivée) » vaut « non » par défaut et seule la direction peut le modifier, motif à l’appui (trace dans `planning_settings`).
+
+| Situation du créneau | Confirmer · proposer · déplacer | Qui | Ce qui est exigé |
+|---|---|---|---|
+| Règles complètes, dans les plages | Oui | Planning, direction ; l’accueil propose seulement (D5) | Contrôles habituels (conflits, marges, capacité, tarif) |
+| **Dimanche sur rendez-vous** (D1, validé), règles complètes | Oui, jamais automatiquement | Planning, direction ; l’accueil propose | Note « rendez-vous convenu avec le client » (date, canal), tracée ; un motif de dérogation ne la remplace pas |
+| Règles incomplètes (capacité, marges, délai ou durées manquants) | **Non** | Personne, direction comprise | Renseigner les règles de l’espace. Un motif est refusé (409) ; la fiche affiche les paramètres manquants et désactive « Confirmer » |
+| Hors des plages d’ouverture | **Non** | Personne | Proposer un autre créneau |
+| Dérogation réactivée par la direction (non validée) | Oui, sur motif interne | Planning, direction ; jamais l’accueil | Motif tracé |
+
+Contrôle côté serveur pour toutes les voies : fiche du planning, ancienne fiche de dossier, déplacement, acceptation d’une proposition par le client. Séparément, la **création d’une session de formation** dans une salle sans plages validées accepte encore un « motif de dérogation de plage » (direction, inchangé) : à confirmer avec la direction.
 
 ### Qui confirme quoi (parcours actuel)
 
 | Étape | Qui |
 |---|---|
 | Dépôt d’une demande (site, téléphone, accueil) | Client sur le site ; accueil, planning ou direction pour une saisie |
-| Prise en charge, réponse, proposition de créneau | Accueil, planning, direction |
-| Confirmation directe d’une demande | Responsable planning ou direction (règles respectées, sinon dérogation motivée) |
+| Prise en charge, réponse, proposition de créneau | Accueil, planning, direction (règles de l’espace complètes) |
+| Confirmation directe d’une demande | Responsable planning ou direction, règles complètes ; dimanche avec rendez-vous convenu |
 | Acceptation d’une proposition (créneau ou déplacement) | Le client, depuis son espace sur le site, dans les 72 h |
 | Déplacer maintenant (accord client daté) | Responsable planning ou direction |
 | Annulation d’une réservation confirmée | Responsable planning ou direction ; le client pour ses créneaux de forfait |
 
-### D6 · Offres de forfaits existantes (constat)
+### D4 · Modèles d’e-mail dédiés
 
-| Offre | Unité | Débit | Ajustement si la durée change |
-|---|---|---|---|
-| Forfait 10 h, 30 h, 60 h, 90 h (`FORFAIT_HOURS`) | Heures (explicite) | À la réservation : un créneau confirmé est décompté dès sa création (explicite dans le calcul du solde) | **À trancher** : aucune règle ; automatisme inactif |
+Aucune donnée personnelle ni détail de créneau dans l’e-mail : référence, échéance (heure de Paris) et lien vers Mon compte.
 
-Points relevés, non modifiés : la durée débitée est saisie avec le créneau (heures entières), pas recalculée depuis l’horaire ; la validité de 12 mois affichée sur la page Tarifs n’est pas appliquée ; la création de créneaux en ligne est désactivée (paiements en ligne inactifs). En production : 2 forfaits, tous deux annulés, aucun forfait actif.
+| Cas | Objet | Message clé |
+|---|---|---|
+| Rappel 48 h · proposition initiale | « Rappel : une proposition de créneau attend votre réponse » | Valable jusqu’au … ; sans réponse, la demande repassera en étude |
+| Rappel 48 h · déplacement | « Rappel : une proposition de déplacement attend votre réponse » | La réservation actuelle reste confirmée ; sans réponse, elle sera simplement conservée |
+| Expiration 72 h · proposition initiale | « Votre proposition de créneau a expiré » | La demande reste ouverte et repasse en étude |
+| Expiration 72 h · déplacement | « Proposition de déplacement expirée : votre réservation est maintenue » | Réservation actuelle conservée, sans changement ; **aucune mention d’annulation** |
+
+### Forfaits : périmètre actuel (D6/D7)
+
+| Sujet | État |
+|---|---|
+| Offres | Forfaits 10, 30, 60 et 90 h (`FORFAIT_HOURS`), unité : heures. Achat en ligne indisponible (paiements désactivés). |
+| Solde affiché au client | Mon compte › Forfaits (`/api/forfaits`) : crédit de l’offre − heures des créneaux **confirmés**. C’est le seul solde utilisé par le site ; le registre du planning lit le même chiffre. |
+| Débit | À la réservation d’un créneau (heures entières saisies avec le créneau, non recalculées depuis l’horaire). Création de créneaux en ligne désactivée (503) tant que les paiements sont inactifs. |
+| Annulation et restitution (D7) | Client (Mon compte) ou planning/direction (fiche du créneau, motif obligatoire). Le créneau passe « annulé » et sort du solde : c’est la restitution, tracée une fois dans `credit_movements`. Une nouvelle annulation, un créneau déjà annulé auparavant (ancien créneau d’un déplacement, annulation antérieure au registre) ou un forfait annulé ne créditent rien. |
+| Rattachement au nouveau planning | Les créneaux de forfait apparaissent dans le planning (filtre « Historique / forfaits ») et bloquent la salle. Ils ne sont pas rattachés aux demandes et réservations du nouveau modèle ; une réservation du planning ne débite aucun forfait (lot 2, dépend de D6). |
+| Changement de durée | Aucun déplacement ni modification de créneau de forfait. Durée identique : aucun mouvement ; durée différente : **à trancher**, aucun calcul automatique. |
+| Validité 12 mois | Annoncée sur la page Tarifs, **non appliquée** : aucun solde n’expire. Aucune expiration rétroactive ni recalcul sans décision (date de départ, sort des heures restantes, prévenance du client). |
+| Annulation d’un créneau passé | Le client peut encore annuler un créneau dont la date est passée, ce qui le retire du solde (comportement historique, conservé). **À trancher** avant de rouvrir les forfaits. |
+| Production | 2 forfaits, tous deux annulés ; aucun forfait actif. |
 
 ## À fournir par la direction
 
-Espaces réels (6) : Équilibre, Essentiel, Éclat, Signature, Élégance, Prestige. Aucun n’a de règles enregistrées. Pour chacun, dans **Espaces › Règles d’ouverture d’un espace** :
+Horaires D1 validés : lundi–samedi 09:00–20:00, dimanche sur rendez-vous. Espaces réels (6), aucune règle enregistrée à ce jour. Tant qu’une ligne n’est pas complète, l’espace ne peut être ni confirmé ni proposé depuis le planning.
 
-| Paramètre | Valeur connue | À renseigner |
-|---|---|---|
-| Plages d’ouverture | D1 : lun.–sam. 09:00–20:00 | Confirmer qu’elle s’applique à cet espace |
-| Dimanche | D1 : sur rendez-vous | — |
-| Capacité locative (personnes) | Fiche publique : « 1 praticienne + 1 cliente » (Équilibre, Essentiel, Éclat), « + 3 clients » (Signature, Élégance), « + 4 clients » (Prestige) | Valider le nombre retenu |
-| Marges de préparation / nettoyage (min) | — | Oui |
-| Délai minimum de réservation (min) | — | Oui |
-| Bornes de durée des formules (heure, demi-journée, journée) | — | Oui ; les prix restent ceux du catalogue |
+| Espace | Capacité (personnes) | Préparation avant (min) | Nettoyage après (min) | Délai minimum de réservation | Durées autorisées (heure · demi-journée · journée) |
+|---|---|---|---|---|---|
+| Équilibre | À valider (fiche publique : 1 praticienne + 1 cliente) | À fournir | À fournir | À fournir | À fournir |
+| Essentiel | À valider (fiche publique : 1 praticienne + 1 cliente) | À fournir | À fournir | À fournir | À fournir |
+| Éclat | À valider (fiche publique : 1 praticienne + 1 cliente) | À fournir | À fournir | À fournir | À fournir |
+| Signature | À valider (fiche publique : 1 praticienne + 3 clients) | À fournir | À fournir | À fournir | À fournir |
+| Élégance | À valider (fiche publique : 1 praticienne + 3 clients) | À fournir | À fournir | À fournir | À fournir |
+| Prestige | À valider (fiche publique : 1 praticienne + 4 clients) | À fournir | À fournir | À fournir | À fournir |
 
-Formations, dans **Formations › Sessions** : dates et horaires, salle, capacité, lieu, formatrice ou formateur, clôture des demandes, puis publication. Les sessions historiques ne sont pas clôturées en masse.
-
-Décisions encore ouvertes : D6 (ajustement d’un créneau de forfait de durée différente), D7 complémentaire (règles d’annulation tardive : aucune pénalité appliquée), D8/D9 appliquées.
+Saisie : **Espaces › Règles d’ouverture d’un espace** (planning ou direction). Les prix restent ceux du catalogue. Formations, dans **Formations › Sessions** : dates et horaires, salle, capacité, lieu, formatrice ou formateur, clôture des demandes, puis publication.
 
 ## Lot 2 · extensions (non livrées)
 
@@ -98,7 +127,6 @@ Décisions encore ouvertes : D6 (ajustement d’un créneau de forfait de durée
 2. **Exports** CSV (réservations, demandes) : colonnes et destinataires à définir ; masquage des montants respecté.
 3. **Forfaits dans le nouveau modèle** : rattacher les réservations du planning à un forfait (débit/restitution via `credit_movements`). Dépend de D6.
 4. **Indicateurs financiers** (direction) : dépend du suivi d’encaissement.
-5. **Modèles d’e-mail dédiés** au rappel et à l’expiration (aujourd’hui : modèle générique).
 
 ## Vérification
 

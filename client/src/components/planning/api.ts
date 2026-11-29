@@ -56,6 +56,8 @@ export type Fiche = {
     trainingId: number | null; sessionId: string | null; session: null | { id: string; slots: Slot[]; location: string; status: string; capacity: number; title: string };
     version: string; events: FicheEvent[]; amountsHidden?: boolean;
     proposalDeadlines?: { issuedAt: string; remindAt: string; expiresAt: string } | null;
+    /** Règles appliquées au créneau demandé (demande à traiter) : la confirmation exige des règles complètes. */
+    rules?: { state: "checked" | "incomplete" | "appointment" | "outside" | "lead" | "past" | "unknown"; gaps: string[]; derogation: boolean } | null;
   };
   documents: { id: number; name: string; type: string; createdAt: string }[];
   alerts: { id: number; kind: string; message: string; at: string }[];

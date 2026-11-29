@@ -149,6 +149,8 @@ const out = await db.transaction(async tx => {
 
   // Demandes à traiter : location d'Ambre (J+2 10:00–12:00), question sans date, intérêt sans date.
   await rental("ambre", ["Ambre", "Lefèvre"], accounts.ambre.email, a, slot(2, "10:00", "12:00"), "received", { clientId: accounts.ambre.id, ageHours: 20 });
+  // Demande dans l'espace aux règles incomplètes : confirmation et proposition bloquées tant que les règles manquent (un motif ne suffit pas).
+  await rental("ines", ["Inès", "Roux"], "demo-ines@example.test", c, slot(2, "14:00", "16:00"), "received", { ageHours: 10 });
   await thread("question", "question", "Quentin Garnier", "demo-quentin@example.test", "Location un samedi ?", "Bonjour, est-il possible de louer une cabine un samedi matin, et à quel tarif ?", {}, undefined, 30);
   const interest = await thread("interest", "training_date_interest", "Iris Moreau", "demo-iris@example.test", `Intérêt pour les prochaines dates · ${training.title}`, "Quelles sont les prochaines dates ?", { trainingId: training.id, label: training.title }, undefined, 50);
   await tx.insert(S.agendaDossiers).values({ threadId: interest, kind: "interest", trainingId: training.id, status: "received", snapshot: quote(training.title, null, "390.00", "interest"), funding: "personal", fundingStatus: "pending", form: { situation: "professional", organisation: null } });
@@ -166,6 +168,15 @@ const out = await db.transaction(async tx => {
   // D4 : une proposition émise il y a 50 h (rappel dû) et une autre il y a 74 h (expiration due), traitées par le minuteur de préproduction.
   await rental("relance", ["Gaspard", "Roy"], "demo-gaspard@example.test", b, slot(7, "10:00", "12:00"), "proposed", { proposal: slot(7, "10:00", "12:00"), ageHours: 60, issuedHoursAgo: 50 });
   await rental("echeance", ["Yanis", "Perrin"], "demo-yanis@example.test", b, slot(7, "14:00", "16:00"), "proposed", { proposal: slot(7, "14:00", "16:00"), ageHours: 80, issuedHoursAgo: 74 });
+  // D4 · Déplacements proposés (réservation actuelle conservée) : l'un émis il y a 50 h (rappel), l'autre il y a 74 h (expiration).
+  for (const [key, who, space, current, proposal, ago] of [
+    ["move_relance", ["Nina", "Caron"], b, slot(8, "09:00", "10:00"), slot(8, "17:00", "18:00"), 50],
+    ["move_echeance", ["Omar", "Lefort"], a, slot(8, "10:00", "11:00"), slot(8, "18:00", "19:00"), 74],
+  ] as const) {
+    const id = await rental(key, [who[0], who[1]], `demo-${key.replace("_", "-")}@example.test`, space, current, "confirmed", { proposal, ageHours: ago + 30 });
+    await tx.insert(S.agendaEvents).values({ threadId: id, spaceId: space.id, actorId: accounts.planning.id!, field: "reschedule", from: `${current.start}/${current.end}`, to: "proposed",
+      reason: "Ce nouvel horaire vous conviendrait-il ?", data: { mode: "propose", previous: current, previousSpace: space.id, next: proposal, nextSpace: space.id }, at: new Date(Date.now() - ago * 3600_000) });
+  }
   // Conflit réel : une fermeture saisie par-dessus une location confirmée (J+6).
   const victim = await rental("conflict", ["Nora", "Blanc"], "demo-nora@example.test", a, slot(6, "10:00", "11:00"), "confirmed", { ageHours: 140 });
   await tx.insert(S.agendaOccupations).values({ id: randomUUID(), type: "closure", spaceId: a.id, startsAt: at(6, "09:00"), endsAt: at(6, "12:00"), note: "Intervention technique (démonstration)" });

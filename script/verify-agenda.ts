@@ -10,7 +10,7 @@ if (!/^postgresql:\/\/maison_fixture@127\.0\.0\.1:\d+\/maison_support_fixture$/.
 }
 const { registerRoutes } = await import("../server/routes");
 const { db } = await import("../server/db");
-const { agendaDossiers, agendaOccupations, bookings, trainings, spaces, users } = await import("../shared/schema");
+const { agendaDossiers, agendaOccupations, bookings, planningSettings, trainings, spaces, users } = await import("../shared/schema");
 const { parseParis, parisLocal } = await import("../shared/agenda");
 const { slotsOverlap } = await import("../server/agenda/rooms");
 const { drainSupportMail } = await import("../server/support/mail");
@@ -172,6 +172,9 @@ try {
   await admin(`${dossiers}/${specialRow.id}`, "PATCH", { status: "confirmed", price: "49.25", priceReason: "Forfait validé à la main", scheduleReason: "Capacité et accueil vérifiés" }, 409);
   const proposed = { status: "proposed", reason: "Autre créneau disponible", proposal: slot(29, "10:00", "11:00"), price: "49.25",
     priceReason: "Tarif validé par l’équipe", scheduleReason: "Capacité et accueil vérifiés" };
+  // Espace sans règles : un motif seul ne permet ni confirmation ni proposition tant que la dérogation n'est pas validée.
+  await admin(`${dossiers}/${specialRow.id}`, "PATCH", proposed, 409);
+  await db.insert(planningSettings).values({ key: "rules_derogation", enabled: true, reason: "Fixture : dérogation explicitement activée", updatedBy: adminUser.id });
   await admin(`${dossiers}/${specialRow.id}`, "PATCH", proposed);
   const awaiting = await admin(`${dossiers}/${specialRow.id}`);
   const event = awaiting.events.find(e => e.to === "proposed");

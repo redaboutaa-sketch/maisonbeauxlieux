@@ -10,7 +10,8 @@ import { notifyTeam, type Tx } from "../support/service";
 import { activeProposalEvent } from "../agenda/dossiers";
 import { notifyAgendaClient } from "../agenda/sessions";
 
-export const proposalDelays = { reminderHours: 48, expiryHours: 72 } as const;
+import { proposalDelays } from "./mail-templates";
+export { proposalDelays };
 const hours = (h: number) => h * 3600_000;
 
 export function proposalDeadlines(issuedAt: Date) {

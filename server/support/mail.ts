@@ -1,10 +1,11 @@
 import { and, asc, eq, gt, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
-import { supportClaims, supportLimits, supportMail, supportMailEvents, supportThreads } from "@shared/schema";
+import { agendaEvents, supportClaims, supportLimits, supportMail, supportMailEvents, supportThreads } from "@shared/schema";
 import { db } from "../db";
 import { sendSupportEmail, smtpConfigured } from "../email";
 import { claimCode, digest, SupportError } from "./service";
 import { prepareReviewMail, reviewMailEnabled } from "../reviews/invitations";
+import { proposalDelays, proposalMail, proposalMailKey } from "../planning/mail-templates";
 
 export function publicOrigin() {
   const input = process.env.PUBLIC_APP_ORIGIN || (
@@ -121,6 +122,16 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
     } else if (job.kind === "team") {
       subject = "Une demande ou un message est à traiter";
       body = `Un dossier attend votre attention : ${thread.reference}.\n\nConnectez-vous à la messagerie d’équipe pour le consulter : ${config.origin}/mon-compte?vue=equipe`;
+    } else if (job.kind === "status" && proposalMailKey(job.eventKey)) {
+      // D4 : rappel ou expiration d'une proposition (modèle dédié, initiale ou déplacement selon l'événement d'émission).
+      const { kind, proposalEvent } = proposalMailKey(job.eventKey)!;
+      const [issued] = await db.select({ at: agendaEvents.at, field: agendaEvents.field }).from(agendaEvents)
+        .where(and(eq(agendaEvents.id, proposalEvent), eq(agendaEvents.threadId, job.threadId)));
+      if (!issued) {
+        await finish("failed", "proposal_event_missing");
+        continue;
+      }
+      ({ subject, body } = proposalMail(kind, issued.field === "reschedule", new Date(issued.at.getTime() + proposalDelays.expiryHours * 3600_000), thread.reference, follow));
     } else {
       subject = job.kind === "reply" ? "Une réponse à votre demande est disponible" : "Votre demande a changé de statut";
       body = `Référence : ${thread.reference}\n\nConnectez-vous à Mon compte → Mes messages pour consulter le dossier : ${follow}\n\nSi vous ne l’avez pas encore rattaché, utilisez le code de l’accusé de réception ou demandez un nouveau code.`;

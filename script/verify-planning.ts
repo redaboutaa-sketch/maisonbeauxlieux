@@ -423,14 +423,39 @@ try {
   const sundayQuote = await visitor(`${P}/rental/quote`, "POST", opening(d1Complete.id, slot(sundayIn, "10:00", "11:00")));
   assert.equal(sundayQuote.availability, "unknown", "Dimanche : demande reçue, jamais réservable automatiquement");
   const sundayRequest = await rent(d1Complete.id, slot(sundayIn, "10:00", "11:00"), "dimanche@example.invalid", "Dina", "Dimanche");
+  assert.equal((await planner(`${T}/fiche/${sundayRequest}`)).dossier.rules.state, "appointment");
   await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed" }, 409);
-  await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Rendez-vous validé avec la cliente" });
+  await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Rendez-vous validé avec la cliente" }, 409);
+  await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", appointmentNote: "Rendez-vous convenu par téléphone (fixture)" });
+  const sundayTrace = (await db.select().from(S.agendaEvents).where(and(eq(S.agendaEvents.threadId, sundayRequest), eq(S.agendaEvents.to, "confirmed"))))[0];
+  assert.equal((sundayTrace.data as { appointmentNote?: string }).appointmentNote, "Rendez-vous convenu par téléphone (fixture)", "Rendez-vous tracé");
   const partialRequest = await rent(d1Partial.id, slot(monday, "10:00", "11:00"), "partiel@example.invalid", "Paul", "Partiel");
+  const partialFiche = await planner(`${T}/fiche/${partialRequest}`);
+  assert.deepEqual([partialFiche.dossier.rules.state, partialFiche.dossier.rules.derogation], ["incomplete", false]);
   await planner(`${D}/${partialRequest}`, "PATCH", { status: "confirmed" }, 409);
+  // Un motif seul ne contourne pas les règles manquantes (dérogation non validée, désactivée) : ni confirmation, ni proposition, ni rendez-vous.
+  const blocked = await planner(`${D}/${partialRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Capacité vérifiée sur place" }, 409);
+  assert.match(blocked.message, /Règles de l’espace à compléter .*Un motif ne remplace pas/);
+  await planner(`${D}/${partialRequest}`, "PATCH", { status: "proposed", proposal: slot(monday, "14:00", "15:00"), reason: "Ce créneau vous irait-il ?", scheduleReason: "Capacité vérifiée sur place" }, 409);
+  await direction(`${D}/${partialRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Décision de la direction" }, 409);
+  const outsideRequest = await rent(d1Complete.id, slot(monday, "10:00", "11:00"), "horsplage@example.invalid", "Hugo", "Horsplage");
+  await planner(`${D}/${outsideRequest}`, "PATCH", { status: "proposed", proposal: slot(monday, "20:00", "21:00"), reason: "Plus tard ?", scheduleReason: "Soirée exceptionnelle" }, 409);
+  const settingsList = (await direction(`${T}/team`)).settings as { key: string; enabled: boolean }[];
+  assert.equal(settingsList.find(x => x.key === "rules_derogation")?.enabled, false, "Dérogation aux règles : désactivée par défaut");
+  // Interrupteur explicite (direction, motif) : seul moyen de rouvrir la dérogation ; refermé aussitôt.
+  await direction(`${T}/team/settings/rules_derogation`, "PUT", { enabled: true, reason: "Contrôle de l’interrupteur (fixture)" });
+  await desk(`${D}/${partialRequest}`, "PATCH", { status: "proposed", proposal: slot(monday, "14:00", "15:00"), reason: "Ce créneau ?", scheduleReason: "Motif accueil" }, 403);
+  await planner(`${D}/${partialRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Abc" }, 409);
+  await direction(`${T}/team/settings/rules_derogation`, "PUT", { enabled: false, reason: "Décision non validée : désactivée" });
+  await planner(`${D}/${partialRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Capacité vérifiée sur place" }, 409);
   const d1Preview = await planner(`${T}/dossiers/${sundayRequest}/move/preview`, "POST", { spaceId: d1Partial.id, slot: slot(monday, "14:00", "15:00") });
   assert.equal(d1Preview.availability, "unknown");
   assert.ok(!d1Preview.suggestions.some((c: { spaceId: number }) => c.spaceId === d1Partial.id), "Aucune plage « libre » proposée dans un espace aux règles incomplètes");
-  ok("D1 · Ouverture 09:00–20:00 du lundi au samedi, dimanche « Sur rendez-vous » (demande reçue, confirmation seulement par créneau validé et motivé) ; capacité, marges, délai et formules manquants restent à compléter (jamais zéro, disponibilité « à confirmer »)");
+  assert.equal(d1Preview.rulesMissing, true);
+  const moveBlocked = await planner(`${T}/dossiers/${sundayRequest}/move`, "POST", { spaceId: d1Partial.id, slot: slot(monday, "14:00", "15:00"), mode: "propose", clientMessage: "Autre salle ?", scheduleReason: "Salle vérifiée" }, 409);
+  assert.match(moveBlocked.message, /Règles de l’espace à compléter/);
+  ok("Dérogation · Règles incomplètes ou hors plages : un motif ne permet ni confirmation, ni proposition, ni déplacement (planning comme direction) ; interrupteur « non validé » désactivé par défaut, réservé à la direction avec motif ; accueil toujours refusé");
+  ok("D1 · Ouverture 09:00–20:00 du lundi au samedi, dimanche « Sur rendez-vous » (confirmation par l’équipe avec rendez-vous convenu et tracé, un motif de dérogation ne suffit pas) ; capacité, marges, délai et formules manquants restent à compléter (jamais zéro, disponibilité « à confirmer »)");
 
   // ——— D4 : rappel à 48 h, expiration à 72 h, horloge de test ———
   const { processProposalDeadlines } = await import("../server/planning/deadlines");
@@ -489,6 +514,24 @@ try {
   const deadlineMails = await db.select({ key: S.supportMail.eventKey }).from(S.supportMail).where(sql`${S.supportMail.eventKey} like 'agenda-mail:proposal-%'`);
   assert.equal(new Set(deadlineMails.map(m => m.key)).size, deadlineMails.length, "Un seul e-mail par rappel ou expiration");
   assert.ok(deadlineMails.some(m => m.key === `agenda-mail:proposal-reminder:${e1.id}`) && deadlineMails.some(m => m.key === `agenda-mail:proposal-expired:${e1.id}`));
+  // Modèles dédiés : rappel / expiration, proposition initiale / déplacement (l'expiration d'un déplacement n'annonce aucune annulation).
+  const { proposalMail } = await import("../server/planning/mail-templates");
+  for (let i = 0; i < 20; i++) { const before = mails.length; await drain(); if (mails.length === before) break; }
+  const sent = mails;
+  const mailFor = (email: string, subject: RegExp) => sent.filter(m => m.to === email && subject.test(m.subject));
+  const [remindInitial] = mailFor("relance@example.invalid", /^Rappel : une proposition de créneau/);
+  const [expireInitial] = mailFor("relance@example.invalid", /^Votre proposition de créneau a expiré/);
+  const [expireMove] = mailFor("deplacement@example.invalid", /^Proposition de déplacement expirée/);
+  assert.ok(remindInitial && expireInitial && expireMove, "Modèles dédiés envoyés (rappel initial, expiration initiale, expiration de déplacement)");
+  assert.equal(mailFor("relance@example.invalid", /Rappel|expiré/).length, 2, "Un seul rappel et une seule expiration");
+  assert.match(remindInitial.text, /valable jusqu’au .+ \(heure de Paris\)/);
+  assert.match(expireInitial.text, /repasse en étude/);
+  assert.match(expireMove.text, /réservation actuelle est conservée/);
+  assert.doesNotMatch(`${expireMove.subject}\n${expireMove.text}`, /annul/i, "Expiration d’un déplacement : aucune annonce d’annulation");
+  const remindMove = proposalMail("reminder", true, plus(e2.at, 72), "REF-TEST", "https://fixture.example/mon-compte");
+  assert.match(remindMove.subject, /déplacement/); assert.match(remindMove.body, /réservation actuelle reste confirmée/); assert.doesNotMatch(remindMove.body, /annul/i);
+  assert.ok(sent.every(m => !/Votre demande a changé de statut/.test(m.subject) || !/proposal/.test(m.text)));
+  ok("D4 · Modèles d’e-mail dédiés : rappel 48 h et expiration 72 h, textes distincts pour une proposition initiale (« repasse en étude ») et un déplacement (« réservation actuelle conservée », jamais d’annulation annoncée)");
   ok("D4 · Horloge de test : rappel unique à 48 h, expiration unique à 72 h (même en parallèle) ; renvoi identique sans réinitialisation ; initiale → « En étude », déplacement → réservation conservée ; acceptation après échéance refusée (409) ; rien après acceptation ; e-mails en file sans doublon");
 
   // ——— D6 / D7 : crédit de forfait restitué une seule fois, sans débit = sans crédit ———
@@ -525,6 +568,30 @@ try {
   assert.equal((await db.select().from(S.agendaEvents).where(eq(S.agendaEvents.field, "forfait_restitution"))).length, 2, "Annulation tracée (auteur, date, motif)");
   assert.equal((await planner(`${T}/forfaits?booking=${pack.id}`)).movements.length, 4);
   await desk(`${T}/forfaits?booking=${pack.id}`, "GET", undefined, 403);
+  // Solde réellement utilisé par le site (Mon compte) = crédit − créneaux confirmés ; le registre lit le même chiffre.
+  const ledgerBalance = async () => (await planner(`${T}/forfaits?booking=${pack.id}`)).balance;
+  assert.deepEqual(await ledgerBalance(), { total: 10, used: 0, remaining: await balance() });
+  // Déplacement = ancien créneau annulé (restitué) + nouveau créneau débité : aucune restitution supplémentaire ensuite.
+  const [s5] = await db.insert(S.forfaitSlots).values({ bookingId: pack.id, spaceId: atelier.id, date: futureDate(30), startTime: "10:00", endTime: "12:00", hours: 2, status: "confirmed" }).returning();
+  await recordDebit(s5, clientAUser.id);
+  assert.equal(await balance(), 8);
+  assert.equal((await clientA(`/api/forfait-slots/${s1.id}`, "DELETE")).restored, 0, "Ancien créneau déjà restitué : rien de plus");
+  assert.equal((await planner(`${T}/forfait-slots/${s1.id}/cancel`, "POST", { reason: "Relance équipe" })).restored, 0);
+  assert.equal(await balance(), 8, "Solde client inchangé après la relance");
+  // Créneau annulé hors registre (avant D7) : le solde l'a déjà exclu, aucune restitution ajoutée.
+  const [s6] = await db.insert(S.forfaitSlots).values({ bookingId: pack.id, spaceId: atelier.id, date: futureDate(31), startTime: "10:00", endTime: "11:00", hours: 1, status: "confirmed" }).returning();
+  await recordDebit(s6, clientAUser.id);
+  assert.equal(await balance(), 7);
+  await db.update(S.forfaitSlots).set({ status: "cancelled" }).where(eq(S.forfaitSlots.id, s6.id));
+  assert.equal(await balance(), 8);
+  assert.equal((await clientA(`/api/forfait-slots/${s6.id}`, "DELETE")).restored, 0);
+  assert.equal(await balance(), 8, "Aucun double crédit");
+  assert.equal((await db.select().from(S.creditMovements).where(and(eq(S.creditMovements.slotId, s6.id), eq(S.creditMovements.kind, "restitution")))).length, 0);
+  assert.equal((await clientA(`/api/forfait-slots/${s5.id}`, "DELETE")).restored, 2);
+  assert.equal(await balance(), 10);
+  assert.deepEqual(await ledgerBalance(), { total: 10, used: 0, remaining: 10 });
+  assert.equal((await db.select().from(S.creditMovements).where(and(eq(S.creditMovements.slotId, s1.id), eq(S.creditMovements.kind, "restitution")))).length, 1);
+  ok("D7 · Restitution reflétée dans le solde du site visible par le client (Mon compte) et lu à l’identique par le registre ; déplacement (ancien créneau restitué, nouveau débité) et annulation antérieure hors registre : aucune restitution ajoutée");
   ok("D6/D7 · Forfaits en heures, débit à la réservation (constaté), ajustement à trancher (inactif) ; restitution du crédit débité une seule fois (double clic, rejeu), aucune si aucun débit, tracée ; accueil et autre client refusés ; aucun remboursement");
   await writeFile(`${process.env.MAISON_FIXTURE_DIR ?? "/tmp"}/planning-results.txt`, results.join("\n") + "\n");
   console.log(results.join("\n"));

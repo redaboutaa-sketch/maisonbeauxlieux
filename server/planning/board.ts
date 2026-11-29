@@ -7,7 +7,7 @@ import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, type Schedule,
 import { db } from "../db";
 import { SupportError, threadScopeFor, type Actor } from "../support/service";
 import { historicalInactive, historicalOccupations, slotsOverlap } from "../agenda/rooms";
-import { versionOf, withoutAmounts } from "../agenda/dossiers";
+import { slotRules, versionOf, withoutAmounts } from "../agenda/dossiers";
 import { displayName, permissionsFor, type Permissions } from "./permissions";
 import { activeDeadlines } from "./deadlines";
 
@@ -290,10 +290,11 @@ export async function fiche(actor: Actor, threadId: string) {
   const alerts = await db.select().from(planningAlerts).where(and(eq(planningAlerts.threadId, threadId), isNull(planningAlerts.resolvedAt)));
   const proposal = d?.proposal as (Slot & { spaceId?: number }) | null | undefined;
   const deadlines = d && proposal ? await activeDeadlines(db, threadId, d.status === "confirmed") : null;
+  const rules = d?.kind === "rental" && d.current && d.spaceId && ["received", "review"].includes(d.status) ? await slotRules(db, d.spaceId, d.current) : null;
   const dossier = d ? {
     kind: d.kind, status: d.status, snapshot: d.snapshot, proposalQuote: d.proposalQuote, current: d.current, proposal: proposal ?? null,
     spaceId: d.spaceId, form: d.form, funding: d.funding, fundingStatus: d.fundingStatus, validatedPrice: d.validatedPrice, validatedReason: d.validatedReason,
-    trainingId: d.trainingId, sessionId: d.sessionId, session: session ?? null, version: versionOf(d),
+    trainingId: d.trainingId, sessionId: d.sessionId, session: session ?? null, version: versionOf(d), rules,
     proposalDeadlines: deadlines ? { issuedAt: deadlines.issuedAt.toISOString(), remindAt: deadlines.remindAt.toISOString(), expiresAt: deadlines.expiresAt.toISOString() } : null,
     events: events.map(({ e, actor: first, actorLast }) => ({ id: e.id, field: e.field, from: e.from, to: e.to, reason: e.reason, data: e.data, at: e.at.toISOString(),
       actor: first ? `${first} ${actorLast?.[0] ?? ""}.`.trim() : null })),

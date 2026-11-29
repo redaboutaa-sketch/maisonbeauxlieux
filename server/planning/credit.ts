@@ -3,6 +3,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { FORFAIT_HOURS, FORFAIT_TYPES, agendaEvents, bookings, creditMovements, forfaitSlots, spaces } from "@shared/schema";
 import { db } from "../db";
+import { storage } from "../storage";
 import { SupportError, type Actor } from "../support/service";
 import { permissionsFor } from "./permissions";
 
@@ -16,6 +17,19 @@ export const forfaitOffers = FORFAIT_TYPES.map(type => ({
   debit: "réservation" as const,                 // explicite : un créneau confirmé est décompté dès sa création
   adjustment: null as null | string,             // à trancher : aucune règle si la durée d'un créneau change
 }));
+/**
+ * Solde réellement utilisé par le site et affiché au client (Mon compte, /api/forfaits) : crédit de l'offre moins les heures
+ * des créneaux confirmés. La restitution D7 n'ajoute donc jamais d'heures : elle résulte du passage du créneau à « annulé »,
+ * et le registre la trace. Un créneau déjà annulé (ancien créneau d'un déplacement, annulation antérieure) n'est plus
+ * compté : une nouvelle demande de restitution ne crédite rien.
+ */
+export async function siteBalance(bookingId: number) {
+  const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId));
+  if (!booking) return null;
+  const forfait = (await storage.getUserForfaits(booking.userId)).find(f => f.id === bookingId);
+  return forfait ? { total: FORFAIT_HOURS[booking.bookingType as keyof typeof FORFAIT_HOURS] ?? 0, used: forfait.usedHours, remaining: forfait.remainingHours } : null;
+}
+
 export const forfaitPending = [
   "Ajustement du crédit quand la durée d’un créneau change (D6) : aucune règle, aucun ajustement automatique.",
   "Durée débitée : saisie avec le créneau (nombre entier d’heures), non recalculée depuis l’horaire.",
@@ -81,5 +95,5 @@ export async function forfaitLedger(actor: Actor, bookingId?: number) {
   const movements = bookingId ? await db.select({ m: creditMovements, space: spaces.name, date: forfaitSlots.date, start: forfaitSlots.startTime, end: forfaitSlots.endTime })
     .from(creditMovements).innerJoin(forfaitSlots, eq(forfaitSlots.id, creditMovements.slotId)).leftJoin(spaces, eq(spaces.id, forfaitSlots.spaceId))
     .where(eq(creditMovements.bookingId, bookingId)).orderBy(asc(creditMovements.id)) : [];
-  return { offers: forfaitOffers, pending: forfaitPending, movements: movements.map(({ m, ...slot }) => ({ ...m, at: m.at.toISOString(), slot })) };
+  return { offers: forfaitOffers, pending: forfaitPending, balance: bookingId ? await siteBalance(bookingId) : null, movements: movements.map(({ m, ...slot }) => ({ ...m, at: m.at.toISOString(), slot })) };
 }

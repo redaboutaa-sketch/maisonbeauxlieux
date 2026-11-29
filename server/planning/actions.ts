@@ -73,7 +73,7 @@ export const moveInput = z.object({
   mode: z.enum(["now", "propose"]).optional(),
   key: z.string().uuid().optional(), version: z.string().max(40).optional(),
   clientMessage: z.string().trim().max(700).optional(), internalReason: z.string().trim().max(700).optional(),
-  agreement: agreementInput.optional(), scheduleReason: z.string().trim().max(400).optional(), price: money.optional(),
+  agreement: agreementInput.optional(), scheduleReason: z.string().trim().max(400).optional(), appointmentNote: z.string().trim().max(400).optional(), price: money.optional(),
 }).strict();
 
 async function moveContext(tx: typeof db | Tx, actor: Actor, threadId: string) {
@@ -142,7 +142,7 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
     const fields = { spaceId: input.spaceId, slot, formula: row.form.formula as keyof typeof formulas, guests: Number(row.form.guests), offer: row.form.offer === "lancement" ? "lancement" as const : undefined };
     let quote;
     try {
-      quote = await assessRental(tx, fields, slot, true, threadId, input.scheduleReason);
+      quote = await assessRental(tx, fields, slot, true, threadId, { derogation: input.scheduleReason, appointment: input.appointmentNote });
     } catch (error) {
       if (error instanceof SupportError && error.status === 409) {
         const { policy } = await roomConfiguration(tx, input.spaceId);
@@ -167,7 +167,8 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
       }
       await tx.update(agendaDossiers).set({ proposal: target, proposalQuote: { ...snapshot(quote), price }, updatedAt: now }).where(eq(agendaDossiers.threadId, threadId));
       const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: input.spaceId, field: "reschedule", from: `${row.current!.start}/${row.current!.end}`,
-        to: "proposed", reason: input.clientMessage, data: { mode, internalReason: input.internalReason, previous: row.current, previousSpace: row.spaceId, next: slot, nextSpace: input.spaceId, price } }).returning();
+        to: "proposed", reason: input.clientMessage, data: { mode, internalReason: input.internalReason, previous: row.current, previousSpace: row.spaceId, next: slot, nextSpace: input.spaceId, price,
+          scheduleReason: input.scheduleReason, appointmentNote: input.appointmentNote } }).returning();
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
       const outcome = { ok: true, event: event.id, mode };
       await recordDecision(tx, key, replay?.fingerprint, threadId, `move:${mode}`, actor.id, outcome);
@@ -182,7 +183,7 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
     if (t.spaceId !== input.spaceId) await tx.update(supportThreads).set({ spaceId: input.spaceId, contextLabel: room.name }).where(eq(supportThreads.id, threadId));
     const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: input.spaceId, field: "slot", from: `${row.current!.start}/${row.current!.end}`,
       to: `${slot.start}/${slot.end}`, reason: input.clientMessage,
-      data: { mode, internalReason: input.internalReason, agreement: input.agreement, previous: row.current, previousSpace: row.spaceId, next: slot, nextSpace: input.spaceId, price, previousPrice: row.validatedPrice } }).returning();
+      data: { mode, internalReason: input.internalReason, agreement: input.agreement, scheduleReason: input.scheduleReason, appointmentNote: input.appointmentNote, previous: row.current, previousSpace: row.spaceId, next: slot, nextSpace: input.spaceId, price, previousPrice: row.validatedPrice } }).returning();
     await notifyAgendaClient(tx, threadId, `event:${event.id}`);
     const outcome = { ok: true, event: event.id, mode, slot, spaceId: input.spaceId };
     await recordDecision(tx, key, replay?.fingerprint, threadId, `move:${mode}`, actor.id, outcome);

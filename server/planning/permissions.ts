@@ -8,14 +8,18 @@ import { SupportError, type Actor, type TeamRole, type Tx } from "../support/ser
  * D3 validée : direction et responsable planning appliquent un montant différent du tarif catalogue, avec motif interne,
  *    accord daté du client et canal ; activée par défaut (une ligne explicite « désactivée » la suspend, motif à l'appui).
  * D5 refusée : l'accueil ne confirme jamais directement une réservation (aucun réglage ne le permet).
+ * Dérogation aux règles (créneau hors plages, ou espace aux règles incomplètes, confirmé sur simple motif) : non validée,
+ *    désactivée par défaut. Tant qu'elle l'est, aucune confirmation ni proposition n'est possible sans règles complètes.
  */
 export const settingKeys = {
   priceExceptionAgreement: "price_exception_agreement",
+  rulesDerogation: "rules_derogation",
 } as const;
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
-export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true };
+export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
+  rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
 };
 /** Décisions arrêtées, affichées en lecture seule. */
 export const fixedDecisions = [
@@ -34,7 +38,7 @@ export type Permissions = {
 export async function readSettings(store: typeof db | Tx = db) {
   const rows = await store.select().from(planningSettings).where(inArray(planningSettings.key, Object.values(settingKeys)));
   const enabled = (key: SettingKey) => rows.find(row => row.key === key)?.enabled ?? settingDefaults[key];
-  return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rows };
+  return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), rows };
 }
 
 export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement: boolean }): Permissions {

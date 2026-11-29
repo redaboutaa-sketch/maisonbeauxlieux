@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningDecisions, supportThreads } from "@shared/schema";
-import { dateKey, formulas, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
+import { dateKey, formulas, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGapLabels, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
-import { permissionsFor, type Permissions } from "../planning/permissions";
+import { permissionsFor, readSettings, type Permissions } from "../planning/permissions";
 import { checkConflict, checkSchedule, lockRooms, roomConfiguration, validSlot, type Executor } from "./rooms";
 import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quoteWithFingerprint, snapshot, type Session } from "./sessions";
 import { queueReviewInvitation } from "../reviews/invitations";
@@ -23,6 +23,8 @@ export const decisionInput = z.object({
   /** Message visible par le demandeur (historique client). */
   reason: z.string().trim().max(700).optional(), proposal: slotInput.optional(),
   price: money.optional(), priceReason: z.string().trim().max(400).optional(), scheduleReason: z.string().trim().max(400).optional(),
+  /** Jour « sur rendez-vous » (D1) : rendez-vous convenu avec le client, saisi par l'équipe (note interne). */
+  appointmentNote: z.string().trim().max(400).optional(),
   /** Clé d'idempotence de la décision (double clic, nouvelle tentative réseau). */
   key: z.string().uuid().optional(),
   /** Version lue par l'équipe (updatedAt du dossier) : refus si le dossier a changé entre-temps. */
@@ -33,16 +35,37 @@ export const decisionInput = z.object({
   agreement: agreementInput.optional(),
 }).strict().refine(data => data.status || data.fundingStatus);
 
-export async function assessRental(store: Executor, input: Rental, slot: Slot, committing = false, excludeThread?: string, scheduleReason?: string, originated = false): Promise<AgendaQuote> {
+/** Validation humaine d'un créneau : note de rendez-vous (D1) ou dérogation (désactivée tant qu'elle n'est pas validée). */
+export type HumanCheck = { derogation?: string; appointment?: string };
+
+/** État des règles pour un créneau, affiché à l'équipe avant une confirmation ou une proposition (aucune écriture). */
+export async function slotRules(store: Executor, spaceId: number, slot: Slot) {
+  const { policy } = await roomConfiguration(store, spaceId);
+  let open: string;
+  try { open = checkSchedule(policy, slot, new Date()); } catch (error) { open = error instanceof SupportError && /délai/.test(error.message) ? "lead" : "past"; }
+  const gaps = scheduleGaps(policy);
+  const state = gaps.length ? "incomplete" : open === "available" ? "checked" : open;
+  return { state: state as "checked" | "incomplete" | "appointment" | "outside" | "lead" | "past" | "unknown",
+    gaps: gaps.map(g => scheduleGapLabels[g]), derogation: (await readSettings(store)).rulesDerogation };
+}
+
+export async function assessRental(store: Executor, input: Rental, slot: Slot, committing = false, excludeThread?: string, human: HumanCheck = {}, originated = false): Promise<AgendaQuote> {
   const { room, policy } = await roomConfiguration(store, input.spaceId);
   if (!room.isActive) throw new SupportError(404, "Cet espace n’est plus disponible.");
   if (policy?.capacity != null && input.guests > policy.capacity) throw new SupportError(400, "Le nombre de personnes dépasse la capacité validée pour cet espace.");
   const open = checkSchedule(policy, slot, new Date());
-  if (open === "outside" && (!committing || !scheduleReason || scheduleReason.length < 4)) throw new SupportError(409, "Le créneau est hors des plages validées.");
-  const complete = open === "available" && scheduleGaps(policy).length === 0;
-  if (committing && !complete && (!scheduleReason || scheduleReason.length < 4)) {
-    throw new SupportError(409, "Validez les plages et la capacité, ou consignez une dérogation vérifiée.");
+  const gaps = scheduleGaps(policy);
+  // Dérogation aux règles : décision non validée, désactivée par défaut. Un motif seul ne suffit jamais.
+  const derogation = committing && (human.derogation?.length ?? 0) >= 4 && (await readSettings(store)).rulesDerogation;
+  if (open === "outside" && !derogation) throw new SupportError(409, "Le créneau est hors des plages d’ouverture validées.");
+  if (committing && gaps.length && !derogation) {
+    throw new SupportError(409, `Règles de l’espace à compléter (${gaps.map(g => scheduleGapLabels[g]).join(", ")}) : confirmation et proposition impossibles tant qu’elles ne sont pas renseignées. Un motif ne remplace pas ces règles.`, { gaps });
   }
+  // D1 · Dimanche « sur rendez-vous » : jamais automatique ; l'équipe confirme ou propose un rendez-vous convenu, règles de l'espace complètes.
+  if (committing && open === "appointment" && !derogation && (human.appointment?.length ?? 0) < 4) {
+    throw new SupportError(409, "Jour sur rendez-vous : indiquez le rendez-vous convenu avec le client (date, canal).");
+  }
+  const complete = open === "available" && gaps.length === 0;
   if (!originated) await checkConflict(store, room.id, slot, policy, { threadId: excludeThread });
   const elapsed = (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000;
   const rate = policy?.rates.find(r => r.formula === input.formula);
@@ -264,7 +287,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
         } else {
           const slot = next === "proposed" ? form.proposal && validSlot(form.proposal) : row.current;
           if (!slot) throw new SupportError(400, "Renseignez le début et la fin du créneau.");
-          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, form.scheduleReason).catch(error => {
+          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointmentNote }).catch(error => {
             if (next === "confirmed" && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
               throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
             }
@@ -307,7 +330,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
       changes.status = next;
       const [event] = await tx.insert(agendaEvents).values({
         threadId, actorId: actor.id, sessionId: row.sessionId, spaceId: row.spaceId, field: "status", from: row.status, to: next,
-        reason: form.reason, data: { scheduleReason: form.scheduleReason, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
+        reason: form.reason, data: { scheduleReason: form.scheduleReason, appointmentNote: form.appointmentNote || undefined, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
           // D3 : montant catalogue et montant convenu distingués (auteur = actorId, date = createdAt de l'événement).
           ...(catalogPrice !== undefined && changes.validatedPrice !== undefined && catalogPrice !== changes.validatedPrice ? { catalogPrice, agreedPrice: changes.validatedPrice } : {}),
           internalReason: form.internalReason || undefined, agreement, ...(outcome.released ? { released: outcome.released } : {}) },
@@ -360,9 +383,9 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
     const now = new Date();
     let conflict: string | null = null;
     if (accept) {
-      const data = proposalEvent.data as { scheduleReason?: string };
+      const data = proposalEvent.data as { scheduleReason?: string; appointmentNote?: string };
       try {
-        await assessRental(tx, { ...rentalFields(row, target), spaceId: targetSpace }, target, true, threadId, data.scheduleReason);
+        await assessRental(tx, { ...rentalFields(row, target), spaceId: targetSpace }, target, true, threadId, { derogation: data.scheduleReason, appointment: data.appointmentNote });
       } catch (error) {
         if (!(error instanceof SupportError) || error.status !== 409) throw error;
         conflict = error.message;
