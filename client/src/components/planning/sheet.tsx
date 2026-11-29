@@ -402,6 +402,7 @@ function EntrySheet({ entry, permissions, rooms }: { entry: Entry; permissions: 
   const release = useMutation({ mutationFn: () => supportApi(`/api/admin/agenda/blocks/${entry.occupationId}/release`, "POST", { reason }), onSuccess: () => invalidate() });
   const room = rooms.find(r => r.id === entry.spaceId)?.name;
   const slotId = entry.kind === "legacy" && entry.provenance === "forfait" ? Number(entry.id.replace(/^slot-/, "")) : null;
+  const sent = useRef(false); // un seul envoi même sur double clic (le serveur reste la garantie)
   const restitute = useMutation({ mutationFn: () => supportApi<{ restored: number; unchanged: boolean }>(`${T}/forfait-slots/${slotId}/cancel`, "POST", { reason }), onSuccess: () => invalidate() });
   return <>
     <header><p className="text-xs text-[color:var(--pl-muted)]">{entryLabels[entry.kind]}</p>
@@ -422,10 +423,10 @@ function EntrySheet({ entry, permissions, rooms }: { entry: Entry; permissions: 
         </form> : <p>Seuls le responsable planning et la direction modifient les blocages.</p>}
       </>}
       {(entry.kind === "legacy" || entry.kind === "history") && <>
-        <p className="pl-note">Donnée de l’ancien système, en lecture seule. Provenance : {entry.provenance === "forfait" ? "créneau de forfait" : "ancienne réservation"}{entry.legacyStatus ? ` (${entry.legacyStatus})` : ""}.</p>
+        <p className="pl-note">Donnée de l’ancien système{slotId && permissions.cancelConfirmed ? "" : ", en lecture seule"}. Provenance : {entry.provenance === "forfait" ? "créneau de forfait" : "ancienne réservation"}{entry.legacyStatus ? ` (${entry.legacyStatus})` : ""}.</p>
         <p>{entry.kind === "history" ? "Cet élément n’occupe pas la salle et n’entre dans aucun indicateur." : entry.fullDay ? "Horaire inconnu : la journée entière reste bloquée par précaution." : "Cet ancien créneau confirmé bloque la salle."}</p>
         <p>Pour recréer une demande à partir de cette réservation, utilisez « Nouvelle demande ».</p>
-        {slotId && permissions.cancelConfirmed && <form className="space-y-2 rounded-lg border p-2" onSubmit={e => { e.preventDefault(); if (!restitute.isPending && !restitute.isSuccess) restitute.mutate(); }}>
+        {slotId && permissions.cancelConfirmed && <form className="space-y-2 rounded-lg border p-2" onSubmit={e => { e.preventDefault(); if (!sent.current) { sent.current = true; restitute.mutate(undefined, { onError: () => { sent.current = false; } }); } }}>
           <p className="font-medium">Annuler ce créneau de forfait (D7)</p>
           <p>Le crédit débité pour ce créneau est restitué au forfait, une seule fois, sans pénalité. Aucun remboursement d’argent.</p>
           <label className="pl-field"><span>Motif interne *</span><input required minLength={4} value={reason} onChange={e => setReason(e.target.value)} /></label>

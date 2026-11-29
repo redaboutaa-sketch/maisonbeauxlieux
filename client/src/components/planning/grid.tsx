@@ -18,8 +18,8 @@ export function EntryCard({ entry, open, highlight }: { entry: Entry; open: Open
   return <button type="button" className="pl-entry" data-kind={entry.kind} data-conflict={entry.conflict ? "true" : undefined} data-highlight={highlight ? "true" : undefined}
     aria-label={name} data-entry={entry.id} onClick={e => open(entry, e.currentTarget)}>
     {entry.conflict && <span className="pl-badge-conflict"><AlertTriangle aria-hidden className="h-3 w-3 shrink-0" />Conflit</span>}
-    <span className="pl-entry-time"><Icon aria-hidden className="h-3 w-3 shrink-0" /><span className="pl-time">{time}</span></span>
-    <span className="pl-entry-label">{entry.label}{extra}</span>
+    <span className="pl-entry-time"><span className="pl-time">{time}</span></span>
+    <span className="pl-entry-label"><Icon aria-hidden className="mr-1 inline h-3 w-3 align-[-0.1em]" />{entry.label}{extra}</span>
     {entry.kind === "proposal" && <span className="block italic">Proposé · ne bloque pas</span>}
     {entry.kind === "history" && entry.legacyStatus && <span className="block italic">{entry.legacyStatus} · n’occupe rien</span>}
   </button>;
@@ -67,10 +67,10 @@ export function DayView({ data, day, open }: { data: Board; day: string; open: O
     {data.days[0]?.dst && <p className="mb-2 text-sm font-semibold">{data.days[0].dst}</p>}
     <div className="pl-dayrules">{data.rooms.map(room => <span key={room.id}><strong>{room.name}</strong> · <RuleState state={room.days[0]?.state ?? "unknown"} ranges={room.days[0]?.ranges ?? []} /></span>)}</div>
     <div className="pl-dayview" style={{ ["--pl-rooms" as string]: data.rooms.length }}>
-      <div>{Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour">{String(startHour + i).padStart(2, "0")}:00</div>)}</div>
+      <div><div className="pl-dayhead" aria-hidden />{Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour">{String(startHour + i).padStart(2, "0")}:00</div>)}</div>
       {data.rooms.map(room => <div key={room.id} className="pl-daycol" aria-label={`${room.name}, ${longDay(day)}`} role="group">
         <div className="pl-head sticky top-0" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 }}>{room.name}</div>
-        {Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour" aria-hidden />)}
+        <div className="pl-dayhead" aria-hidden />{Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour" aria-hidden />)}
         {items.filter(e => e.spaceId === room.id).map(e => {
           const from = dayOf(e.start) < day || e.fullDay ? startHour * 60 : Math.max(minutes(e.start), startHour * 60);
           const to = dayOf(e.end) > day || e.fullDay ? endHour * 60 : Math.min(minutes(e.end) || 24 * 60, endHour * 60);
@@ -85,9 +85,11 @@ export function DayView({ data, day, open }: { data: Board; day: string; open: O
 }
 
 export function ruleSummary(data: Board) {
-  const open = data.rooms.filter(r => r.days.some(d => d.state === "open")).length;
-  const unknown = data.rooms.filter(r => r.days.every(d => d.state === "unknown")).length;
-  return `${open} espace${open > 1 ? "s" : ""} avec horaires validés, ${unknown} sans horaires renseignés.`;
+  const complete = data.rooms.filter(r => r.gaps.length === 0).length;
+  const partial = data.rooms.filter(r => r.gaps.length > 0 && r.rules?.hasOpenings).length;
+  const none = data.rooms.filter(r => !r.rules?.hasOpenings).length;
+  const s = (n: number) => (n > 1 ? "s" : "");
+  return `${complete} espace${s(complete)} aux règles complètes, ${partial} aux règles à compléter, ${none} sans horaires renseignés.`;
 }
 
 export function MonthView({ data, onDay }: { data: Month; onDay: (day: string) => void }) {
@@ -98,7 +100,7 @@ export function MonthView({ data, onDay }: { data: Month; onDay: (day: string) =
       {data.days.map(d => {
         const c = d.counts;
         const total = c.rental + c.training + c.block + c.closure + c.legacy;
-        const label = `${longDay(d.date)} : ${total} occupation${total > 1 ? "s" : ""}${c.proposal ? `, ${c.proposal} proposition(s)` : ""}${d.conflicts ? `, ${d.conflicts} en conflit` : ""}`;
+        const label = `${longDay(d.date)} : ${total} occupation${total > 1 ? "s" : ""}${c.proposal ? `, ${c.proposal} proposition(s)` : ""}${d.conflicts ? `, ${d.conflicts} en conflit` : ""}${d.rooms.every(r => r.state === "appointment") ? ", sur rendez-vous" : ""}`;
         return <button key={d.date} type="button" data-out={!d.inMonth ? "true" : undefined} data-today={d.date === data.today ? "true" : undefined} aria-label={label} onClick={() => onDay(d.date)}>
           <span className="font-semibold">{Number(d.date.slice(8))}</span>
           <span className="mt-1 block">
@@ -109,7 +111,8 @@ export function MonthView({ data, onDay }: { data: Month; onDay: (day: string) =
             {c.proposal > 0 && <span className="pl-dot"><CalendarClock aria-hidden className="h-3 w-3" />{c.proposal}</span>}
             {d.conflicts > 0 && <span className="pl-dot text-[color:var(--pl-err)]"><AlertTriangle aria-hidden className="h-3 w-3" />{d.conflicts}</span>}
           </span>
-          {total === 0 && !c.proposal && d.inMonth && <span className="block text-[0.7rem] text-[color:var(--pl-muted)]">{d.rooms.every(r => r.state === "unknown") ? "Horaires non renseignés" : "Aucune occupation"}</span>}
+          {total === 0 && !c.proposal && d.inMonth && <span className="pl-month-empty block text-[0.7rem] text-[color:var(--pl-muted)]">{d.rooms.every(r => r.state === "unknown") ? "Horaires non renseignés" : d.rooms.every(r => r.state === "appointment") ? "Sur rendez-vous" : "Aucune occupation"}</span>}
+          {total + c.proposal > 0 && d.inMonth && d.rooms.every(r => r.state === "appointment") && <span className="pl-month-empty block text-[0.7rem] text-[color:var(--pl-muted)]">Sur rendez-vous</span>}
         </button>;
       })}
     </div>

@@ -38,10 +38,15 @@ const cardLayout = (page, scope) => page.evaluate(sel => {
     if (badge && badge.getBoundingClientRect().height > 22) issues.push("badge Conflit coupé");
     if (card.scrollWidth > card.clientWidth + 1) issues.push(`débordement : ${card.textContent}`);
     if (label) {
-      // Mot coupé : une ligne de rendu qui ne contient que 1 à 3 lettres d'un mot plus long.
-      const range = document.createRange(); range.selectNodeContents(label);
-      const rects = [...range.getClientRects()].filter(r => r.width > 0);
-      if (rects.some(r => r.width < 14) && rects.length > 4) issues.push(`texte morcelé : ${label.textContent}`);
+      // Mot coupé : un mot dont le rendu s'étale sur plusieurs lignes.
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const m of node.textContent.matchAll(/\S+/g)) {
+          const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length);
+          const lines = new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)));
+          if (lines.size > 1) issues.push(`mot coupé « ${m[0]} »`);
+        }
+      }
     }
   }
   const states = [...document.querySelectorAll(`${sel} .pl-state`)];
@@ -79,10 +84,15 @@ try {
   check(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').count() >= 2 && /2 demandes sur ce créneau/.test(await p.locator('.pl-grid .pl-entry[data-kind="proposal"]').first().innerText()), "Propositions concurrentes en pointillés, « ne bloque pas », « 2 demandes sur ce créneau »");
   check(/jour 1\/2/.test(await p.locator('.pl-grid .pl-entry[data-kind="training"]').first().innerText()), "Formation sur plusieurs jours : « jour 1/2 » et places sur capacité");
   const opening = p.locator(".pl-grid .pl-cell").filter({ has: p.locator(".pl-entry") }).locator('[data-testid="opening"]');
-  check(await opening.count() >= 3 && /^Ouverture : 08:00–20:00$/.test((await opening.first().innerText()).trim()) && await p.locator(".pl-grid .pl-state").filter({ hasText: /^Libre/ }).count() === 0,
-    "Ouverture : « Ouverture : 08:00–20:00 » (horaires configurés) affiché même dans les journées avec réservations ; plus aucun « Libre » dans la grille");
+  check(await opening.count() >= 3 && /^Ouverture : 09:00–20:00$/.test((await opening.first().innerText()).trim()) && await p.locator(".pl-grid .pl-state").filter({ hasText: /^Libre/ }).count() === 0,
+    "Ouverture : « Ouverture : 09:00–20:00 » (règles enregistrées, D1) affiché même dans les journées avec réservations ; plus aucun « Libre » dans la grille");
+  const appointment = p.locator('.pl-grid [data-testid="appointment"]');
+  check(await appointment.count() >= 3 && (await appointment.first().innerText()).trim() === "Sur rendez-vous", `D1 · Dimanche : « Sur rendez-vous » (${await appointment.count()} espaces), jamais « Ouverture » ni « Libre »`);
   const layout = await cardLayout(p, ".pl-grid");
   check(layout.cards >= 8 && layout.issues.length === 0, `Semaine dense lisible (${layout.cards} cartes) : horaires sur une ligne, badge « Conflit » entier, aucun texte morcelé ni débordement${layout.issues.length ? ` — ${layout.issues.join(" ; ")}` : ""}`);
+  const gridFit = await p.locator(".pl-gridwrap").evaluate(w => ({ hidden: w.scrollWidth - w.clientWidth, widths: [...w.querySelectorAll('[role="columnheader"]')].slice(1).map(h => Math.round(h.getBoundingClientRect().width)) }));
+  check(gridFit.hidden <= 1 && gridFit.widths.length === 7 && Math.max(...gridFit.widths) - Math.min(...gridFit.widths) <= 2,
+    `Semaine à 1440 px : 7 jours visibles sans défilement, colonnes égales (${gridFit.widths.join("/")} px, masqué ${gridFit.hidden} px)`);
   const pageOverflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(pageOverflow <= 1, `1440 px : pas de défilement horizontal de la page (écart ${pageOverflow} px)`);
   await snap(p, "semaine-dense");
@@ -92,7 +102,17 @@ try {
   const dayTitle = (await p.locator("h2.pl-h2[aria-live]").innerText()).trim();
   const titleCount = await p.locator(".pl-main").getByText(dayTitle, { exact: true }).count();
   check(titleCount === 1, `Vue Jour : un seul titre de date (« ${dayTitle} » × ${titleCount})`);
-  check(/Ouverture : 08:00–20:00/.test(await p.locator(".pl-dayrules").innerText()), "Vue Jour : horaires d’ouverture par espace");
+  check(/Ouverture : 09:00–20:00|Sur rendez-vous/.test(await p.locator(".pl-dayrules").innerText()), "Vue Jour : horaires d’ouverture par espace");
+  const align = await p.evaluate(() => {
+    const labels = [...document.querySelectorAll(".pl-dayview > div:first-child .pl-hour")];
+    return [...document.querySelectorAll(".pl-dayview .pl-entry")].slice(0, 6).map(card => {
+      const time = card.querySelector(".pl-time")?.textContent ?? "";
+      const label = labels.find(l => l.textContent === time.slice(0, 2) + ":00");
+      if (!label || time.slice(3, 5) !== "00") return null;
+      return Math.round(card.getBoundingClientRect().top - label.getBoundingClientRect().top);
+    }).filter(v => v !== null);
+  });
+  check(align.length >= 1 && align.every(d => Math.abs(d) <= 4), `Vue Jour : cartes alignées sur leur heure (écarts ${align.join("/")} px)`);
   const dayLayout = await cardLayout(p, ".pl-dayview");
   check(dayLayout.issues.length === 0, `Vue Jour : cartes lisibles${dayLayout.issues.length ? ` — ${dayLayout.issues.join(" ; ")}` : ""}`);
   await snap(p, "vue-jour");
@@ -101,8 +121,10 @@ try {
   await p.getByRole("button", { name: "Semaine suivante" }).click();
   await p.locator("#pl-space").selectOption(String(demo.rooms.salon));
   await p.getByText("Aucune occupation cette semaine").waitFor();
-  const salonCells = await p.locator(".pl-grid .pl-cell[data-state='unknown']").count();
-  check(salonCells === 7 && /sans horaires renseignés/.test(await p.getByText("Aucune occupation cette semaine").innerText()), "R2 · Semaine vide : message, état des règles, aucune cellule « Libre » pour l’espace sans horaires");
+  const salonStates = await p.locator(".pl-grid .pl-cell").evaluateAll(cs => cs.map(c => c.getAttribute("data-state")));
+  const emptyText = await p.getByText("Aucune occupation cette semaine").innerText();
+  check(salonStates.filter(x => x === "open").length === 6 && salonStates.filter(x => x === "appointment").length === 1 && /Règles à compléter/.test(await p.locator(".pl-roomcell").innerText())
+    && /aux règles à compléter/.test(emptyText), `R2 · Semaine vide : message, D1 appliquée (6 jours d’ouverture, dimanche sur rendez-vous) et « Règles à compléter » pour l’espace sans capacité, marges, délai ni formules`);
   await snap(p, "semaine-vide");
   await p.locator("#pl-space").selectOption("");
   await p.getByRole("button", { name: "Aujourd’hui", exact: true }).click();
@@ -143,6 +165,7 @@ try {
   await sheet(p).getByRole("tab", { name: "Résumé" }).click();
   await sheet(p).getByText("Conversation : En cours").waitFor({ timeout: 5000 }).then(() => check(true, "R5 · Réponse envoyée depuis la fiche ; conversation passée « En cours »"), () => check(false, "R5 · conversation « En cours »"));
   await sheet(p).getByRole("button", { name: "Confirmer", exact: true }).click();
+  check(await sheet(p).getByText("Montant différent avec accord du client (D3)").isVisible(), "D3 · Responsable planning : montant différent possible, avec motif, accord daté et canal");
   await sheet(p).getByRole("button", { name: "Confirmer la réservation" }).click();
   await sheet(p).getByText("Réservation confirmée").waitFor();
   await p.locator(".pl-sheet").getByRole("button", { name: /Fermer la fiche/ }).click();
@@ -237,6 +260,43 @@ try {
   check(ghost.some(t => /forfait annulé/.test(t) && /n’occupe rien/.test(t)), "Lot 0 · Créneau « confirmé » d’un forfait annulé : visible dans le filtre Historique, « n’occupe rien »");
   await p.getByLabel("Historique / forfaits").uncheck();
 
+  // D4 : validité affichée ; rappel et expiration tracés (minuteur de démonstration actif).
+  await p.goto(`${base}/admin?fiche=t:${demo.threads.prop1}`);
+  const validity = sheet(p).locator('[data-testid="proposal-deadline"]');
+  await validity.waitFor();
+  check(/Rappel le .* · expire le /.test(await validity.innerText()), `D4 · Fiche : « ${await validity.innerText()} »`);
+  await snap(p, "proposition-validite");
+  const deadlineState = async () => {
+    const [relance, echeance] = await Promise.all([demo.threads.relance, demo.threads.echeance].map(async id => (await (await planner.ctx.request.get(`${base}/api/team/planning/fiche/${id}`)).json()).dossier));
+    return { relance, echeance };
+  };
+  let dl = await deadlineState();
+  for (let i = 0; i < 20 && (dl.echeance.status !== "review" || !dl.relance.events.some(e => e.field === "proposal_reminder")); i++) { await p.waitForTimeout(500); dl = await deadlineState(); }
+  check(dl.relance.status === "proposed" && dl.relance.events.filter(e => e.field === "proposal_reminder").length === 1, "D4 · Proposition émise il y a 50 h : un rappel, proposition toujours active");
+  check(dl.echeance.status === "review" && dl.echeance.proposal === null && dl.echeance.events.some(e => e.field === "proposal_expired"), "D4 · Proposition émise il y a 74 h : expirée, dossier « En étude », événement tracé");
+  await p.keyboard.press("Escape");
+  await p.goto(`${base}/admin?fiche=t:${demo.threads.echeance}`);
+  await sheet(p).getByRole("tab", { name: "Historique" }).click();
+  await sheet(p).getByText("Proposition expirée (72 h)").waitFor();
+  await snap(p, "proposition-expiree");
+  await p.keyboard.press("Escape");
+
+  // D7 : annulation d'un créneau de forfait par l'équipe, crédit restitué une seule fois.
+  const j3 = await p.evaluate(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + 3 * 86400000)));
+  await p.goto(`${base}/admin?date=${j3}&vue=jour`);
+  const packSlot = p.locator('.pl-dayview .pl-entry[data-kind="legacy"]').filter({ hasText: "créneau de forfait" });
+  await packSlot.first().click();
+  await sheet(p).getByText("Annuler ce créneau de forfait (D7)").waitFor();
+  const before7 = (await (await planner.ctx.request.get(`${base}/api/team/planning/forfaits?booking=${demo.forfait}`)).json()).movements.length;
+  await sheet(p).locator("form").filter({ hasText: "D7" }).getByLabel("Motif interne *").fill("Fermeture de la salle (démonstration)");
+  await sheet(p).getByRole("button", { name: "Annuler et restituer le crédit" }).dblclick();
+  await sheet(p).getByText("2 h restituée(s) au forfait.").waitFor();
+  await snap(p, "forfait-restitution");
+  const ledger = (await (await planner.ctx.request.get(`${base}/api/team/planning/forfaits?booking=${demo.forfait}`)).json()).movements;
+  check(ledger.length === before7 + 2 && ledger.filter(m => m.kind === "restitution").length === 1 && ledger.find(m => m.kind === "restitution").hours === 2,
+    "D7 · Crédit restitué une seule fois (double clic) : débit constaté + restitution de 2 h tracés, aucun remboursement");
+  await p.keyboard.press("Escape");
+
   // Ancienne URL utile et recherche historique
   await p.goto(`${base}/admin?vue=messagerie&dossier=${demo.threads.question}`);
   await sheet(p).waitFor();
@@ -290,6 +350,16 @@ try {
   check(/Montant\s+(Tarif validé|Visible par le responsable planning)/.test(deskText) && !/€|\d+,\d{2}/.test(deskText), "R12 · Accueil : montants masqués (libellé « Tarif validé » sans chiffre)");
   await sheet(d).getByRole("button", { name: "Déplacer", exact: true }).click();
   check(await sheet(d).getByRole("button", { name: "Déplacer maintenant" }).count() === 0 && await sheet(d).getByRole("button", { name: "Proposer ce déplacement" }).isVisible(), "R12 · Accueil : « Déplacer maintenant » absent, « Proposer » disponible");
+  await d.keyboard.press("Escape");
+  await d.goto(`${base}/admin?fiche=t:${demo.threads.ambre}`);
+  await sheet(d).getByText("Demande :", { exact: false }).first().waitFor();
+  await d.goto(`${base}/admin?fiche=t:${demo.threads.prop1}`);
+  await sheet(d).getByRole("button", { name: "Confirmer", exact: true }).waitFor({ timeout: 5000 }).catch(() => undefined);
+  const deskConfirm = sheet(d).getByRole("button", { name: "Confirmer", exact: true });
+  check(!(await deskConfirm.count()) || await deskConfirm.isDisabled(), "D5 · Accueil : « Confirmer » indisponible (la confirmation revient au planning, à la direction ou au client)");
+  await d.keyboard.press("Escape");
+  await d.locator('.pl-grid .pl-entry[data-kind="rental"]').first().click();
+  await sheet(d).getByRole("button", { name: "Déplacer", exact: true }).click();
   await snap(d, "accueil-droits");
 
   // ——— Mobile 390 px ———

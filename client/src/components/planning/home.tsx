@@ -54,10 +54,14 @@ export function PlanningHome() {
     originKey.current = el.getAttribute("data-entry") ? `[data-entry="${el.getAttribute("data-entry")}"]` : el.getAttribute("data-thread") ? `[data-thread="${el.getAttribute("data-thread")}"]` : null;
   };
   const fiche = url.get("fiche");
+  const lastEntry = useRef<Entry | null>(null);
   const target: SheetTarget | null = (() => {
     if (!fiche) return null;
     if (fiche.startsWith("t:")) return { type: "thread", id: fiche.slice(2) };
-    const entry = board.data?.entries.find(e => e.id === fiche.slice(2)) ?? overview.data?.next.find(e => e.id === fiche.slice(2));
+    // Une occupation annulée depuis sa fiche quitte la grille : la fiche reste ouverte sur son dernier état connu.
+    const entry = board.data?.entries.find(e => e.id === fiche.slice(2)) ?? overview.data?.next.find(e => e.id === fiche.slice(2))
+      ?? (lastEntry.current?.id === fiche.slice(2) ? lastEntry.current : undefined);
+    if (entry) lastEntry.current = entry;
     return entry ? { type: "entry", entry } : null;
   })();
   const openEntry = useCallback((entry: Entry, el: HTMLElement) => { remember(el); url.set({ fiche: entry.threadId ? `t:${entry.threadId}` : `e:${entry.id}` }); }, [url]);
