@@ -179,7 +179,7 @@ const out = await db.transaction(async tx => {
   await rental("echeance", ["Yanis", "Perrin"], "demo-yanis@example.test", b, slot(wd(7), "14:00", "16:00"), "proposed", { proposal: slot(wd(7), "14:00", "16:00"), ageHours: 80, issuedHoursAgo: 74 });
   // D4 · Déplacements proposés (réservation actuelle conservée) : l'un émis il y a 50 h (rappel), l'autre il y a 74 h (expiration).
   for (const [key, who, space, current, proposal, ago] of [
-    ["move_relance", ["Nina", "Caron"], b, slot(wd(8), "09:30", "10:30"), slot(wd(8), "17:00", "18:00"), 50],
+    ["move_relance", ["Nina", "Caron"], b, slot(wd(8), "14:00", "15:00"), slot(wd(8), "17:00", "18:00"), 50],
     ["move_echeance", ["Omar", "Lefort"], a, slot(wd(8), "10:00", "11:00"), slot(wd(8), "18:00", "19:00"), 74],
   ] as const) {
     const id = await rental(key, [who[0], who[1]], `demo-${key.replace("_", "-")}@example.test`, space, current, "confirmed", { proposal, ageHours: ago + 30 });
