@@ -12,13 +12,14 @@ if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "productio
 }
 const { db } = await import("../server/db");
 const modules = {
-  agenda: { tables: agenda, file: "agenda/0000_shared_agenda.sql" },
+  agenda: { tables: agenda, file: "agenda/0000_shared_agenda.sql", additions: ["agenda/0001_session_staff.sql"] },
   review: { tables: review, file: "review/0000_verified_reviews.sql" },
   support: { tables: support, file: "support/0000_support_inbox.sql" },
   planning: { tables: planning, file: "planning/0000_planning_accueil.sql" },
   credit: { tables: credit, file: "credit/0000_forfait_credit.sql" },
 };
 const module = process.argv[2] ?? "support";
+const addColumn = /^ALTER TABLE "([a-z_]+)" ADD COLUMN "([a-z_]+)" [a-z ]+;?$/;
 if (module !== "agenda" && module !== "review" && module !== "support" && module !== "planning" && module !== "credit") throw new Error("Module inconnu.");
 try {
   const config = modules[module];
@@ -32,6 +33,15 @@ try {
         and table_name like ${`${module}\\_%`}
     `);
     const present = tables.filter(table => existing.rows.some(row => row.table_name === table.name));
+    // Ajouts ultérieurs : uniquement des colonnes facultatives (ADD COLUMN), appliquées si elles manquent.
+    const additions: string[] = [];
+    for (const file of ("additions" in config ? config.additions : []) as string[]) {
+      for (const statement of (await readFile(new URL(`../migrations/${file}`, import.meta.url), "utf8")).split("--> statement-breakpoint").map(s => s.trim()).filter(Boolean)) {
+        const match = addColumn.exec(statement);
+        if (!match || !match[1].startsWith(`${module}_`) || / not null/i.test(statement)) throw new Error("Instruction inattendue dans la mise à jour additive.");
+        additions.push(statement);
+      }
+    }
     if (present.length === 0) {
       for (const statement of migration.split("--> statement-breakpoint").map(s => s.trim()).filter(Boolean)) {
         if (!ddl.test(statement)) {
@@ -39,7 +49,15 @@ try {
         }
         await tx.execute(sql.raw(statement));
       }
+      for (const statement of additions) await tx.execute(sql.raw(statement));
       return;
+    }
+    for (const statement of additions) {
+      const [, table, column] = addColumn.exec(statement)!;
+      if (!existing.rows.some(row => row.table_name === table && row.column_name === column)) {
+        await tx.execute(sql.raw(statement));
+        existing.rows.push({ table_name: table, column_name: column });
+      }
     }
     if (present.length !== tables.length || tables.some(table =>
       table.columns.some(column => !existing.rows.some(row => row.table_name === table.name && row.column_name === column.name)))) {

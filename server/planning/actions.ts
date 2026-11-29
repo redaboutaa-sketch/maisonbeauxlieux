@@ -2,14 +2,16 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
-  agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningRoles, spaces, supportAgents, supportHistory, supportThreads, users,
+  agendaDossiers, agendaEvents, creditUses, agendaOccupations, agendaSessions, planningAlerts, planningRoles, spaces, supportAgents, supportHistory, supportThreads, users,
 } from "@shared/schema";
-import { agendaId, formatParis, formulas, keys, money, parisLocal, scheduleGapLabels, scheduleGaps, slotInput, type Schedule, type Slot } from "@shared/agenda";
+import { agendaId, appointmentInput, formatParis, formulas, keys, money, parisLocal, scheduleGapLabels, scheduleGaps, slotInput, type Schedule, type Slot } from "@shared/agenda";
 import { categoryKeys } from "@shared/support";
 import { db } from "../db";
 import { createSupportThread, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
 import { checkSchedule, findConflicts, lockRooms, roomConfiguration, validSlot, type ConflictInfo } from "../agenda/rooms";
 import { agreementInput, assessRental, checkVersion, raiseAlert, recordDecision, replayed, versionOf } from "../agenda/dossiers";
+import { adjustForfaitUse } from "./credit";
+import { forfaitBalance } from "./balance";
 import { notifyAgendaClient, priceTraining, snapshot } from "../agenda/sessions";
 import { permissionsFor, require as allow, saveSetting, isSettingKey } from "./permissions";
 
@@ -73,7 +75,7 @@ export const moveInput = z.object({
   mode: z.enum(["now", "propose"]).optional(),
   key: z.string().uuid().optional(), version: z.string().max(40).optional(),
   clientMessage: z.string().trim().max(700).optional(), internalReason: z.string().trim().max(700).optional(),
-  agreement: agreementInput.optional(), scheduleReason: z.string().trim().max(400).optional(), appointmentNote: z.string().trim().max(400).optional(), price: money.optional(),
+  agreement: agreementInput.optional(), scheduleReason: z.string().trim().max(400).optional(), appointment: appointmentInput.optional(), price: money.optional(),
 }).strict();
 
 async function moveContext(tx: typeof db | Tx, actor: Actor, threadId: string) {
@@ -142,7 +144,7 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
     const fields = { spaceId: input.spaceId, slot, formula: row.form.formula as keyof typeof formulas, guests: Number(row.form.guests), offer: row.form.offer === "lancement" ? "lancement" as const : undefined };
     let quote;
     try {
-      quote = await assessRental(tx, fields, slot, true, threadId, { derogation: input.scheduleReason, appointment: input.appointmentNote });
+      quote = await assessRental(tx, fields, slot, true, threadId, { derogation: input.scheduleReason, appointment: input.appointment });
     } catch (error) {
       if (error instanceof SupportError && error.status === 409) {
         const { policy } = await roomConfiguration(tx, input.spaceId);
@@ -152,9 +154,18 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
       }
       throw error;
     }
-    const price = input.price ?? quote.price ?? row.validatedPrice;
+    // Réservation réglée par forfait : aucun montant ; seule la durée compte (différence débitée ou restituée).
+    const [forfaitUse] = await tx.select().from(creditUses).where(and(eq(creditUses.threadId, threadId), eq(creditUses.status, "active")));
+    if (forfaitUse && input.price) throw new SupportError(400, "Une réservation réglée par forfait ne porte pas de montant.");
+    const price = forfaitUse ? row.validatedPrice : input.price ?? quote.price ?? row.validatedPrice;
     if (price == null) throw new SupportError(400, "Le tarif du nouveau créneau doit être validé.");
-    if (price !== row.validatedPrice && mode === "now" && !(perms.priceException && input.agreement)) {
+    if (forfaitUse && mode === "propose") {
+      // Vérification anticipée (le solde est contrôlé de nouveau, sous verrou, à l'acceptation).
+      const extra = (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000 - forfaitUse.minutes;
+      const balance = await forfaitBalance(tx, forfaitUse.bookingId);
+      if (extra > 0 && (!balance || balance.availableMinutes < extra)) throw new SupportError(409, `Solde de forfait insuffisant pour allonger la réservation (${extra} min supplémentaires). La réservation actuelle est conservée.`);
+    }
+    if (!forfaitUse && price !== row.validatedPrice && mode === "now" && !(perms.priceException && input.agreement)) {
       throw new SupportError(409, "Le montant change : proposez ce déplacement au client, ou appliquez l’exception tarifaire avec son accord (décision D3).");
     }
     const now = new Date();
@@ -168,12 +179,13 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
       await tx.update(agendaDossiers).set({ proposal: target, proposalQuote: { ...snapshot(quote), price }, updatedAt: now }).where(eq(agendaDossiers.threadId, threadId));
       const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: input.spaceId, field: "reschedule", from: `${row.current!.start}/${row.current!.end}`,
         to: "proposed", reason: input.clientMessage, data: { mode, internalReason: input.internalReason, previous: row.current, previousSpace: row.spaceId, next: slot, nextSpace: input.spaceId, price,
-          scheduleReason: input.scheduleReason, appointmentNote: input.appointmentNote } }).returning();
+          scheduleReason: input.scheduleReason, appointment: input.appointment } }).returning();
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
       const outcome = { ok: true, event: event.id, mode };
       await recordDecision(tx, key, replay?.fingerprint, threadId, `move:${mode}`, actor.id, outcome);
       return outcome;
     }
+    const credit = forfaitUse ? await adjustForfaitUse(tx, { threadId, slot, spaceId: input.spaceId, actorId: actor.id, ref: `move-${key ?? randomUUID()}`, now }) : null;
     // Échange atomique : libérer l'ancienne occupation et occuper la nouvelle dans la même transaction.
     await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)));
     const { policy } = await roomConfiguration(tx, input.spaceId);
@@ -183,7 +195,7 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
     if (t.spaceId !== input.spaceId) await tx.update(supportThreads).set({ spaceId: input.spaceId, contextLabel: room.name }).where(eq(supportThreads.id, threadId));
     const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: input.spaceId, field: "slot", from: `${row.current!.start}/${row.current!.end}`,
       to: `${slot.start}/${slot.end}`, reason: input.clientMessage,
-      data: { mode, internalReason: input.internalReason, agreement: input.agreement, scheduleReason: input.scheduleReason, appointmentNote: input.appointmentNote, previous: row.current, previousSpace: row.spaceId, next: slot, nextSpace: input.spaceId, price, previousPrice: row.validatedPrice } }).returning();
+      data: { mode, internalReason: input.internalReason, agreement: input.agreement, ...(credit ? { forfait: credit } : {}), scheduleReason: input.scheduleReason, appointment: input.appointment, previous: row.current, previousSpace: row.spaceId, next: slot, nextSpace: input.spaceId, price, previousPrice: row.validatedPrice } }).returning();
     await notifyAgendaClient(tx, threadId, `event:${event.id}`);
     const outcome = { ok: true, event: event.id, mode, slot, spaceId: input.spaceId };
     await recordDecision(tx, key, replay?.fingerprint, threadId, `move:${mode}`, actor.id, outcome);

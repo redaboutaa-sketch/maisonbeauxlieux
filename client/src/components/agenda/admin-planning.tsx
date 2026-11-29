@@ -29,7 +29,7 @@ export function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule 
   return <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (!save.isPending) save.mutate(); }}>
     <p className="text-sm text-muted-foreground">Ne reprenez pas les horaires généraux sans validation de cet espace. Sans plage ni capacité validée, le public voit « Disponibilité à confirmer ». Les prix continuent de venir du catalogue.</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Field id="policy-capacity" label="Capacité locative validée" value={data.capacity ?? ""} change={v => update({ capacity: v ? Number(v) : null })} type="number" min={1} max={200} />
+      <Field id="policy-capacity" label="Capacité totale (toutes les personnes présentes)" value={data.capacity ?? ""} change={v => update({ capacity: v ? Number(v) : null })} type="number" min={1} max={200} />
       <Field id="policy-before" label="Préparation (min) · vide = à compléter" value={data.before ?? ""} change={v => update({ before: num(v) })} type="number" min={0} max={10080} />
       <Field id="policy-after" label="Nettoyage (min) · vide = à compléter" value={data.after ?? ""} change={v => update({ after: num(v) })} type="number" min={0} max={10080} />
       <Field id="policy-lead" label="Délai minimum (min) · vide = à compléter" value={data.lead ?? ""} change={v => update({ lead: num(v) })} type="number" min={0} max={10080} />
@@ -55,13 +55,18 @@ export function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule 
         onClick={() => update({ openings: [...data.openings, { day: 1, start: "", end: "" }] })}>Ajouter une plage</Button>
     </fieldset>
     <fieldset className="space-y-2"><legend className="font-medium">Bornes des formules tarifaires validées</legend>
-      <p className="text-sm text-muted-foreground">La formule horaire affiche un montant seulement pour des heures entières. Une offre de lancement est traitée séparément, sans remise automatique.</p>
+      <p className="text-sm text-muted-foreground">Durées de location (temps client, marges exclues). Aucun prix horaire n’est calculé sans offre horaire publiée : la location à l’heure se règle par forfait ou sur tarif validé. Une offre de lancement est traitée séparément, sans remise automatique.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id="policy-start-step" label="Pas des heures de début (min)" type="number" min={1} max={60} value={data.startStep ?? ""} change={v => update({ startStep: v ? Number(v) : undefined })} />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(data.hourlyOffer)} onChange={e => update({ hourlyOffer: e.target.checked })} />Offre horaire publiée au catalogue</label>
+      </div>
       {data.rates.map((rate, i) => {
         const edit = (p: Partial<typeof rate>) => update({ rates: data.rates.map((row, j) => j === i ? { ...row, ...p } : row) });
-        return <div key={i} className="grid items-end gap-2 rounded border p-2 sm:grid-cols-4">
+        return <div key={i} className="grid items-end gap-2 rounded border p-2 sm:grid-cols-5">
           <Choice id={`rate-formula-${i}`} label="Formule" value={rate.formula} change={v => edit({ formula: v as typeof rate.formula })} items={Object.entries(formulas)} />
           <Field id={`rate-min-${i}`} label="Minimum (min) *" type="number" min={1} max={1440} required value={rate.min || ""} change={v => edit({ min: Number(v) })} />
           <Field id={`rate-max-${i}`} label="Maximum (min) *" type="number" min={1} max={1440} required value={rate.max || ""} change={v => edit({ max: Number(v) })} />
+          <Field id={`rate-step-${i}`} label="Pas au-delà du minimum (min)" type="number" min={1} max={1440} value={rate.step ?? ""} change={v => edit({ step: v ? Number(v) : undefined })} />
           <Button type="button" size="sm" variant="outline" onClick={() => update({ rates: data.rates.filter((_r, j) => j !== i) })}>Retirer</Button>
         </div>;
       })}

@@ -7,8 +7,9 @@ import {
   type Booking, type InsertBooking, type ContactMessage, type InsertContactMessage,
   type Document, type InsertDocument, type Signature, type SiteContent,
   type ForfaitSlot, type InsertForfaitSlot,
-  FORFAIT_HOURS, isForfait,
+  FORFAIT_HOURS, isForfait, creditUses,
 } from "@shared/schema";
+import { forfaitBalances, type Validity } from "./planning/balance";
 
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
@@ -66,7 +67,8 @@ export interface IStorage {
   deleteDocument(id: number): Promise<void>;
 
   // Forfait slots
-  getUserForfaits(userId: number): Promise<(Booking & { space?: Space; usedHours: number; remainingHours: number; slots: ForfaitSlot[] })[]>;
+  getUserForfaits(userId: number): Promise<(Booking & { space?: Space; usedHours: number; remainingHours: number; usedMinutes: number; remainingMinutes: number;
+    availableMinutes: number; validity: Validity; uses: { threadId: string; minutes: number; startsAt: string; status: string; space: string | null }[]; slots: ForfaitSlot[] })[]>;
   getForfaitSlots(bookingId: number): Promise<ForfaitSlot[]>;
   checkSlotOverlap(spaceId: number, date: string, startTime: string, endTime: string, excludeSlotId?: number): Promise<boolean>;
   createForfaitSlot(data: InsertForfaitSlot): Promise<ForfaitSlot>;
@@ -330,9 +332,13 @@ export class DatabaseStorage implements IStorage {
       const slots = await db.select().from(forfaitSlots)
         .where(and(eq(forfaitSlots.bookingId, booking.id), eq(forfaitSlots.status, "confirmed")))
         .orderBy(forfaitSlots.date, forfaitSlots.startTime);
-      const usedHours = slots.reduce((sum, s) => sum + s.hours, 0);
-      const totalHours = FORFAIT_HOURS[booking.bookingType as keyof typeof FORFAIT_HOURS] ?? 0;
-      result.push({ ...booking, space, usedHours, remainingHours: totalHours - usedHours, slots });
+      // Solde : source unique (anciens créneaux confirmés + réservations du planning rattachées), en minutes.
+      const balance = (await forfaitBalances(db, [booking.id])).get(booking.id)!;
+      const uses = await db.select({ threadId: creditUses.threadId, minutes: creditUses.minutes, startsAt: creditUses.startsAt, status: creditUses.status, space: spaces.name })
+        .from(creditUses).leftJoin(spaces, eq(spaces.id, creditUses.spaceId)).where(eq(creditUses.bookingId, booking.id)).orderBy(creditUses.startsAt);
+      result.push({ ...booking, space, usedHours: balance.usedMinutes / 60, remainingHours: balance.remainingMinutes / 60,
+        usedMinutes: balance.usedMinutes, remainingMinutes: balance.remainingMinutes, availableMinutes: balance.availableMinutes, validity: balance.validity,
+        uses: uses.map(u => ({ ...u, startsAt: u.startsAt.toISOString() })), slots });
     }
     return result;
   }

@@ -860,9 +860,16 @@ export default function MonCompte() {
                 const totalH = isForfait(f.bookingType) ? (FORFAIT_HOURS[f.bookingType as keyof typeof FORFAIT_HOURS] ?? 0) : 0;
                 const usedH = f.usedHours ?? 0;
                 const remainH = f.remainingHours ?? (totalH - usedH);
+                // Solde en minutes (source unique côté serveur), affiché en heures et minutes.
+                const hText = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
+                const remainText = hText(f.remainingMinutes ?? Math.round(remainH * 60));
+                const usedText = hText(f.usedMinutes ?? Math.round(usedH * 60));
                 const pct = totalH > 0 ? Math.round((usedH / totalH) * 100) : 0;
                 const slots: any[] = f.slots ?? [];
-                const canBook = f.paymentStatus === "paid" && remainH > 0;
+                const uses: any[] = f.uses ?? [];
+                const validity = f.validity ?? { status: "unknown" };
+                const canBook = f.paymentStatus === "paid" && (f.availableMinutes ?? remainH * 60) > 0;
+                const parisNow = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 16).replace(" ", "T");
                 return (
                   <Card key={f.id} className="border-0 shadow-md" data-testid={`card-forfait-${f.id}`}>
                     <CardHeader className="pb-3">
@@ -875,7 +882,7 @@ export default function MonCompte() {
                             <Badge variant={f.paymentStatus === "paid" ? "default" : "secondary"} className="text-xs">
                               {f.paymentStatus === "paid" ? "Payé" : f.paymentStatus === "deposit" ? "Acompte versé" : "En attente"}
                             </Badge>
-                            <span className="text-xs text-muted-foreground">{remainH}h restantes sur {totalH}h</span>
+                            <span className="text-xs text-muted-foreground" data-testid={`text-forfait-remaining-${f.id}`}>{remainText} restantes sur {totalH} h</span>
                           </div>
                         </div>
                         {canBook && ONLINE_PAYMENTS_ENABLED && (
@@ -893,11 +900,30 @@ export default function MonCompte() {
                     <CardContent className="space-y-4">
                       <div>
                         <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                          <span>{usedH}h utilisées</span>
+                          <span>{usedText} utilisées</span>
                           <span>{pct}%</span>
                         </div>
                         <Progress value={pct} className="h-2" />
                       </div>
+                      <p className="text-xs text-muted-foreground" data-testid={`text-forfait-validity-${f.id}`}>
+                        {validity.status === "valid" ? `Valable jusqu’au ${format(parseISO(validity.validUntil), "d MMMM yyyy", { locale: fr })} inclus.`
+                          : validity.status === "expired" ? `Échu depuis le ${format(parseISO(validity.expiresOn), "d MMMM yyyy", { locale: fr })} : les heures restantes ne peuvent plus être réservées.`
+                          : "Validité : date d’achat à confirmer par l’équipe."}
+                      </p>
+                      {uses.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Réservations réglées par ce forfait</p>
+                          <div className="space-y-2">
+                            {uses.map((u: any) => (
+                              <div key={u.threadId} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm" data-testid={`row-use-${u.threadId}`}>
+                                <span><span className="font-medium">{format(parseISO(u.startsAt), "d MMMM yyyy, HH:mm", { locale: fr })}</span>
+                                  <span className="text-muted-foreground ml-2">{u.space ?? ""}</span></span>
+                                <Badge variant="outline" className="text-xs">{u.status === "active" ? hText(u.minutes) : `${hText(u.minutes)} rendues`}</Badge>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {slots.length > 0 && (
                         <div>
                           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Créneaux planifiés</p>
@@ -912,15 +938,22 @@ export default function MonCompte() {
                                     <Badge variant="outline" className="ml-2 text-xs">{s.hours}h</Badge>
                                   </div>
                                 </div>
-                                {s.status !== "cancelled" && (
+                                {s.status !== "cancelled" && `${s.date}T${s.startTime}` <= parisNow && (
+                                  <span className="text-xs text-muted-foreground">Commencé : contactez l’équipe</span>
+                                )}
+                                {s.status !== "cancelled" && `${s.date}T${s.startTime}` > parisNow && (
                                   <Button
                                     variant="ghost"
                                     size="sm"
                                     className="text-destructive hover:text-destructive h-7 px-2"
                                     onClick={async () => {
-                                      await apiRequest("DELETE", `/api/forfait-slots/${s.id}`);
+                                      try {
+                                        await apiRequest("DELETE", `/api/forfait-slots/${s.id}`);
+                                        toast({ title: "Créneau annulé", description: "Les heures sont rendues à votre solde." });
+                                      } catch (error) {
+                                        toast({ title: "Annulation impossible", description: error instanceof Error ? error.message.replace(/^\d+:\s*/, "") : undefined, variant: "destructive" });
+                                      }
                                       refetchForfaits();
-                                      toast({ title: "Créneau annulé" });
                                     }}
                                     data-testid={`button-cancel-slot-${s.id}`}
                                   >

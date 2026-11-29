@@ -8,6 +8,13 @@
       "when": 1795294651201,
       "tag": "0000_shared_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795988757520,
+      "tag": "0001_session_staff",
+      "breakpoints": true
     }
   ]
 }

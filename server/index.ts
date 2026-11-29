@@ -6,6 +6,7 @@ import { ONLINE_PAYMENTS_ENABLED } from "../shared/payment-policy";
 import { registerSeoRoutes } from "./seo";
 import { startSupportMail } from "./support/mail";
 import { startProposalDeadlines } from "./planning/deadlines";
+import { startForfaitNotices } from "./planning/notices";
 
 const app = express();
 const httpServer = createServer(app);
@@ -77,6 +78,7 @@ async function initStripe() {
   await registerRoutes(httpServer, app);
   startSupportMail();
   startProposalDeadlines(); // inactif sauf PLANNING_PROPOSAL_DEADLINES=enabled (préproduction)
+  startForfaitNotices(); // inactif sauf FORFAIT_EXPIRY_NOTICES=enabled (préproduction, Mailpit)
   registerSeoRoutes(app);
   app.use("/api", (_req, res) => {
     res.status(404).set("X-Robots-Tag", "noindex").json({ message: "Route API non trouvée" });

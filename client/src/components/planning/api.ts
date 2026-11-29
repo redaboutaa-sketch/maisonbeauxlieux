@@ -57,7 +57,12 @@ export type Fiche = {
     version: string; events: FicheEvent[]; amountsHidden?: boolean;
     proposalDeadlines?: { issuedAt: string; remindAt: string; expiresAt: string } | null;
     /** Règles appliquées au créneau demandé (demande à traiter) : la confirmation exige des règles complètes. */
-    rules?: { state: "checked" | "incomplete" | "appointment" | "outside" | "lead" | "past" | "unknown"; gaps: string[]; derogation: boolean } | null;
+    rules?: { state: "checked" | "incomplete" | "appointment" | "outside" | "lead" | "step" | "past" | "unknown"; gaps: string[]; derogation: boolean } | null;
+    /** Forfait : réservation rattachée et forfaits du client proposables à la confirmation (planning, direction). */
+    forfait?: null | {
+      use: null | { bookingId?: number; minutes: number; status: string; startsAt?: string; balance?: { remainingMinutes: number; availableMinutes: number } | null };
+      options: { bookingId: number; type: string; remainingMinutes: number; availableMinutes: number; validity: { status: string; validUntil?: string } }[];
+    };
   };
   documents: { id: number; name: string; type: string; createdAt: string }[];
   alerts: { id: number; kind: string; message: string; at: string }[];

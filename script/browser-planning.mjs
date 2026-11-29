@@ -103,6 +103,8 @@ try {
   const titleCount = await p.locator(".pl-main").getByText(dayTitle, { exact: true }).count();
   check(titleCount === 1, `Vue Jour : un seul titre de date (« ${dayTitle} » × ${titleCount})`);
   check(/Ouverture : 09:00–20:00|Sur rendez-vous/.test(await p.locator(".pl-dayrules").innerText()), "Vue Jour : horaires d’ouverture par espace");
+  const windows = await p.locator('.pl-dayrules [data-testid="client-window"]').allInnerTexts();
+  check(windows.length >= 1 && windows.every(t => /créneaux client 09:15–19:45/.test(t)), `Règles proposées · Vue Jour : marges rendues visibles (« ${windows[0]?.trim() ?? "—"} »)`);
   const align = await p.evaluate(() => {
     const labels = [...document.querySelectorAll(".pl-dayview > div:first-child .pl-hour")];
     return [...document.querySelectorAll(".pl-dayview .pl-entry")].slice(0, 6).map(card => {
@@ -166,6 +168,9 @@ try {
   await sheet(p).getByText("Conversation : En cours").waitFor({ timeout: 5000 }).then(() => check(true, "R5 · Réponse envoyée depuis la fiche ; conversation passée « En cours »"), () => check(false, "R5 · conversation « En cours »"));
   await sheet(p).getByRole("button", { name: "Confirmer", exact: true }).click();
   check(await sheet(p).getByText("Montant différent avec accord du client (D3)").isVisible(), "D3 · Responsable planning : montant différent possible, avec motif, accord daté et canal");
+  // Pas d'offre horaire publiée : la location à l'heure d'Ambre est réglée par son forfait (débit à la confirmation).
+  await sheet(p).locator("#c-forfait").selectOption(String(demo.forfaits.ambreSoon));
+  check(await sheet(p).getByText("Montant différent avec accord du client (D3)").count() === 0, "Forfait choisi : aucun montant saisi (D3 masqué)");
   await sheet(p).getByRole("button", { name: "Confirmer la réservation" }).click();
   await sheet(p).getByText("Réservation confirmée").waitFor();
   await p.locator(".pl-sheet").getByRole("button", { name: /Fermer la fiche/ }).click();
@@ -291,9 +296,11 @@ try {
   await sheet(p).locator("form").filter({ hasText: "D7" }).getByLabel("Motif interne *").fill("Fermeture de la salle (démonstration)");
   await sheet(p).getByRole("button", { name: "Annuler et restituer le crédit" }).dblclick();
   await sheet(p).getByText("2 h restituée(s) au forfait.").waitFor();
+  const ledgerAfter = await (await planner.ctx.request.get(`${base}/api/team/planning/forfaits?booking=${demo.forfait}`)).json();
   await snap(p, "forfait-restitution");
   const ledger = (await (await planner.ctx.request.get(`${base}/api/team/planning/forfaits?booking=${demo.forfait}`)).json()).movements;
-  check(ledger.length === before7 + 2 && ledger.filter(m => m.kind === "restitution").length === 1 && ledger.find(m => m.kind === "restitution").hours === 2,
+  void ledgerAfter;
+  check(ledger.length === before7 + 2 && ledger.filter(m => m.kind === "restitution").length === 1 && ledger.find(m => m.kind === "restitution").minutes === -120,
     "D7 · Crédit restitué une seule fois (double clic) : débit constaté + restitution de 2 h tracés, aucun remboursement");
   await p.keyboard.press("Escape");
 
@@ -315,18 +322,19 @@ try {
 
   // ——— Proposition de déplacement, acceptée depuis une autre session (cliente) ———
   await p.goto(`${base}/admin?section=reservations`);
-  await p.getByRole("button", { name: /Chloé/ }).click();
+  await p.getByRole("button", { name: /Chloé/ }).first().click();
   await sheet(p).getByRole("button", { name: "Déplacer", exact: true }).click();
   const j5 = await p.evaluate(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(Date.now() + 5 * 86400000)));
   await sheet(p).locator("#m-day").fill(j5);
-  await sheet(p).locator("#m-start").selectOption("09:00");
+  await sheet(p).locator("#m-start").selectOption("09:30");
   await sheet(p).locator(".pl-success").filter({ hasText: "Disponible" }).waitFor();
   await sheet(p).getByRole("button", { name: "Proposer ce déplacement" }).click();
   await sheet(p).getByText("Déplacement proposé").first().waitFor();
   check(true, "R9 · Déplacement proposé : réservation actuelle conservée, nouvelle plage en pointillés");
   const client = await session("chloe");
   await client.page.goto(`${base}/mon-compte?vue=messages`);
-  await client.page.getByText(/Atelier Lumière/).first().click();
+  const chloeRef = (await (await planner.ctx.request.get(`${base}/api/team/planning/fiche/${demo.threads.chloe}`)).json()).thread.reference;
+  await client.page.getByText(chloeRef).first().click();
   await client.page.getByText("Déplacement proposé par l’équipe").waitFor();
   await client.page.getByRole("button", { name: "Accepter ce créneau" }).click();
   await client.page.getByRole("button", { name: "Valider ma décision" }).click();
@@ -336,6 +344,45 @@ try {
   await p.locator(".pl-dayview").waitFor();
   const moved = await p.locator('.pl-dayview .pl-entry[data-kind="rental"]').filter({ hasText: "Chloé" }).count();
   check(moved === 1, "R9 · Acceptation depuis la session cliente (navigateur distinct) : la réservation passe au nouveau créneau");
+
+  // ——— Forfait rattaché au nouveau planning : débit à la confirmation, solde visible dans Mon compte ———
+  const mineBefore = (await (await client.ctx.request.get(`${base}/api/forfaits`)).json()).find(f => f.id === demo.forfait);
+  await p.goto(`${base}/admin?fiche=t:${demo.threads.chloe_forfait}`);
+  await sheet(p).getByRole("button", { name: "Confirmer", exact: true }).click();
+  const forfaitSelect = sheet(p).locator("#c-forfait");
+  await forfaitSelect.waitFor();
+  const optionText = await forfaitSelect.locator(`option[value="${demo.forfait}"]`).innerText();
+  check(/Forfait 10 h · \d+ h( \d\d)? disponibles · valable jusqu’au/.test(optionText), `Forfait proposé à la confirmation avec solde et validité (« ${optionText} »)`);
+  await forfaitSelect.selectOption(String(demo.forfait));
+  await sheet(p).getByRole("button", { name: "Confirmer la réservation" }).click();
+  await sheet(p).getByText("Réservation confirmée").waitFor();
+  await p.goto(`${base}/admin?fiche=t:${demo.threads.chloe_forfait}`);
+  const useText = await sheet(p).locator('[data-testid="forfait-use"]').innerText();
+  check(/Réglée par forfait · 2 h débitées/.test(useText), `Fiche : « ${useText} »`);
+  await snap(p, "forfait-confirmation");
+  const mineAfter = (await (await client.ctx.request.get(`${base}/api/forfaits`)).json()).find(f => f.id === demo.forfait);
+  check(mineBefore.remainingMinutes - mineAfter.remainingMinutes === 120 && mineAfter.uses.some(u => u.threadId === demo.threads.chloe_forfait && u.minutes === 120),
+    `Mon compte : solde ${mineBefore.remainingMinutes / 60} h → ${mineAfter.remainingMinutes / 60} h après confirmation (même source que la réservation suivante)`);
+  await client.page.goto(`${base}/mon-compte`);
+  await client.page.getByTestId("tab-forfaits").click();
+  const remainingText = await client.page.getByTestId(`text-forfait-remaining-${demo.forfait}`).innerText();
+  const validityText = await client.page.getByTestId(`text-forfait-validity-${demo.forfait}`).innerText();
+  const hh = Math.floor(mineAfter.remainingMinutes / 60), mm = mineAfter.remainingMinutes % 60;
+  check(remainingText.startsWith(`${hh} h${mm ? ` ${String(mm).padStart(2, "0")}` : ""} restantes sur 10 h`) && /Valable jusqu’au .* inclus/.test(validityText) && await client.page.getByTestId(`row-use-${demo.threads.chloe_forfait}`).isVisible(),
+    `Mon compte (cliente) : « ${remainingText} » · « ${validityText} » · réservation du planning listée`);
+  await snap(client.page, "mon-compte-forfait");
+  const ambreClient = await session("ambre");
+  const ambreForfaits = await (await ambreClient.ctx.request.get(`${base}/api/forfaits`)).json();
+  const expiredPack = ambreForfaits.find(f => f.id === demo.forfaits.ambreExpired);
+  check(expiredPack.validity.status === "expired" && expiredPack.availableMinutes === 0 && expiredPack.remainingMinutes === 600, "Forfait échu : 10 h restantes visibles, aucune disponible pour une nouvelle réservation");
+  const mobileClient = await session("chloe", { width: 390, height: 844 });
+  await mobileClient.page.goto(`${base}/mon-compte`);
+  await mobileClient.page.getByTestId("tab-forfaits").click();
+  await mobileClient.page.getByTestId(`text-forfait-validity-${demo.forfait}`).waitFor();
+  const clientOverflow = await mobileClient.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(clientOverflow <= 1, `Mon compte 390 px : forfaits lisibles sans défilement horizontal (écart ${clientOverflow} px)`);
+  await mobileClient.page.getByTestId(`card-forfait-${demo.forfait}`).scrollIntoViewIfNeeded();
+  await snap(mobileClient.page, "mobile-mon-compte-forfait");
 
   // ——— Règles incomplètes : confirmation bloquée, aucun champ de motif proposé (dérogation non validée) ———
   await p.goto(`${base}/admin?fiche=t:${demo.threads.ines}`);

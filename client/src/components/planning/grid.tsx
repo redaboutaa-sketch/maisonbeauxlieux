@@ -65,7 +65,7 @@ export function DayView({ data, day, open }: { data: Board; day: string; open: O
   const items = data.entries.filter(e => overlapsDay(e, day));
   return <div>
     {data.days[0]?.dst && <p className="mb-2 text-sm font-semibold">{data.days[0].dst}</p>}
-    <div className="pl-dayrules">{data.rooms.map(room => <span key={room.id}><strong>{room.name}</strong> · <RuleState state={room.days[0]?.state ?? "unknown"} ranges={room.days[0]?.ranges ?? []} /></span>)}</div>
+    <div className="pl-dayrules">{data.rooms.map(room => <span key={room.id}><strong>{room.name}</strong> · <RuleState state={room.days[0]?.state ?? "unknown"} ranges={room.days[0]?.ranges ?? []} />{clientWindows(room)}</span>)}</div>
     <div className="pl-dayview" style={{ ["--pl-rooms" as string]: data.rooms.length }}>
       <div><div className="pl-dayhead" aria-hidden />{Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour">{String(startHour + i).padStart(2, "0")}:00</div>)}</div>
       {data.rooms.map(room => <div key={room.id} className="pl-daycol" aria-label={`${room.name}, ${longDay(day)}`} role="group">
@@ -118,6 +118,14 @@ export function MonthView({ data, onDay }: { data: Month; onDay: (day: string) =
     </div>
     <p className="mt-2 text-xs text-[color:var(--pl-muted)]">Pictogrammes : clé = location, toque = formation, interdit = blocage/fermeture, horloge = historique, calendrier = proposition, triangle = conflit. Cliquez un jour pour le détail.</p>
   </div>;
+}
+
+// Marges comprises : 09:00–20:00 avec 15/15 min ⇒ créneaux client 09:15–19:45.
+const shift = (hm: string, delta: number) => { const t = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + delta; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+function clientWindows(room: Board["rooms"][number]) {
+  const day = room.days[0];
+  if (day?.state !== "open" || !day.ranges.length || room.rules?.before == null || room.rules?.after == null || (!room.rules.before && !room.rules.after)) return null;
+  return <span className="text-xs text-[color:var(--pl-muted)]" data-testid="client-window"> (créneaux client {day.ranges.map(r => `${shift(r.start, room.rules!.before!)}–${shift(r.end, -room.rules!.after!)}`).join(", ")})</span>;
 }
 
 export function MobileList({ data, open, from }: { data: Board; open: Open; from: string }) {

@@ -36,7 +36,8 @@ export default function ReservationEspace() {
           <Choice id="rental-space" label="Espace *" value={spaceId} change={setSpace} items={(spaces.data ?? []).map(s => [String(s.id), s.name])} placeholder="Choisir un espace" required />
           <Dates slot={slot} setSlot={setSlot} prefix="rental" />
           <Choice id="rental-formula" label="Formule souhaitée *" value={formula} change={setFormula} items={Object.entries(formulas)} placeholder="Choisir" required />
-          <Field id="rental-guests" label="Nombre total de personnes *" value={guests} change={setGuests} type="number" min={1} max={200} required />
+          <Field id="rental-guests" label="Nombre total de personnes présentes, vous compris *" value={guests} change={setGuests} type="number" min={1} max={200} required />
+          <p className="text-xs text-muted-foreground">Comptez toutes les personnes : vous, vos assistant·e·s et vos client·e·s ou apprenant·e·s (ex. 1 formatrice + 4 apprenantes = 5).</p>
           {offer && <p className="text-sm">Contexte : offre de lancement. Son application et son tarif seront confirmés par l’équipe.</p>}
           <ErrorText error={spaces.error} />
         </>}
@@ -48,7 +49,7 @@ export default function ReservationEspace() {
           {quote.isPending && <p role="status">Vérification du créneau et des conditions…</p>}
           {quote.data && <QuoteDisplay data={quote.data} />}
           <p className="text-sm"><strong>{person.firstName} {person.lastName}</strong> · {person.email} · {person.phone}</p>
-          <p className="text-sm">{use} · {guests} personne(s){offer && " · Offre de lancement à étudier"}</p>
+          <p className="text-sm">{use} · {guests} personne(s) au total{offer && " · Offre de lancement à étudier"}</p>
           <PrivacyNotice /><ErrorText error={quote.error || request.error} />
           {(quote.isError || request.isError) && <Button variant="outline" type="button" onClick={() => { request.reset(); quote.mutate(); }}>Actualiser le récapitulatif</Button>}
         </>}

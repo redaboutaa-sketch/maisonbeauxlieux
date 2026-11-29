@@ -43,15 +43,14 @@ function Decision({ data, refresh }: { data: DossierDetail; refresh: () => void 
   const [price, setPrice] = useState("");
   const [priceReason, setPriceReason] = useState("");
   const [scheduleReason, setScheduleReason] = useState("");
-  const [appointmentNote, setAppointmentNote] = useState("");
   const [proposal, setProposal] = useState<Slot>(blankSlot);
   const mutation = useMutation({
     mutationFn: () => supportApi(`/api/team/agenda/dossiers/${data.threadId}`, "PATCH", {
       ...(status && { status }), ...(funding && { fundingStatus: funding }), ...(reason && { reason }),
       ...(price !== "" && { price }), ...(priceReason && { priceReason }), ...(scheduleReason && { scheduleReason }),
-      ...(appointmentNote && { appointmentNote }), ...(status === "proposed" && { proposal }),
+      ...(status === "proposed" && { proposal }),
     }),
-    onSuccess: () => { setStatus(""); setFunding(""); setReason(""); setProposal(blankSlot); setPrice(""); setPriceReason(""); setScheduleReason(""); setAppointmentNote(""); refresh(); },
+    onSuccess: () => { setStatus(""); setFunding(""); setReason(""); setProposal(blankSlot); setPrice(""); setPriceReason(""); setScheduleReason(""); refresh(); },
   });
   const rental = data.kind === "rental";
   const closed = ["refused", "cancelled", "completed"].includes(data.status);
@@ -68,7 +67,7 @@ function Decision({ data, refresh }: { data: DossierDetail; refresh: () => void 
     {rental && ["proposed", "confirmed"].includes(status) && <>
       <Field id="dossier-manual-price" label="Montant total validé en EUR, s’il diffère ou manque" value={price} change={setPrice} maxLength={11} />
       <Field id="dossier-price-reason" label="Motif du montant manuel (interne)" value={priceReason} change={setPriceReason} maxLength={400} />
-      <Field id="dossier-appointment" label="Jour sur rendez-vous : rendez-vous convenu avec le client (date, canal)" value={appointmentNote} change={setAppointmentNote} maxLength={400} />
+      <p className="text-sm text-muted-foreground">Dimanche sur rendez-vous : confirmez depuis la fiche du planning (accord daté, canal et plage convenue).</p>
       <Field id="dossier-schedule-reason" label="Dérogation aux règles (sans effet tant que la direction ne l’a pas activée)" value={scheduleReason} change={setScheduleReason} maxLength={400} />
       <p className="text-sm text-muted-foreground">Si le montant initial est à confirmer ou a changé, proposez le créneau et le tarif au client. Une proposition ne réserve pas la salle avant acceptation.</p>
     </>}

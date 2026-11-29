@@ -69,14 +69,14 @@ try {
   }).returning();
   const [room, unknown] = await db.insert(spaces).values([roomFixture("Salle Agenda Fixture", "salle-agenda-fixture"), roomFixture("Salle non configurée", "salle-non-configuree")]).returning();
   const schedule = { capacity: 5, before: 0, after: 0, lead: 0, openings: Array.from({ length: 7 }, (_, day) => ({ day, start: "08:00", end: "20:00" })),
-    rates: [{ formula: "hour", min: 60, max: 180 }], reason: "Règles synthétiques vérifiées" };
+    rates: [{ formula: "hour", min: 60, max: 180 }], hourlyOffer: true, reason: "Règles synthétiques vérifiées" };
   await outsider(`${root}/rooms/${room.id}`, "PUT", schedule, 403);
   await admin(`${root}/rooms/${room.id}`, "PUT", schedule);
   await visitor(`${pub}/calendar?upcoming=1`);
   assert.deepEqual(await visitor(`${pub}/training/${training.id}`), []);
   const definition = { trainingId: training.id, variant: "Option A", spaceId: room.id, capacity: 1,
     slots: [slot(16, "10:00", "12:00"), slot(19, "10:00", "12:00")], deadline: slot(15, "10:00", "11:00").start, location: "Vendeville – lieu fixture",
-    status: "draft", priceOverride: null };
+    status: "draft", priceOverride: null, staff: 1 };
   const { id: sessionId } = await admin(`${root}/sessions`, "POST", definition);
   assert.deepEqual(await visitor(`${pub}/training/${training.id}`), []);
   await outsider(`${root}/sessions/${sessionId}`, "PATCH", {}, 403);

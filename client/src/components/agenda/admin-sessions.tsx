@@ -17,7 +17,7 @@ export function invalidateAgenda(cache: ReturnType<typeof useQueryClient>) {
 }
 const blank = (): Omit<Values, "capacity"> & { capacity: string } => ({
   trainingId: 0, variant: null, spaceId: null, capacity: "", slots: [{ start: "", end: "" }], location: "", trainer: "",
-  deadline: null, status: "draft", priceOverride: null, overrideReason: "", scheduleReason: "",
+  deadline: null, status: "draft", priceOverride: null, overrideReason: "", scheduleReason: "", staff: 1,
 });
 
 function SessionEditor({ initial, trainings, spaces, close }: { initial?: SessionRow; trainings: Training[]; spaces: Space[]; close: () => void }) {
@@ -31,7 +31,7 @@ function SessionEditor({ initial, trainings, spaces, close }: { initial?: Sessio
     mutationFn: () => supportApi(`${agendaAdmin}/sessions${initial ? `/${initial.id}` : ""}`, initial ? "PATCH" : "POST", {
       trainingId: values.trainingId, variant: values.variant, spaceId: values.spaceId, slots: values.slots, capacity: Number(values.capacity),
       location: values.location, trainer: values.trainer || "", deadline: values.deadline, status: values.status,
-      priceOverride: values.priceOverride, overrideReason: values.overrideReason || "", scheduleReason: values.scheduleReason || "",
+      priceOverride: values.priceOverride, overrideReason: values.overrideReason || "", staff: values.staff ? Number(values.staff) : null,
     }),
     onSuccess: () => { invalidateAgenda(cache); close(); },
   });
@@ -48,7 +48,8 @@ function SessionEditor({ initial, trainings, spaces, close }: { initial?: Sessio
       <Field id="admin-session-location" label="Lieu publié *" value={values.location} change={v => changes({ location: v })} maxLength={220} required />
       <Choice id="admin-session-room" label="Salle du planning" value={values.spaceId ? String(values.spaceId) : ""} change={v => changes({ spaceId: v ? Number(v) : null })}
         items={spaces.map(s => [String(s.id), s.name])} placeholder="Aucune salle interne (lieu externe)" />
-      <Field id="admin-session-capacity" label="Capacité pédagogique validée *" value={values.capacity} change={v => changes({ capacity: v })} type="number" min={initial?.confirmed || 1} max={200} required />
+      <Field id="admin-session-staff" label="Intervenant·e·s présent·e·s (formateur·rice, assistant·e·s) *" value={values.staff ?? ""} change={v => changes({ staff: v ? Number(v) : null })} type="number" min={1} max={20} required />
+      <Field id="admin-session-capacity" label="Places apprenant (capacité de la salle − intervenant·e·s) *" value={values.capacity} change={v => changes({ capacity: v })} type="number" min={initial?.confirmed || 1} max={200} required />
       <Field id="admin-session-deadline" label="Clôture, heure de Paris (par défaut au début)" value={values.deadline ?? ""} change={v => changes({ deadline: v || null })} type="datetime-local" />
       <Field id="admin-session-trainer" label="Formateur ou formatrice (publié si renseigné)" value={values.trainer ?? ""} change={v => changes({ trainer: v })} maxLength={140} />
       <Choice id="admin-session-status" label="État" value={values.status} change={v => changes({ status: v as Values["status"] })} items={statuses} />
@@ -66,7 +67,7 @@ function SessionEditor({ initial, trainings, spaces, close }: { initial?: Sessio
       <Field id="admin-session-price" label="Tarif dérogatoire validé (EUR, facultatif)" value={values.priceOverride ?? ""} change={v => changes({ priceOverride: v || null })} maxLength={11} />
       <Field id="admin-session-price-reason" label="Motif du tarif dérogatoire (interne)" value={values.overrideReason ?? ""} change={v => changes({ overrideReason: v })} maxLength={400} />
     </div>
-    <Field id="admin-session-schedule-reason" label="Motif de dérogation de plage (interne)" value={values.scheduleReason ?? ""} change={v => changes({ scheduleReason: v })} maxLength={400} />
+    <p className="text-sm text-muted-foreground">Chaque séance respecte les règles de la salle (horaires, préparation et nettoyage, conflits) : aucune dérogation par motif. La capacité de la salle compte toutes les personnes présentes.</p>
     <ErrorText error={save.error} />
     <div className="flex flex-wrap gap-2"><Button type="submit" disabled={save.isPending}>Enregistrer la session</Button><Button type="button" variant="outline" onClick={close}>Fermer</Button></div>
   </form>;

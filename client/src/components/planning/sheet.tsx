@@ -15,6 +15,7 @@ const demandeLabels: Record<string, string> = { ...trainingStates, ...rentalStat
 const teamBase = "/api/team/support/threads";
 const euro = (v: string | null | undefined) => v == null ? "—" : Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 const slotText = (s: { start: string; end: string }) => `${longDay(parisLocal(s.start).slice(0, 10))}, ${hhmm(s.start)}–${hhmm(s.end)}`;
+const minutesText = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
 const channelLabels = { phone: "Téléphone", email: "E-mail", onsite: "Sur place", other: "Autre" } as const;
 
 function useInvalidate() {
@@ -48,6 +49,25 @@ function Chips({ fiche }: { fiche: Fiche }) {
   </p>;
 }
 
+// D1 · Dimanche sur rendez-vous : accord daté, canal et plage convenue (couvrant le créneau et ses marges).
+type AppointmentValue = { date: string; channel: string; note: string; start: string; end: string };
+const blankAppointment = (): AppointmentValue => ({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "", start: "", end: "" });
+const appointmentReady = (a: AppointmentValue) => a.note.trim().length >= 4 && /^\d\d:\d\d$/.test(a.start) && /^\d\d:\d\d$/.test(a.end) && a.start < a.end;
+function AppointmentFields({ id, value, change }: { id: string; value: AppointmentValue; change: (v: AppointmentValue) => void }) {
+  return <fieldset className="space-y-2 rounded-lg border p-2" data-testid="appointment-fields">
+    <legend className="text-sm font-medium">Dimanche sur rendez-vous : accord du client</legend>
+    <p className="text-xs text-[color:var(--pl-muted)]">La plage convenue doit couvrir le créneau client et ses marges (15 min avant, 15 min après) ; le reste de la journée reste fermé.</p>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Field id={`${id}-date`} label="Accord du client le"><input id={`${id}-date`} type="date" value={value.date} onChange={e => change({ ...value, date: e.target.value })} /></Field>
+      <Field id={`${id}-channel`} label="Par"><select id={`${id}-channel`} value={value.channel} onChange={e => change({ ...value, channel: e.target.value })}>
+        {Object.entries(channelLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      <Field id={`${id}-start`} label="Plage convenue : de"><input id={`${id}-start`} type="time" step={900} value={value.start} onChange={e => change({ ...value, start: e.target.value })} /></Field>
+      <Field id={`${id}-end`} label="à"><input id={`${id}-end`} type="time" step={900} value={value.end} onChange={e => change({ ...value, end: e.target.value })} /></Field>
+    </div>
+    <Field id={`${id}-note`} label="Précision (qui, comment) *"><input id={`${id}-note`} value={value.note} onChange={e => change({ ...value, note: e.target.value })} maxLength={300} /></Field>
+  </fieldset>;
+}
+
 // ——— Panneaux d'action ———
 
 function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
@@ -56,15 +76,16 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
   const [price, setPrice] = useState("");
   const [priceReason, setPriceReason] = useState("");
   const [scheduleReason, setScheduleReason] = useState("");
-  const [appointmentNote, setAppointmentNote] = useState("");
+  const [appointment, setAppointment] = useState(blankAppointment);
+  const [forfait, setForfait] = useState("");
   const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
   const withPrice = p.priceException && price !== "";
   const rules = d.kind === "rental" ? d.rules : null;
   const derogation = Boolean(rules?.derogation && p.manualPrice && rules && ["incomplete", "outside"].includes(rules.state));
-  const blocked = Boolean(rules && ["incomplete", "outside", "lead", "past"].includes(rules.state) && !derogation);
+  const blocked = Boolean(rules && ["incomplete", "outside", "lead", "step", "past"].includes(rules.state) && !derogation);
   const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
     status: "confirmed", key, version: d.version,
-    ...(price && { price, priceReason }), ...(derogation && scheduleReason && { scheduleReason }), ...(appointmentNote && { appointmentNote }), ...(withPrice && { agreement }),
+    ...(price && { price, priceReason }), ...(derogation && scheduleReason && { scheduleReason }), ...(rules?.state === "appointment" && { appointment }), ...(withPrice && !forfait && { agreement }), ...(forfait && { forfait: Number(forfait) }),
   }), () => done("Réservation confirmée : elle apparaît dans le planning."));
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     {d.kind === "rental" && d.current && <p className="text-sm">Créneau : <strong>{slotText(d.current)}</strong> · {fiche.thread.spaceName}</p>}
@@ -72,9 +93,16 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     {rules?.state === "outside" && <p className="pl-alert" data-testid="rules-blocked">Créneau hors des plages d’ouverture : proposez un autre créneau au client.</p>}
     {rules?.state === "lead" && <p className="pl-alert" data-testid="rules-blocked">Délai minimum de réservation non respecté : proposez un autre créneau.</p>}
     {rules?.state === "past" && <p className="pl-alert" data-testid="rules-blocked">Créneau passé : proposez un autre créneau.</p>}
-    {rules?.state === "appointment" && <Field id="c-appointment" label="Jour sur rendez-vous : rendez-vous convenu avec le client (date, canal) *"><input id="c-appointment" required minLength={4} value={appointmentNote} onChange={e => setAppointmentNote(e.target.value)} maxLength={400} placeholder="ex. convenu par téléphone le 28/11" /></Field>}
+    {rules?.state === "step" && <p className="pl-alert" data-testid="rules-blocked">Heure de début non alignée (pas de 15 minutes) : proposez un autre créneau.</p>}
+    {rules?.state === "appointment" && <AppointmentFields id="c-appointment" value={appointment} change={setAppointment} />}
+    {d.forfait && d.forfait.options.length > 0 && !blocked && <Field id="c-forfait" label="Régler avec un forfait du client (débit à la confirmation)">
+      <select id="c-forfait" value={forfait} onChange={e => setForfait(e.target.value)}>
+        <option value="">Non : tarif de la demande</option>
+        {d.forfait.options.map(o => <option key={o.bookingId} value={o.bookingId} disabled={o.availableMinutes <= 0}>
+          {o.type.replace("forfait_", "Forfait ").replace("h", " h")} · {minutesText(o.availableMinutes)} disponibles{o.validity.status === "valid" && o.validity.validUntil ? ` · valable jusqu’au ${o.validity.validUntil.split("-").reverse().join("/")}` : o.validity.status === "expired" ? " · expiré" : ""}</option>)}
+      </select></Field>}
     {p.amounts && <p className="text-sm">Montant de la demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"}</p>}
-    {p.manualPrice && d.kind === "rental" && !blocked && <>
+    {p.manualPrice && d.kind === "rental" && !blocked && !forfait && <>
       {derogation && <Field id="c-schedule" label="Dérogation aux règles (activée par la direction) : motif interne *"><input id="c-schedule" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} /></Field>}
       {p.priceException && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Montant différent avec accord du client (D3)</legend>
         <Field id="c-price" label="Montant validé (EUR)"><input id="c-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
@@ -90,7 +118,7 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
       </fieldset>}
     </>}
     <Err error={action.error} />
-    <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending || blocked}>{action.isPending ? "Confirmation…" : "Confirmer la réservation"}</button>
+    <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending || blocked || (rules?.state === "appointment" && !appointmentReady(appointment))}>{action.isPending ? "Confirmation…" : "Confirmer la réservation"}</button>
   </form>;
 }
 
@@ -102,11 +130,11 @@ function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
   const [internal, setInternal] = useState("");
   const [price, setPrice] = useState("");
   const [priceReason, setPriceReason] = useState("");
-  const [appointmentNote, setAppointmentNote] = useState("");
+  const [appointment, setAppointment] = useState(blankAppointment);
   const sunday = slot.start ? new Date(`${slot.start.slice(0, 10)}T12:00:00Z`).getUTCDay() === 0 : false;
   const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
     status: "proposed", key, version: d.version, proposal: slot, reason: message, ...(internal && { internalReason: internal }),
-    ...(price && { price, priceReason }), ...(sunday && appointmentNote && { appointmentNote }),
+    ...(price && { price, priceReason }), ...(sunday && { appointment }),
   }), (r: { unchanged?: boolean }) => done(r?.unchanged ? "Proposition identique déjà envoyée : aucun nouvel envoi." : "Proposition envoyée : elle apparaît en pointillés et ne bloque pas la salle."));
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     <p className="pl-note">Une proposition ne bloque pas la salle. Si le créneau est pris avant l’acceptation, le dossier repasse « En étude » et une alerte apparaît.</p>
@@ -114,7 +142,7 @@ function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
       <Field id="p-start" label="Début (heure de Paris)"><input id="p-start" type="datetime-local" required value={slot.start} onChange={e => setSlot({ ...slot, start: e.target.value })} /></Field>
       <Field id="p-end" label="Fin"><input id="p-end" type="datetime-local" required value={slot.end} onChange={e => setSlot({ ...slot, end: e.target.value })} /></Field>
     </div>
-    {sunday && <Field id="p-appointment" label="Dimanche sur rendez-vous : rendez-vous convenu avec le client (date, canal) *"><input id="p-appointment" required minLength={4} value={appointmentNote} onChange={e => setAppointmentNote(e.target.value)} maxLength={400} /></Field>}
+    {sunday && <AppointmentFields id="p-appointment" value={appointment} change={setAppointment} />}
     {p.manualPrice && <div className="grid gap-2 sm:grid-cols-2">
       <Field id="p-price" label="Montant (EUR), s’il diffère ou manque"><input id="p-price" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
       <Field id="p-price-reason" label="Motif du montant (interne)"><input id="p-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} /></Field>
@@ -170,7 +198,7 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
   const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
   const [message, setMessage] = useState("Votre réservation est déplacée au créneau indiqué. Merci de votre compréhension.");
   const [internal, setInternal] = useState("");
-  const [appointmentNote, setAppointmentNote] = useState("");
+  const [appointment, setAppointment] = useState(blankAppointment);
   const end = useMemo(() => {
     const [h, m] = start.split(":").map(Number);
     const total = h * 60 + m + Number(duration || 0);
@@ -181,7 +209,7 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
     queryFn: () => supportApi(`${T}/dossiers/${fiche.thread.id}/move/preview`, "POST", body) });
   const run = (mode: "now" | "propose") => (key: string) => supportApi(`${T}/dossiers/${fiche.thread.id}/move`, "POST", {
     ...body, mode, key, version: d.version, clientMessage: mode === "propose" ? message.replace("est déplacée au", "pourrait être déplacée au") : message,
-    ...(internal && { internalReason: internal }), ...(mode === "now" && { agreement }), ...(appointmentNote && pv?.availability === "appointment" && { appointmentNote }) });
+    ...(internal && { internalReason: internal }), ...(mode === "now" && { agreement }), ...(pv?.availability === "appointment" && { appointment }) });
   const now = useDecision(run("now"), () => done("Déplacement effectué : l’ancien créneau est libéré, le nouveau est réservé."));
   const propose = useDecision(run("propose"), () => done("Déplacement proposé : la réservation actuelle reste réservée, le nouveau créneau apparaît en pointillés."));
   const pv = preview.data;
@@ -209,8 +237,8 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
       {pv && pv.availability === "checked" && <p className="pl-success">Disponible · capacité validée {pv.capacity} personne(s), {pv.guests} prévue(s).</p>}
       {pv && pv.rulesMissing && <p className="pl-alert" data-testid="rules-blocked">Règles de cet espace à compléter{pv.gaps?.length ? ` (${pv.gaps.join(", ")})` : ""} : déplacement impossible vers cet espace tant qu’elles ne sont pas renseignées. Un motif ne les remplace pas.</p>}
       {pv && pv.availability === "appointment" && !pv.rulesMissing && <>
-        <p className="pl-note">Jour sur rendez-vous : jamais réservé automatiquement. Indiquez le rendez-vous convenu avec le client.</p>
-        <Field id="m-appointment" label="Rendez-vous convenu (date, canal) *"><input id="m-appointment" value={appointmentNote} onChange={e => setAppointmentNote(e.target.value)} maxLength={400} /></Field>
+        <p className="pl-note">Jour sur rendez-vous : jamais réservé automatiquement. Indiquez l’accord du client et la plage convenue.</p>
+        <AppointmentFields id="m-appointment" value={appointment} change={setAppointment} />
       </>}
       {pv && pv.availability === "outside" && <p className="pl-note">Hors des plages d’ouverture validées.</p>}
       {pv?.conflicts.map(c => <p key={c.explanation} className="pl-alert"><AlertTriangle aria-hidden className="mr-1 inline h-4 w-4" />{c.explanation} Le créneau actuel reste intact.</p>)}
@@ -302,9 +330,10 @@ function Summary({ fiche }: { fiche: Fiche }) {
       {d?.proposal && <><dt className="text-[color:var(--pl-muted)]">{d.status === "confirmed" ? "Déplacement proposé" : "Créneau proposé"}</dt><dd>{slotText(d.proposal)} · ne bloque pas</dd></>}
       {d?.proposal && d.proposalDeadlines && <><dt className="text-[color:var(--pl-muted)]">Validité (D4)</dt><dd data-testid="proposal-deadline">Rappel le {supportDate(d.proposalDeadlines.remindAt)} · expire le {supportDate(d.proposalDeadlines.expiresAt)}</dd></>}
       {d?.session && <><dt className="text-[color:var(--pl-muted)]">Session</dt><dd>{d.session.title} · {d.session.slots.map(s => slotText(s)).join(" ; ")}</dd></>}
-      {d?.kind === "rental" && <><dt className="text-[color:var(--pl-muted)]">Usage</dt><dd>{String(d.form.use ?? "—")} · {String(d.form.guests ?? "?")} personne(s)</dd></>}
-      {d && (p.amounts ? <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice != null ? `${euro(d.validatedPrice)} validé${d.snapshot.price != null && d.snapshot.price !== d.validatedPrice ? ` · catalogue ${euro(d.snapshot.price)}` : ""}` : d.snapshot.price != null ? `${euro(d.snapshot.price)} (demande)` : "Tarif à confirmer"}</dd></>
+      {d?.kind === "rental" && <><dt className="text-[color:var(--pl-muted)]">Usage</dt><dd>{String(d.form.use ?? "—")} · {String(d.form.guests ?? "?")} personne(s) au total</dd></>}
+      {d && (d.forfait?.use?.status === "active" ? <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>Aucun : réglée par forfait</dd></> : p.amounts ? <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice != null ? `${euro(d.validatedPrice)} validé${d.snapshot.price != null && d.snapshot.price !== d.validatedPrice ? ` · catalogue ${euro(d.snapshot.price)}` : ""}` : d.snapshot.price != null ? `${euro(d.snapshot.price)} (demande)` : "Tarif à confirmer"}</dd></>
         : <><dt className="text-[color:var(--pl-muted)]">Montant</dt><dd>{d.validatedPrice !== undefined && d.status === "confirmed" ? "Tarif validé" : "Visible par le responsable planning"}</dd></>)}
+      {d?.forfait?.use && <><dt className="text-[color:var(--pl-muted)]">Forfait</dt><dd data-testid="forfait-use">{d.forfait.use.status === "active" ? `Réglée par forfait · ${minutesText(d.forfait.use.minutes)} débitées` : `Forfait : ${minutesText(d.forfait.use.minutes)} rendues au solde`}{d.forfait.use.balance ? ` · solde ${minutesText(d.forfait.use.balance.remainingMinutes)}` : ""}</dd></>}
       {d?.funding && <><dt className="text-[color:var(--pl-muted)]">Financement</dt><dd>{fundingStates[d.fundingStatus as keyof typeof fundingStates] ?? d.fundingStatus}</dd></>}
       {fiche.documents.length > 0 && <><dt className="text-[color:var(--pl-muted)]">Documents</dt><dd>{fiche.documents.map(doc => doc.name).join(", ")}</dd></>}
     </dl>

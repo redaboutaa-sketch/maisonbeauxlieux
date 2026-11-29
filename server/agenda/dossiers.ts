@@ -2,14 +2,15 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningDecisions, supportThreads } from "@shared/schema";
-import { dateKey, formulas, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGapLabels, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
+import { appointmentInput, dateKey, durationFits, formulas, margins, parisLocal, type Appointment, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGapLabels, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
 import { permissionsFor, readSettings, type Permissions } from "../planning/permissions";
-import { checkConflict, checkSchedule, lockRooms, roomConfiguration, validSlot, type Executor } from "./rooms";
+import { appointmentCovers, checkConflict, checkSchedule, clientWindow, lockRooms, roomConfiguration, validSlot, type Executor } from "./rooms";
 import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quoteWithFingerprint, snapshot, type Session } from "./sessions";
 import { queueReviewInvitation } from "../reviews/invitations";
+import { adjustForfaitUse, releaseForfaitUse, useForfait } from "../planning/credit";
 
 type Dossier = typeof agendaDossiers.$inferSelect;
 type Rental = z.infer<typeof rentalQuoteInput>;
@@ -23,8 +24,10 @@ export const decisionInput = z.object({
   /** Message visible par le demandeur (historique client). */
   reason: z.string().trim().max(700).optional(), proposal: slotInput.optional(),
   price: money.optional(), priceReason: z.string().trim().max(400).optional(), scheduleReason: z.string().trim().max(400).optional(),
-  /** Jour « sur rendez-vous » (D1) : rendez-vous convenu avec le client, saisi par l'équipe (note interne). */
-  appointmentNote: z.string().trim().max(400).optional(),
+  /** Jour « sur rendez-vous » (D1) : accord daté du client, canal et plage convenue (couvrant le créneau et ses marges). */
+  appointment: appointmentInput.optional(),
+  /** Confirmation réglée par un forfait du client (identifiant du forfait) : débit à la confirmation, aucun montant. */
+  forfait: z.number().int().positive().optional(),
   /** Clé d'idempotence de la décision (double clic, nouvelle tentative réseau). */
   key: z.string().uuid().optional(),
   /** Version lue par l'équipe (updatedAt du dossier) : refus si le dossier a changé entre-temps. */
@@ -36,46 +39,68 @@ export const decisionInput = z.object({
 }).strict().refine(data => data.status || data.fundingStatus);
 
 /** Validation humaine d'un créneau : note de rendez-vous (D1) ou dérogation (désactivée tant qu'elle n'est pas validée). */
-export type HumanCheck = { derogation?: string; appointment?: string };
+export type HumanCheck = { derogation?: string; appointment?: Appointment };
 
 /** État des règles pour un créneau, affiché à l'équipe avant une confirmation ou une proposition (aucune écriture). */
 export async function slotRules(store: Executor, spaceId: number, slot: Slot) {
   const { policy } = await roomConfiguration(store, spaceId);
   let open: string;
-  try { open = checkSchedule(policy, slot, new Date()); } catch (error) { open = error instanceof SupportError && /délai/.test(error.message) ? "lead" : "past"; }
+  try { open = checkSchedule(policy, slot, new Date()); } catch (error) { open = error instanceof SupportError && /délai/.test(error.message) ? "lead" : error instanceof SupportError && /pas de/.test(error.message) ? "step" : "past"; }
   const gaps = scheduleGaps(policy);
   const state = gaps.length ? "incomplete" : open === "available" ? "checked" : open;
-  return { state: state as "checked" | "incomplete" | "appointment" | "outside" | "lead" | "past" | "unknown",
+  return { state: state as "checked" | "incomplete" | "appointment" | "outside" | "lead" | "step" | "past" | "unknown",
     gaps: gaps.map(g => scheduleGapLabels[g]), derogation: (await readSettings(store)).rulesDerogation };
 }
 
 export async function assessRental(store: Executor, input: Rental, slot: Slot, committing = false, excludeThread?: string, human: HumanCheck = {}, originated = false): Promise<AgendaQuote> {
   const { room, policy } = await roomConfiguration(store, input.spaceId);
   if (!room.isActive) throw new SupportError(404, "Cet espace n’est plus disponible.");
-  if (policy?.capacity != null && input.guests > policy.capacity) throw new SupportError(400, "Le nombre de personnes dépasse la capacité validée pour cet espace.");
+  // Capacité totale : toutes les personnes présentes (professionnel·le, formateur·rice, assistant·e·s, client·e·s).
+  if (policy?.capacity != null && input.guests > policy.capacity) {
+    throw new SupportError(400, `Capacité dépassée : ${input.guests} personnes pour ${policy.capacity} au total dans cet espace (professionnel·le et intervenant·e·s compris).`);
+  }
   const open = checkSchedule(policy, slot, new Date());
   const gaps = scheduleGaps(policy);
   // Dérogation aux règles : décision non validée, désactivée par défaut. Un motif seul ne suffit jamais.
   const derogation = committing && (human.derogation?.length ?? 0) >= 4 && (await readSettings(store)).rulesDerogation;
-  if (open === "outside" && !derogation) throw new SupportError(409, "Le créneau est hors des plages d’ouverture validées.");
+  if (open === "outside" && !derogation) {
+    const day = new Date(`${parisLocal(slot.start).slice(0, 10)}T12:00:00Z`).getUTCDay();
+    const windows = (policy?.openings ?? []).filter(o => o.day === day).map(o => clientWindow(policy, o)).map(w => `${w.start}–${w.end}`);
+    const { before, after } = margins(policy);
+    throw new SupportError(409, windows.length
+      ? `Hors des plages d’ouverture : avec la préparation (${before} min) et le nettoyage (${after} min), le créneau client doit tenir entre ${windows.join(" ou ")}.`
+      : "Le créneau est hors des plages d’ouverture validées.");
+  }
   if (committing && gaps.length && !derogation) {
     throw new SupportError(409, `Règles de l’espace à compléter (${gaps.map(g => scheduleGapLabels[g]).join(", ")}) : confirmation et proposition impossibles tant qu’elles ne sont pas renseignées. Un motif ne remplace pas ces règles.`, { gaps });
   }
-  // D1 · Dimanche « sur rendez-vous » : jamais automatique ; l'équipe confirme ou propose un rendez-vous convenu, règles de l'espace complètes.
-  if (committing && open === "appointment" && !derogation && (human.appointment?.length ?? 0) < 4) {
-    throw new SupportError(409, "Jour sur rendez-vous : indiquez le rendez-vous convenu avec le client (date, canal).");
+  // D1 · Dimanche « sur rendez-vous » : jamais automatique. Accord daté, canal et plage convenue couvrant le créneau et ses marges.
+  if (committing && open === "appointment" && !derogation) {
+    if (!human.appointment) throw new SupportError(409, "Jour sur rendez-vous : indiquez le rendez-vous convenu avec le client (accord daté, canal et plage convenue).");
+    if (!appointmentCovers(policy, slot, human.appointment)) {
+      const { before, after } = margins(policy);
+      throw new SupportError(409, `La plage convenue (${human.appointment.start}–${human.appointment.end}) doit couvrir le créneau client et ses marges (${before} min avant, ${after} min après).`);
+    }
   }
   const complete = open === "available" && gaps.length === 0;
   if (!originated) await checkConflict(store, room.id, slot, policy, { threadId: excludeThread });
   const elapsed = (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000;
   const rate = policy?.rates.find(r => r.formula === input.formula);
-  if (rate && (elapsed < rate.min || elapsed > rate.max)) throw new SupportError(400, "La durée ne correspond pas aux bornes de la formule choisie.");
+  if (committing && policy && policy.rates.length && !rate) throw new SupportError(400, `La formule « ${formulas[input.formula]} » n’est pas proposée pour cet espace.`);
+  if (rate && !durationFits(rate, elapsed)) {
+    throw new SupportError(400, rate.min === rate.max ? `La formule « ${formulas[input.formula]} » correspond à ${rate.min / 60} h consécutives de temps client.`
+      : `Durée non conforme : ${rate.min} min minimum${rate.step ? `, puis par pas de ${rate.step} min` : ""}, ${rate.max} min au plus.`);
+  }
+  // Prix du catalogue uniquement : demi-journée et journée ; à l'heure seulement si une offre horaire est publiée (sinon tarif à valider ou forfait).
   let price = rate && !input.offer
     ? normalizedPrice(input.formula === "half_day" ? room.halfDayPrice : input.formula === "full_day" ? room.dayPrice : null)
     : null;
-  if (rate && !input.offer && input.formula === "hour" && elapsed % 60 === 0) {
-    const exactCents = BigInt(normalizedPrice(room.hourlyPrice)!.replace(".", "")) * BigInt(elapsed / 60);
-    price = `${exactCents / BigInt(100)}.${String(exactCents % BigInt(100)).padStart(2, "0")}`;
+  if (rate && !input.offer && input.formula === "hour" && policy?.hourlyOffer) {
+    const cents = BigInt(normalizedPrice(room.hourlyPrice)!.replace(".", "")) * BigInt(elapsed);
+    if (cents % BigInt(60) === BigInt(0)) {
+      const exactCents = cents / BigInt(60);
+      price = `${exactCents / BigInt(100)}.${String(exactCents % BigInt(100)).padStart(2, "0")}`;
+    }
   }
   return quoteWithFingerprint({
     price, currency: "EUR", availability: complete ? "checked" : "unknown",
@@ -251,7 +276,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
     let session: Session | undefined;
     if (initial.dossier.sessionId) [session] = await tx.select().from(agendaSessions).where(eq(agendaSessions.id, initial.dossier.sessionId)).for("update");
     await tx.select({ id: supportThreads.id }).from(supportThreads).where(eq(supportThreads.id, threadId)).for("update");
-    await authorized(tx, threadId, actor);
+    const { thread: owner } = await authorized(tx, threadId, actor);
     const { key, version, ...payload } = form;
     const replay = await replayed(tx, key, threadId, "decision", payload);
     if (replay?.done) return replay.done;
@@ -278,22 +303,35 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
       }
       let agreement: z.infer<typeof agreementInput> | undefined;
       let catalogPrice: string | null | undefined;
+      let forfaitTrace: Record<string, unknown> | undefined;
       if (row.kind === "rental" && ["confirmed", "proposed", "cancelled"].includes(next)) {
         await lockRooms(tx, [row.spaceId]);
         if (next === "cancelled") {
           const released = await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)))
             .returning({ id: agendaOccupations.id, start: agendaOccupations.startsAt, end: agendaOccupations.endsAt });
           outcome = { ok: true, released: released.map(r => ({ id: r.id, start: r.start.toISOString(), end: r.end.toISOString() })) };
+          // Forfait : restitution avant le début ; après le début, consommation conservée (correction de la direction seulement).
+          const credit = await releaseForfaitUse(tx, { threadId, actorId: actor.id, reason: form.internalReason, now });
+          if (credit) { outcome = { ...outcome, forfait: credit }; forfaitTrace = credit; }
         } else {
           const slot = next === "proposed" ? form.proposal && validSlot(form.proposal) : row.current;
           if (!slot) throw new SupportError(400, "Renseignez le début et la fin du créneau.");
-          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointmentNote }).catch(error => {
+          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointment }).catch(error => {
             if (next === "confirmed" && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
               throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
             }
             throw error;
           });
           catalogPrice = quote.price;
+          if (form.forfait != null) {
+            if (next !== "confirmed" || !["direction", "planning"].includes(perms.role)) throw new SupportError(403, "Le règlement par forfait est confirmé par le responsable planning ou la direction.");
+            if (form.price != null || form.agreement) throw new SupportError(400, "Une réservation réglée par forfait ne porte pas de montant.");
+            const used = await useForfait(tx, { threadId, bookingId: form.forfait, clientId: owner.clientId, spaceId: row.spaceId!, slot, actorId: actor.id, now });
+            forfaitTrace = used;
+            changes.validatedPrice = "0.00";
+            changes.validatedReason = `Réglée par forfait (${used.minutes} min débitées)`;
+            await occupy(tx, row, slot);
+          } else {
           const acceptedPrice = form.price != null ? normalizedPrice(form.price) : quote.price;
           if (acceptedPrice == null) throw new SupportError(400, "Le tarif doit être validé avant confirmation ou contre-proposition.");
           if (form.price != null && acceptedPrice !== quote.price && (!form.priceReason || form.priceReason.length < 4)) throw new SupportError(400, "Motivez le montant validé hors des règles de prix.");
@@ -319,6 +357,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           } else {
             await occupy(tx, row, slot);
           }
+          }
         }
       }
       if (next === "completed") {
@@ -330,10 +369,10 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
       changes.status = next;
       const [event] = await tx.insert(agendaEvents).values({
         threadId, actorId: actor.id, sessionId: row.sessionId, spaceId: row.spaceId, field: "status", from: row.status, to: next,
-        reason: form.reason, data: { scheduleReason: form.scheduleReason, appointmentNote: form.appointmentNote || undefined, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
+        reason: form.reason, data: { scheduleReason: form.scheduleReason, appointment: form.appointment, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
           // D3 : montant catalogue et montant convenu distingués (auteur = actorId, date = createdAt de l'événement).
           ...(catalogPrice !== undefined && changes.validatedPrice !== undefined && catalogPrice !== changes.validatedPrice ? { catalogPrice, agreedPrice: changes.validatedPrice } : {}),
-          internalReason: form.internalReason || undefined, agreement, ...(outcome.released ? { released: outcome.released } : {}) },
+          internalReason: form.internalReason || undefined, agreement, ...(outcome.released ? { released: outcome.released } : {}), ...(forfaitTrace ? { forfait: forfaitTrace } : {}) },
       }).returning();
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
       if (next === "completed") await queueReviewInvitation(tx, row, now);
@@ -383,9 +422,9 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
     const now = new Date();
     let conflict: string | null = null;
     if (accept) {
-      const data = proposalEvent.data as { scheduleReason?: string; appointmentNote?: string };
+      const data = proposalEvent.data as { scheduleReason?: string; appointment?: Appointment };
       try {
-        await assessRental(tx, { ...rentalFields(row, target), spaceId: targetSpace }, target, true, threadId, { derogation: data.scheduleReason, appointment: data.appointmentNote });
+        await assessRental(tx, { ...rentalFields(row, target), spaceId: targetSpace }, target, true, threadId, { derogation: data.scheduleReason, appointment: data.appointment });
       } catch (error) {
         if (!(error instanceof SupportError) || error.status !== 409) throw error;
         conflict = error.message;
@@ -408,13 +447,15 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
       return { conflict: message };
     }
     if (move) {
+      // Forfait : seule la différence de durée est débitée (solde vérifié, sinon 409 et réservation actuelle conservée) ou restituée.
+      const credit = accept ? await adjustForfaitUse(tx, { threadId, slot: target, spaceId: targetSpace, actorId: actor.id, ref: `proposal-${proposalEvent.id}`, now }) : null;
       if (accept) {
         await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)));
         await occupy(tx, { ...row, spaceId: targetSpace }, target);
       }
       const current = accept ? { start: target.start, end: target.end } : row.current;
       await tx.update(agendaDossiers).set({ updatedAt: now, proposal: null, proposalQuote: null,
-        ...(accept ? { current, spaceId: targetSpace, validatedPrice: row.proposalQuote.price } : {}) }).where(eq(agendaDossiers.threadId, threadId));
+        ...(accept ? { current, spaceId: targetSpace, validatedPrice: credit ? row.validatedPrice : row.proposalQuote.price } : {}) }).where(eq(agendaDossiers.threadId, threadId));
       const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: targetSpace, field: accept ? "slot" : "reschedule",
         from: accept ? `${row.current?.start}/${row.current?.end}` : "proposed", to: accept ? `${target.start}/${target.end}` : "refused",
         reason: accept ? "Déplacement accepté par le client" : "Déplacement refusé par le client : la réservation actuelle est conservée",

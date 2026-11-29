@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import {
-  agendaDossiers, agendaEvents, agendaOccupations, agendaPolicies, agendaSessions, bookings, contactMessages, documents,
+  agendaDossiers, agendaEvents, agendaOccupations, agendaPolicies, creditUses, agendaSessions, bookings, contactMessages, documents,
   planningAlerts, spaces, supportMessages, supportNotifications, supportThreads, trainings, users,
 } from "@shared/schema";
 import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, type Schedule, type Slot } from "@shared/agenda";
@@ -9,6 +9,8 @@ import { SupportError, threadScopeFor, type Actor } from "../support/service";
 import { historicalInactive, historicalOccupations, slotsOverlap } from "../agenda/rooms";
 import { slotRules, versionOf, withoutAmounts } from "../agenda/dossiers";
 import { displayName, permissionsFor, type Permissions } from "./permissions";
+import { clientForfaits } from "./credit";
+import { forfaitBalance } from "./balance";
 import { activeDeadlines } from "./deadlines";
 
 export const addDays = (day: string, count: number) => new Date(Date.parse(`${day}T12:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
@@ -291,10 +293,17 @@ export async function fiche(actor: Actor, threadId: string) {
   const proposal = d?.proposal as (Slot & { spaceId?: number }) | null | undefined;
   const deadlines = d && proposal ? await activeDeadlines(db, threadId, d.status === "confirmed") : null;
   const rules = d?.kind === "rental" && d.current && d.spaceId && ["received", "review"].includes(d.status) ? await slotRules(db, d.spaceId, d.current) : null;
+  // Forfait : réservation rattachée (consommation) et forfaits du client proposables à la confirmation (planning, direction).
+  const isLead = perms.role === "direction" || perms.role === "planning";
+  const [use] = d?.kind === "rental" ? await db.select().from(creditUses).where(eq(creditUses.threadId, threadId)) : [];
+  const forfait = d?.kind === "rental" && isLead ? {
+    use: use ? { bookingId: use.bookingId, minutes: use.minutes, status: use.status, startsAt: use.startsAt.toISOString(), balance: await forfaitBalance(db, use.bookingId) } : null,
+    options: ["received", "review"].includes(d.status) ? await clientForfaits(db, t.clientId) : [],
+  } : use ? { use: { minutes: use.minutes, status: use.status }, options: [] } : null;
   const dossier = d ? {
     kind: d.kind, status: d.status, snapshot: d.snapshot, proposalQuote: d.proposalQuote, current: d.current, proposal: proposal ?? null,
     spaceId: d.spaceId, form: d.form, funding: d.funding, fundingStatus: d.fundingStatus, validatedPrice: d.validatedPrice, validatedReason: d.validatedReason,
-    trainingId: d.trainingId, sessionId: d.sessionId, session: session ?? null, version: versionOf(d), rules,
+    trainingId: d.trainingId, sessionId: d.sessionId, session: session ?? null, version: versionOf(d), rules, forfait,
     proposalDeadlines: deadlines ? { issuedAt: deadlines.issuedAt.toISOString(), remindAt: deadlines.remindAt.toISOString(), expiresAt: deadlines.expiresAt.toISOString() } : null,
     events: events.map(({ e, actor: first, actorLast }) => ({ id: e.id, field: e.field, from: e.from, to: e.to, reason: e.reason, data: e.data, at: e.at.toISOString(),
       actor: first ? `${first} ${actorLast?.[0] ?? ""}.`.trim() : null })),
@@ -303,18 +312,18 @@ export async function fiche(actor: Actor, threadId: string) {
   const confirmed = d?.status === "confirmed";
   const open = d ? !closedStates.includes(d.status) : !["resolved", "archived"].includes(t.status);
   const deny = (ok: boolean, why: string) => ok ? { allowed: true } : { allowed: false, reason: why };
-  const lead = "Réservé au responsable planning et à la direction.";
+  const leadOnly = "Réservé au responsable planning et à la direction.";
   const actions = {
     take: deny(perms.take && t.assigneeId == null, t.assigneeId != null ? "Déjà attribuée." : "Non disponible pour votre rôle."),
     confirm: d && ["received", "review"].includes(d.status) && (d.kind !== "interest")
       ? deny(perms.confirm !== "never", "Votre rôle propose ; la confirmation relève du responsable planning (décision D5 non activée).") : undefined,
-    propose: d?.kind === "rental" && ["received", "review", "proposed"].includes(d.status) ? deny(perms.propose, lead) : undefined,
-    refuse: d && ["received", "review", "incomplete", "waitlist", "proposed"].includes(d.status) ? deny(perms.refuse, lead) : undefined,
-    move: d?.kind === "rental" && confirmed ? deny(perms.moveNow || perms.proposeMove, lead) : undefined,
-    moveNow: d?.kind === "rental" && confirmed ? deny(perms.moveNow, "Déplacer maintenant : " + lead.toLowerCase() + " L’accueil peut proposer un déplacement.") : undefined,
-    cancel: d && confirmed ? deny(perms.cancelConfirmed, "Annuler une réservation confirmée : " + lead.toLowerCase()) : undefined,
-    convert: !d && open ? deny(perms.convert, lead) : undefined,
-    attach: d?.kind === "interest" && open ? deny(perms.attach, lead) : undefined,
+    propose: d?.kind === "rental" && ["received", "review", "proposed"].includes(d.status) ? deny(perms.propose, leadOnly) : undefined,
+    refuse: d && ["received", "review", "incomplete", "waitlist", "proposed"].includes(d.status) ? deny(perms.refuse, leadOnly) : undefined,
+    move: d?.kind === "rental" && confirmed ? deny(perms.moveNow || perms.proposeMove, leadOnly) : undefined,
+    moveNow: d?.kind === "rental" && confirmed ? deny(perms.moveNow, "Déplacer maintenant : " + leadOnly.toLowerCase() + " L’accueil peut proposer un déplacement.") : undefined,
+    cancel: d && confirmed ? deny(perms.cancelConfirmed, "Annuler une réservation confirmée : " + leadOnly.toLowerCase()) : undefined,
+    convert: !d && open ? deny(perms.convert, leadOnly) : undefined,
+    attach: d?.kind === "interest" && open ? deny(perms.attach, leadOnly) : undefined,
   };
   return {
     permissions: perms, actions,

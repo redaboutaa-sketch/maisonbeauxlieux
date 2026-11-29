@@ -472,8 +472,10 @@ export async function registerRoutes(
       const forfaits = await storage.getUserForfaits(req.session.userId!);
       const forfait = forfaits.find(f => f.id === Number(bookingId));
       if (!forfait) return res.status(404).json({ message: "Forfait introuvable" });
-      if (Number(hours) > forfait.remainingHours) {
-        return res.status(400).json({ message: `Seulement ${forfait.remainingHours}h restantes dans ce forfait` });
+      // Solde de la source unique (minutes disponibles : forfait actif, non échu).
+      if (forfait.validity.status === "expired") return res.status(409).json({ message: "Ce forfait a expiré : ses heures restantes ne sont plus disponibles." });
+      if (Number(hours) * 60 > forfait.availableMinutes) {
+        return res.status(400).json({ message: `Seulement ${forfait.availableMinutes / 60} h disponibles dans ce forfait` });
       }
       // Check overlap
       const overlap = await storage.checkSlotOverlap(Number(spaceId), String(date), String(startTime), String(endTime));

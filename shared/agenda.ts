@@ -43,7 +43,10 @@ export const sessionInput = z.object({
   location: z.string().trim().min(3).max(220), trainer: z.string().trim().max(140).optional(),
   deadline: local.nullable(), status: z.enum(keys(sessionStates)),
   priceOverride: money.nullable(), overrideReason: z.string().trim().max(400).optional(),
+  /** Ancien motif de dérogation de plage : accepté pour compatibilité, sans effet (aucune dérogation par motif). */
   scheduleReason: z.string().trim().max(400).optional(),
+  /** Intervenant·e·s présent·e·s (formateur·rice, assistant·e·s) ; capacity = places apprenant. */
+  staff: z.number().int().min(1).max(20).nullable().optional(),
 }).strict();
 /**
  * Règles d'un espace. Une valeur absente (null) reste « à compléter » : elle n'est jamais lue comme zéro ni comme
@@ -56,14 +59,42 @@ export const scheduleInput = z.object({
   openings: z.array(z.object({ day: z.number().int().min(0).max(6), start: hhmm, end: hhmm })).max(42)
     .refine(rows => rows.every(row => row.start < row.end), "Les plages sont bornées sur une journée."),
   appointmentDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  /** Pas des heures de début (minutes, ex. 15 : 09:15, 09:30…). Absent : aucune contrainte. */
+  startStep: z.number().int().min(1).max(60).optional(),
+  /** Offre horaire publiée au catalogue. Absent ou faux : aucun prix horaire n'est calculé (tarif à valider ou forfait). */
+  hourlyOffer: z.boolean().optional(),
   rates: z.array(z.object({
     formula: z.enum(keys(formulas)), min: z.number().int().min(1).max(1440), max: z.number().int().min(1).max(1440),
+    /** Pas de durée au-delà du minimum (ex. 30 : 60, 90, 120 min…). Absent : toute durée entre les bornes. */
+    step: z.number().int().min(1).max(1440).optional(),
   }).refine(v => v.min <= v.max, "Bornes de durée invalides.")).max(3)
     .refine(rows => new Set(rows.map(row => row.formula)).size === rows.length, "Une règle au maximum par formule."),
   reason: z.string().trim().min(4).max(400),
 }).strict();
 export const trainingQuoteInput = trainingForm.pick({ trainingId: true, sessionId: true, variant: true });
 export type Schedule = z.infer<typeof scheduleInput>;
+export const agreementChannels = { phone: "Téléphone", email: "E-mail", onsite: "Sur place", other: "Autre" } as const;
+/**
+ * D1 · Jour « sur rendez-vous » : accord daté du client, canal, et plage explicitement convenue ce jour-là (heure de Paris).
+ * La plage doit couvrir le créneau client et ses marges ; le reste de la journée reste fermé.
+ */
+export const appointmentInput = z.object({
+  date: dateKey, channel: z.enum(keys(agreementChannels)), note: z.string().trim().min(4).max(300), start: hhmm, end: hhmm,
+}).strict().refine(v => v.start < v.end, "La plage convenue doit finir après son début.");
+export type Appointment = z.infer<typeof appointmentInput>;
+
+/**
+ * Proposition métier du 29/11/2026 pour les six espaces (capacité fixée par l'utilisateur, autres paramètres proposés).
+ * Durées de location uniquement : les durées des formations ne sont pas concernées.
+ */
+export const proposedSpaceRules: Omit<Schedule, "reason"> = {
+  capacity: 5, before: 15, after: 15, lead: 120, startStep: 15, hourlyOffer: false,
+  openings: [1, 2, 3, 4, 5, 6].map(day => ({ day, start: "09:00", end: "20:00" })), appointmentDays: [0],
+  rates: [{ formula: "hour", min: 60, max: 630, step: 30 }, { formula: "half_day", min: 240, max: 240 }, { formula: "full_day", min: 480, max: 480 }],
+};
+/** Durée conforme à la règle de la formule (bornes et pas). */
+export const durationFits = (rate: { min: number; max: number; step?: number }, elapsed: number) =>
+  elapsed >= rate.min && elapsed <= rate.max && (!rate.step || (elapsed - rate.min) % rate.step === 0);
 export const scheduleGapLabels = { openings: "plages d’ouverture", capacity: "capacité", margins: "marges de préparation et de nettoyage", lead: "délai minimum", rates: "durées autorisées des formules" } as const;
 /** Paramètres encore à renseigner (aucun n'est remplacé par une valeur par défaut). */
 export function scheduleGaps(policy: Schedule | null | undefined): (keyof typeof scheduleGapLabels)[] {

@@ -26,6 +26,8 @@ export const agendaSessions = pgTable("agenda_sessions", {
   priceOverride: numeric("price_override", { precision: 10, scale: 2 }),
   overrideReason: text("override_reason"),
   scheduleReason: text("schedule_reason"),
+  /** Intervenant·e·s (formateur·rice, assistant·e·s) comptés dans la capacité totale de la salle ; null = non renseigné. */
+  staff: integer("staff"),
   createdAt: instant("created_at").notNull().defaultNow(),
   updatedAt: instant("updated_at").notNull().defaultNow(),
 }, t => [index("agenda_sessions_dates").on(t.status, t.firstAt, t.lastAt), index("agenda_sessions_training").on(t.trainingId)]);

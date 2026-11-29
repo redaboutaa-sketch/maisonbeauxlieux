@@ -81,7 +81,7 @@ try {
   const room = (name: string, slug: string) => ({ name, slug, description: "Fixture", surface: 20, capacity: "fixture", hourlyPrice: "20.00", halfDayPrice: "50.00", dayPrice: "80.00", equipment: [], usageTypes: [] });
   const [essentiel, atelier, sansRegles] = await db.insert(S.spaces).values([room("Espace Essentiel", "essentiel-fixture"), room("Atelier Lumière", "atelier-fixture"), room("Salon sans règles", "salon-fixture")]).returning();
   const rules = { capacity: 4, before: 15, after: 15, lead: 0, openings: Array.from({ length: 7 }, (_, day) => ({ day, start: "08:00", end: "20:00" })),
-    rates: [{ formula: "hour", min: 60, max: 240 }], reason: "Règles de démonstration (fixture isolée)" };
+    rates: [{ formula: "hour", min: 60, max: 240 }], hourlyOffer: true, reason: "Règles de démonstration (fixture isolée)" };
   await desk(`${A}/rooms/${essentiel.id}`, "PUT", rules, 403);
   await planner(`${A}/rooms/${essentiel.id}`, "PUT", rules);
   await direction(`${A}/rooms/${atelier.id}`, "PUT", rules);
@@ -166,8 +166,8 @@ try {
   ok("Montants masqués côté serveur pour l’accueil (fiche, dossier, liste, réservations, planning) ; prénom + initiale dans la grille");
 
   // ——— Déplacer : collision expliquée, ancienne réservation conservée, alternatives réelles ———
-  const session = await direction(`${A}/sessions`, "POST", { trainingId: training.id, variant: "Standard", spaceId: essentiel.id, capacity: 6,
-    slots: [slot(11, "13:30", "17:00"), slot(12, "13:30", "17:00")], deadline: null, location: "Vendeville (fixture)", status: "published", priceOverride: null, scheduleReason: "Règles fixture" });
+  const session = await direction(`${A}/sessions`, "POST", { trainingId: training.id, variant: "Standard", spaceId: essentiel.id, capacity: 3, staff: 1,
+    slots: [slot(11, "13:30", "17:00"), slot(12, "13:30", "17:00")], deadline: null, location: "Vendeville (fixture)", status: "published", priceOverride: null });
   const ambreFiche = await planner(`${T}/fiche/${ambre}`);
   const target = { spaceId: essentiel.id, slot: slot(11, "14:00", "16:00") };
   const preview = await planner(`${T}/dossiers/${ambre}/move/preview`, "POST", target);
@@ -340,8 +340,8 @@ try {
   const impact = await planner(`${T}/sessions/${session.id}/impact`);
   assert.equal(impact.count, 1);
   const before = (await db.select({ n: sql<number>`count(*)::int` }).from(S.supportNotifications).where(eq(S.supportNotifications.threadId, interestRow.threadId)))[0].n;
-  await planner(`${A}/sessions/${session.id}`, "PATCH", { trainingId: training.id, variant: "Standard", spaceId: essentiel.id, capacity: 6,
-    slots: [slot(22, "13:30", "17:00")], deadline: null, location: "Vendeville (fixture)", status: "published", priceOverride: null, scheduleReason: "Règles fixture" });
+  await planner(`${A}/sessions/${session.id}`, "PATCH", { trainingId: training.id, variant: "Standard", spaceId: essentiel.id, capacity: 3,
+    slots: [slot(22, "13:30", "17:00")], deadline: null, location: "Vendeville (fixture)", status: "published", priceOverride: null, staff: 1 });
   const afterSession = (await db.select({ n: sql<number>`count(*)::int` }).from(S.supportNotifications).where(and(eq(S.supportNotifications.threadId, interestRow.threadId), eq(S.supportNotifications.audience, "client"))))[0].n;
   assert.equal(afterSession - (before - 1 >= 0 ? before - 1 : 0) >= 1, true);
   const sessionMails = await db.select().from(S.supportMail).where(and(eq(S.supportMail.threadId, interestRow.threadId), sql`${S.supportMail.eventKey} like 'agenda-mail:session:%'`));
@@ -426,9 +426,13 @@ try {
   assert.equal((await planner(`${T}/fiche/${sundayRequest}`)).dossier.rules.state, "appointment");
   await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed" }, 409);
   await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", scheduleReason: "Rendez-vous validé avec la cliente" }, 409);
-  await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", appointmentNote: "Rendez-vous convenu par téléphone (fixture)" });
+  const agreed = { date: futureDate(0), channel: "phone", note: "Rendez-vous convenu par téléphone (fixture)" };
+  // Plage convenue trop juste (sans les marges) : refusée ; plage couvrant créneau + 15 min avant/après : acceptée.
+  const tight = await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", appointment: { ...agreed, start: "10:00", end: "11:00" } }, 409);
+  assert.match(tight.message, /doit couvrir le créneau client et ses marges/);
+  await planner(`${D}/${sundayRequest}`, "PATCH", { status: "confirmed", appointment: { ...agreed, start: "09:45", end: "11:15" } });
   const sundayTrace = (await db.select().from(S.agendaEvents).where(and(eq(S.agendaEvents.threadId, sundayRequest), eq(S.agendaEvents.to, "confirmed"))))[0];
-  assert.equal((sundayTrace.data as { appointmentNote?: string }).appointmentNote, "Rendez-vous convenu par téléphone (fixture)", "Rendez-vous tracé");
+  assert.deepEqual((sundayTrace.data as { appointment?: unknown }).appointment, { ...agreed, start: "09:45", end: "11:15" }, "Rendez-vous tracé (accord daté, canal, plage)");
   const partialRequest = await rent(d1Partial.id, slot(monday, "10:00", "11:00"), "partiel@example.invalid", "Paul", "Partiel");
   const partialFiche = await planner(`${T}/fiche/${partialRequest}`);
   assert.deepEqual([partialFiche.dossier.rules.state, partialFiche.dossier.rules.derogation], ["incomplete", false]);
@@ -534,65 +538,231 @@ try {
   ok("D4 · Modèles d’e-mail dédiés : rappel 48 h et expiration 72 h, textes distincts pour une proposition initiale (« repasse en étude ») et un déplacement (« réservation actuelle conservée », jamais d’annulation annoncée)");
   ok("D4 · Horloge de test : rappel unique à 48 h, expiration unique à 72 h (même en parallèle) ; renvoi identique sans réinitialisation ; initiale → « En étude », déplacement → réservation conservée ; acceptation après échéance refusée (409) ; rien après acceptation ; e-mails en file sans doublon");
 
-  // ——— D6 / D7 : crédit de forfait restitué une seule fois, sans débit = sans crédit ———
+  // ——— Règles proposées (29/11/2026) : capacité 5, marges 15/15, 09:15–19:45, délai 2 h, pas de 15 min, 1 h + 30 / 4 h / 8 h ———
+  const { proposedSpaceRules } = await import("../shared/agenda");
+  const [rp1, rp2, rp3] = await db.insert(S.spaces).values([room("Espace Équilibre", "rp1-fixture"), room("Espace Éclat", "rp2-fixture"), room("Espace Prestige", "rp3-fixture")]).returning();
+  for (const r of [rp1, rp2, rp3]) await planner(`${A}/rooms/${r.id}`, "PUT", { ...proposedSpaceRules, reason: "Proposition du 29/11/2026 (fixture)" });
+  const workday = (min: number) => { let n = min; while (weekdayOf(n) === 0) n++; return n; };
+  const W = workday(40), W2 = workday(W + 1);
+  const ask = (spaceId: number, at: ReturnType<typeof slot>, formula = "hour", guests = 2) => ({ spaceId, slot: at, formula, guests });
+  const quoteOf = (body: ReturnType<typeof ask>, status = 200) => visitor(`${P}/rental/quote`, "POST", body, status);
+  await resetLimits();
+  assert.equal((await quoteOf(ask(rp1.id, slot(W, "10:00", "11:00"), "hour", 5))).availability, "checked", "Capacité : 5 personnes au total acceptées");
+  assert.match((await quoteOf(ask(rp1.id, slot(W, "10:00", "11:00"), "hour", 6), 400)).message, /Capacité dépassée : 6 personnes pour 5 au total .*professionnel/);
+  assert.match((await quoteOf(ask(rp1.id, slot(W, "09:00", "10:00")), 409)).message, /09:15–19:45/, "Marges dans les horaires : début au plus tôt 09:15");
+  await quoteOf(ask(rp1.id, slot(W, "09:15", "10:15")));
+  await quoteOf(ask(rp1.id, slot(W, "18:45", "19:45")));
+  await quoteOf(ask(rp1.id, slot(W, "19:00", "20:00")), 409);
+  assert.match((await quoteOf(ask(rp1.id, slot(W, "09:20", "10:20")), 400)).message, /pas de 15 minutes/);
+  await resetLimits();
+  for (const [a, b, formula, ok2] of [["10:00", "11:00", "hour", true], ["10:00", "11:30", "hour", true], ["10:00", "12:30", "hour", true], ["10:00", "11:15", "hour", false],
+    ["10:00", "10:30", "hour", false], ["10:00", "14:00", "half_day", true], ["10:00", "13:00", "half_day", false], ["09:15", "17:15", "full_day", true], ["09:15", "16:15", "full_day", false]] as const) {
+    const res = await quoteOf(ask(rp1.id, slot(W, a, b), formula), ok2 ? 200 : 400);
+    if (ok2 && formula === "half_day") assert.equal(res.price, "50.00", "Demi-journée : prix du catalogue");
+    if (ok2 && formula === "full_day") assert.equal(res.price, "80.00", "Journée : prix du catalogue");
+    if (ok2 && formula === "hour") assert.equal(res.price, null, "Aucun prix horaire créé sans offre horaire publiée");
+  }
+  // Délai de 2 heures (heure serveur) : un début dans 1 h est refusé.
+  const soonStart = new Date(Math.ceil((Date.now() + 60 * 60_000) / 900_000) * 900_000);
+  const soonSlot = { start: parisLocal(soonStart).slice(0, 16), end: parisLocal(new Date(soonStart.getTime() + 3600_000)).slice(0, 16) };
+  assert.match((await quoteOf(ask(rp1.id, soonSlot), 409)).message, /délai minimum de réservation n’est pas respecté \(2 h/);
+  // Conflit dû aux seules marges : A 09:15–13:15 (demi-journée), B 13:30–14:30 refusé (30 min requises), 13:45 accepté.
+  const rentWith = async (body: ReturnType<typeof ask>, email: string, first: string, last: string, clientLinked = false) => {
+    await resetLimits();
+    const quote = await quoteOf(body);
+    const receipt = await visitor(`${P}/rental`, "POST", { firstName: first, lastName: last, email, phone: "0600000000", ...body, quote: quote.fingerprint, key: randomUUID(), use: "Soin synthétique" });
+    const [thread] = await db.select().from(S.supportThreads).where(eq(S.supportThreads.reference, receipt.reference));
+    if (clientLinked) await db.update(S.supportThreads).set({ clientId: clientAUser.id }).where(eq(S.supportThreads.id, thread.id));
+    return thread.id;
+  };
+  const halfA = await rentWith(ask(rp2.id, slot(W, "09:15", "13:15"), "half_day", 3), "marge-a@example.invalid", "Mia", "Marge");
+  await planner(`${D}/${halfA}`, "PATCH", { status: "confirmed" });
+  const marginHit = await quoteOf(ask(rp2.id, slot(W, "13:30", "14:30")), 409);
+  assert.match(marginHit.message, /marge/, "Conflit provoqué par la marge alors que les heures client ne se chevauchent pas");
+  await quoteOf(ask(rp2.id, slot(W, "13:45", "14:45")));
+  const marginPreview = await planner(`${T}/dossiers/${halfA}/move/preview`, "POST", { spaceId: rp2.id, slot: slot(W, "09:15", "13:15") });
+  void marginPreview;
+  const occ = (await db.select().from(S.agendaOccupations).where(eq(S.agendaOccupations.threadId, halfA)))[0];
+  assert.deepEqual([occ.before, occ.after, parisLocal(occ.startsAt).slice(11, 16), parisLocal(occ.endsAt).slice(11, 16)], [15, 15, "09:15", "13:15"], "Occupation : créneau client et marges enregistrées une seule fois");
+  // Blocage : pas de marge propre ; la location garde la sienne (fin 13:15 + 15 = 13:30).
+  await direction(`${A}/blocks`, "POST", { spaceId: rp3.id, slot: slot(W, "12:00", "13:00"), type: "block", reason: "Maintenance (fixture)" });
+  await quoteOf(ask(rp3.id, slot(W, "11:00", "12:00")), 409);
+  await quoteOf(ask(rp3.id, slot(W, "13:00", "14:00")), 409);
+  await quoteOf(ask(rp3.id, slot(W, "10:45", "11:45")));
+  await quoteOf(ask(rp3.id, slot(W, "13:15", "14:15")));
+  // Prix modifié (D3) : ne contourne ni capacité ni conflit ni règles.
+  const overB = await rentWith(ask(rp2.id, slot(W2, "10:00", "11:00"), "hour", 5), "prix@example.invalid", "Pia", "Prix");
+  await db.update(S.agendaDossiers).set({ form: sql`jsonb_set(form, '{guests}', '6')` }).where(eq(S.agendaDossiers.threadId, overB));
+  await planner(`${D}/${overB}`, "PATCH", { status: "confirmed", price: "30.00", priceReason: "Geste commercial", agreement: { date: futureDate(0), channel: "phone", note: "Accord (fixture)" } }, 400);
+  // Sessions : intervenant·e·s compté·e·s, aucune dérogation par motif.
+  const sessionBody = (extra: Record<string, unknown>) => ({ trainingId: training.id, variant: "Standard", spaceId: rp1.id, slots: [slot(W2, "13:30", "17:00")], deadline: null,
+    location: "Vendeville (fixture)", status: "published", priceOverride: null, ...extra });
+  await direction(`${A}/sessions`, "POST", sessionBody({ capacity: 4 }), 400);
+  assert.match((await direction(`${A}/sessions`, "POST", sessionBody({ capacity: 5, staff: 1 }), 409)).message, /5 personnes au total.*4 place\(s\) apprenant/);
+  assert.match((await direction(`${A}/sessions`, "POST", sessionBody({ capacity: 2, staff: 1, slots: [slot(W2, "09:00", "12:00")], scheduleReason: "Dérogation demandée" }), 409)).message, /hors des plages/);
+  assert.match((await direction(`${A}/sessions`, "POST", sessionBody({ capacity: 2, staff: 1, slots: [slot(sundayIn, "10:00", "12:00")] }), 409)).message, /sur rendez-vous/);
+  const okSession = await direction(`${A}/sessions`, "POST", sessionBody({ capacity: 4, staff: 1 }));
+  assert.ok(okSession.id, "Session : 1 intervenant·e + 4 apprenant·e·s = 5 accepté");
+  ok("Règles proposées · Capacité 5 au total (6 refusé, intervenant·e·s compris·es, sessions comprises) ; créneau client 09:15–19:45 ; débuts par 15 min ; 1 h puis pas de 30 min, demi-journée 4 h et journée 8 h au prix du catalogue, aucun prix horaire créé ; délai de 2 h ; conflit dû à la seule marge (30 min entre deux locations), marges enregistrées une fois, blocage sans marge propre ; prix modifié sans contournement ; aucune dérogation par motif pour une session");
+
+  // ——— Forfaits : anciens créneaux (Mon compte) — restitution avant le début, aucune après ———
   const { forfaitAdjustment, recordDebit, forfaitOffers } = await import("../server/planning/credit");
-  assert.ok(forfaitOffers.every(o => o.unit === "heures" && o.debit === "réservation" && o.adjustment === null), "D6 : unité et débit explicites, ajustement à trancher");
-  assert.deepEqual(forfaitAdjustment(2, 2), { automatic: true, hours: 0 }, "Déplacement à durée identique : aucun mouvement");
-  assert.equal(forfaitAdjustment(2, 3).automatic, false, "Durée différente : pas de calcul arbitraire");
+  assert.ok(forfaitOffers.every(o => /minutes/.test(o.unit) && /confirmation/.test(o.debit) && /différence/.test(o.adjustment)), "Unité minutes, débit à la confirmation, ajustement par différence");
+  assert.deepEqual(forfaitAdjustment(120, 120), { minutes: 0, kind: "none" });
+  assert.deepEqual(forfaitAdjustment(120, 150), { minutes: 30, kind: "debit" }, "2 h → 2 h 30 : 30 minutes supplémentaires");
+  assert.deepEqual(forfaitAdjustment(150, 90), { minutes: -60, kind: "restitution" });
   const [pack] = await db.insert(S.bookings).values({ userId: clientAUser.id, spaceId: atelier.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "200", date: null }).returning();
   const [oldPack] = await db.insert(S.bookings).values({ userId: clientAUser.id, spaceId: atelier.id, bookingType: "forfait_10h", status: "cancelled", paymentStatus: "paid", amount: "200", date: null }).returning();
-  const [s1, s2, s3, s4] = await db.insert(S.forfaitSlots).values([
+  const [s1, s2, s3, s4, s7] = await db.insert(S.forfaitSlots).values([
     { bookingId: pack.id, spaceId: atelier.id, date: futureDate(26), startTime: "10:00", endTime: "12:00", hours: 2, status: "confirmed" },
     { bookingId: pack.id, spaceId: atelier.id, date: futureDate(27), startTime: "10:00", endTime: "13:00", hours: 3, status: "confirmed" },
     { bookingId: pack.id, spaceId: atelier.id, date: futureDate(28), startTime: "10:00", endTime: "11:00", hours: 1, status: "cancelled" },
     { bookingId: oldPack.id, spaceId: atelier.id, date: futureDate(29), startTime: "10:00", endTime: "11:00", hours: 1, status: "confirmed" },
+    { bookingId: pack.id, spaceId: atelier.id, date: futureDate(-1), startTime: "10:00", endTime: "11:00", hours: 1, status: "confirmed" },
   ]).returning();
   await recordDebit(s2, clientAUser.id);
-  const balance = async () => ((await clientA("/api/forfaits")) as { id: number; remainingHours: number }[]).find(f => f.id === pack.id)!.remainingHours;
-  assert.equal(await balance(), 5);
+  type Mine = { id: number; remainingHours: number; remainingMinutes: number; availableMinutes: number; usedMinutes: number; validity: { status: string }; uses: { threadId: string; minutes: number; status: string }[] };
+  const mine = async (id = pack.id) => ((await clientA("/api/forfaits")) as Mine[]).find(f => f.id === id)!;
+  const balance = async () => (await mine()).remainingHours;
+  assert.equal(await balance(), 4);
   const twice = await Promise.all([clientA(`/api/forfait-slots/${s1.id}`, "DELETE"), clientA(`/api/forfait-slots/${s1.id}`, "DELETE")]);
   assert.deepEqual(twice.map(r => r.restored).sort(), [0, 2], "Double clic : une seule restitution");
-  assert.equal(await balance(), 7);
+  assert.equal(await balance(), 6);
   await clientB(`/api/forfait-slots/${s2.id}`, "DELETE", undefined, 403);
   await desk(`${T}/forfait-slots/${s2.id}/cancel`, "POST", { reason: "Annulation par la maison" }, 403);
   await planner(`${T}/forfait-slots/${s2.id}/cancel`, "POST", {}, 400);
   assert.equal((await planner(`${T}/forfait-slots/${s2.id}/cancel`, "POST", { reason: "Annulation par la maison" })).restored, 3);
   assert.equal((await planner(`${T}/forfait-slots/${s2.id}/cancel`, "POST", { reason: "Relance" })).restored, 0, "Rejeu : aucune restitution supplémentaire");
-  assert.equal(await balance(), 10);
+  assert.equal(await balance(), 9);
   assert.equal((await clientA(`/api/forfait-slots/${s3.id}`, "DELETE")).restored, 0, "Créneau déjà annulé : aucun crédit");
   assert.equal((await planner(`${T}/forfait-slots/${s4.id}/cancel`, "POST", { reason: "Forfait annulé" })).restored, 0, "Forfait non actif : aucun crédit");
+  // Créneau commencé : ni le client ni le planning ne récupèrent d'heures ; la direction corrige explicitement, une fois.
+  assert.match((await clientA(`/api/forfait-slots/${s7.id}`, "DELETE", undefined, 409)).message, /a commencé/);
+  await planner(`${T}/forfait-slots/${s7.id}/cancel`, "POST", { reason: "Annulation tardive" }, 409);
+  await planner(`${T}/forfait-slots/${s7.id}/cancel`, "POST", { reason: "Correction", correction: true }, 403);
+  assert.equal(await balance(), 9, "Solde inchangé après les refus");
+  const fixed = await direction(`${T}/forfait-slots/${s7.id}/cancel`, "POST", { reason: "Erreur de saisie constatée (fixture)", correction: true });
+  assert.deepEqual([fixed.restored, fixed.correction], [1, true]);
+  assert.equal((await direction(`${T}/forfait-slots/${s7.id}/cancel`, "POST", { reason: "Rejeu", correction: true })).restored, 0);
+  assert.equal(await balance(), 10);
   const movements = await db.select().from(S.creditMovements).where(eq(S.creditMovements.bookingId, pack.id));
-  assert.deepEqual(movements.map(m => `${m.slotId === s1.id ? "s1" : "s2"}:${m.kind}:${m.source}:${m.hours}`).sort(),
-    ["s1:debit:constat:2", "s1:restitution:annulation:2", "s2:debit:reservation:3", "s2:restitution:annulation:3"], "Débit initial et restitution tracés");
+  assert.deepEqual(movements.map(m => `${m.slotId === s1.id ? "s1" : m.slotId === s2.id ? "s2" : "s7"}:${m.kind}:${m.source}:${m.minutes}`).sort(),
+    ["s1:debit:constat:120", "s1:restitution:annulation:-120", "s2:debit:reservation:180", "s2:restitution:annulation:-180", "s7:correction:direction:-60", "s7:debit:constat:60"], "Débits, restitutions et correction tracés en minutes");
   assert.equal((await db.select().from(S.creditMovements).where(eq(S.creditMovements.bookingId, oldPack.id))).length, 0);
-  assert.equal((await db.select().from(S.agendaEvents).where(eq(S.agendaEvents.field, "forfait_restitution"))).length, 2, "Annulation tracée (auteur, date, motif)");
-  assert.equal((await planner(`${T}/forfaits?booking=${pack.id}`)).movements.length, 4);
   await desk(`${T}/forfaits?booking=${pack.id}`, "GET", undefined, 403);
-  // Solde réellement utilisé par le site (Mon compte) = crédit − créneaux confirmés ; le registre lit le même chiffre.
-  const ledgerBalance = async () => (await planner(`${T}/forfaits?booking=${pack.id}`)).balance;
-  assert.deepEqual(await ledgerBalance(), { total: 10, used: 0, remaining: await balance() });
-  // Déplacement = ancien créneau annulé (restitué) + nouveau créneau débité : aucune restitution supplémentaire ensuite.
+  const ledgerBalance = async (id = pack.id) => (await planner(`${T}/forfaits?booking=${id}`)).balance;
+  assert.equal((await ledgerBalance()).remainingMinutes, (await mine()).remainingMinutes, "Registre et Mon compte lisent le même solde");
+  // Ancien créneau d'un déplacement déjà restitué : aucune restitution ajoutée ; annulation hors registre : rien de plus.
   const [s5] = await db.insert(S.forfaitSlots).values({ bookingId: pack.id, spaceId: atelier.id, date: futureDate(30), startTime: "10:00", endTime: "12:00", hours: 2, status: "confirmed" }).returning();
   await recordDebit(s5, clientAUser.id);
   assert.equal(await balance(), 8);
-  assert.equal((await clientA(`/api/forfait-slots/${s1.id}`, "DELETE")).restored, 0, "Ancien créneau déjà restitué : rien de plus");
-  assert.equal((await planner(`${T}/forfait-slots/${s1.id}/cancel`, "POST", { reason: "Relance équipe" })).restored, 0);
-  assert.equal(await balance(), 8, "Solde client inchangé après la relance");
-  // Créneau annulé hors registre (avant D7) : le solde l'a déjà exclu, aucune restitution ajoutée.
+  assert.equal((await clientA(`/api/forfait-slots/${s1.id}`, "DELETE")).restored, 0);
   const [s6] = await db.insert(S.forfaitSlots).values({ bookingId: pack.id, spaceId: atelier.id, date: futureDate(31), startTime: "10:00", endTime: "11:00", hours: 1, status: "confirmed" }).returning();
-  await recordDebit(s6, clientAUser.id);
-  assert.equal(await balance(), 7);
   await db.update(S.forfaitSlots).set({ status: "cancelled" }).where(eq(S.forfaitSlots.id, s6.id));
-  assert.equal(await balance(), 8);
   assert.equal((await clientA(`/api/forfait-slots/${s6.id}`, "DELETE")).restored, 0);
   assert.equal(await balance(), 8, "Aucun double crédit");
-  assert.equal((await db.select().from(S.creditMovements).where(and(eq(S.creditMovements.slotId, s6.id), eq(S.creditMovements.kind, "restitution")))).length, 0);
   assert.equal((await clientA(`/api/forfait-slots/${s5.id}`, "DELETE")).restored, 2);
   assert.equal(await balance(), 10);
-  assert.deepEqual(await ledgerBalance(), { total: 10, used: 0, remaining: 10 });
-  assert.equal((await db.select().from(S.creditMovements).where(and(eq(S.creditMovements.slotId, s1.id), eq(S.creditMovements.kind, "restitution")))).length, 1);
-  ok("D7 · Restitution reflétée dans le solde du site visible par le client (Mon compte) et lu à l’identique par le registre ; déplacement (ancien créneau restitué, nouveau débité) et annulation antérieure hors registre : aucune restitution ajoutée");
-  ok("D6/D7 · Forfaits en heures, débit à la réservation (constaté), ajustement à trancher (inactif) ; restitution du crédit débité une seule fois (double clic, rejeu), aucune si aucun débit, tracée ; accueil et autre client refusés ; aucun remboursement");
+  ok("Forfaits · anciens créneaux : restitution avant le début une seule fois (double clic, rejeu), aucune pour un créneau jamais débité ou déjà annulé ; après le début, refus client et planning, correction explicite de la direction tracée une fois ; mouvements en minutes ; registre = Mon compte");
+
+  // ——— Forfaits : réservations du nouveau planning (débit à la confirmation, différence de durée, annulation) ———
+  const [pack2] = await db.insert(S.bookings).values({ userId: clientAUser.id, spaceId: rp1.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "170", date: null }).returning();
+  const [small] = await db.insert(S.bookings).values({ userId: clientAUser.id, spaceId: rp1.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "170", date: null }).returning();
+  await db.insert(S.forfaitSlots).values({ bookingId: small.id, spaceId: atelier.id, date: futureDate(60), startTime: "09:00", endTime: "17:00", hours: 8, status: "confirmed" });
+  const clientBUser = (await db.select().from(S.users).where(eq(S.users.email, "client-b@example.invalid")))[0];
+  const [packB] = await db.insert(S.bookings).values({ userId: clientBUser.id, spaceId: rp1.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "170", date: null }).returning();
+  const W3 = workday(W2 + 2), W4 = workday(W3 + 1);
+  const u1 = await rentWith(ask(rp3.id, slot(W3, "10:00", "12:00")), "forfait-1@example.invalid", "Lou", "Forfait", true);
+  const fiche1 = await planner(`${T}/fiche/${u1}`);
+  assert.ok(fiche1.dossier.forfait.options.some((o: { bookingId: number }) => o.bookingId === pack2.id), "Forfaits du client proposés à la confirmation");
+  assert.equal((await desk(`${T}/fiche/${u1}`)).dossier.forfait ?? null, null, "Accueil : aucun forfait proposé");
+  await desk(`${D}/${u1}`, "PATCH", { status: "confirmed", forfait: pack2.id }, 403);
+  await planner(`${D}/${u1}`, "PATCH", { status: "confirmed", forfait: packB.id }, 409);
+  const confirmKey = randomUUID();
+  const both = await Promise.allSettled([planner(`${D}/${u1}`, "PATCH", { status: "confirmed", forfait: pack2.id, key: confirmKey }), planner(`${D}/${u1}`, "PATCH", { status: "confirmed", forfait: pack2.id, key: confirmKey })]);
+  assert.ok(both.every(r => r.status === "fulfilled"), "Double clic à la confirmation : même clé, un seul effet");
+  let me = await mine(pack2.id);
+  assert.deepEqual([me.remainingMinutes, me.availableMinutes, me.uses.length, me.uses[0].minutes], [480, 480, 1, 120], "Mon compte : 2 h débitées à la confirmation, réservation listée");
+  assert.equal((await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, u1)))[0].validatedPrice, "0.00");
+  // Solde insuffisant (2 h disponibles, 2 h 30 demandées) puis réservation suivante au solde exact.
+  const u2 = await rentWith(ask(rp3.id, slot(W4, "10:00", "12:30")), "forfait-2@example.invalid", "Léa", "Solde", true);
+  assert.match((await planner(`${D}/${u2}`, "PATCH", { status: "confirmed", forfait: small.id }, 409)).message, /Solde insuffisant : 2 h disponibles, 2 h 30 nécessaires/);
+  const u3 = await rentWith(ask(rp3.id, slot(W4, "14:00", "16:00")), "forfait-3@example.invalid", "Noa", "Exact", true);
+  await planner(`${D}/${u3}`, "PATCH", { status: "confirmed", forfait: small.id });
+  assert.equal((await mine(small.id)).availableMinutes, 0, "Réservation suivante : solde lu à la même source (0 restant)");
+  const agreeNow = { date: futureDate(0), channel: "phone", note: "Accord du client (fixture)" };
+  const moveNow = (id: string, at: ReturnType<typeof slot>, status = 200) => planner(`${T}/dossiers/${id}/move`, "POST",
+    { spaceId: rp3.id, slot: at, mode: "now", clientMessage: "Votre réservation est déplacée.", agreement: agreeNow, key: randomUUID() }, status);
+  await moveNow(u1, slot(W3, "14:00", "16:00"));
+  me = await mine(pack2.id);
+  assert.equal(me.remainingMinutes, 480, "Déplacement à durée égale : aucun mouvement");
+  await moveNow(u1, slot(W3, "14:00", "16:30"));
+  assert.equal((await mine(pack2.id)).remainingMinutes, 450, "Allongement de 30 min : seule la différence est débitée");
+  const longer = await moveNow(u3, slot(W4, "14:00", "16:30"), 409);
+  assert.match(longer.message, /Solde insuffisant pour allonger .*réservation actuelle est conservée/);
+  const u3row = (await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, u3)))[0];
+  assert.equal(parisLocal(u3row.current!.end).slice(11, 16), "16:00", "Refus : réservation inchangée");
+  // Raccourcissement proposé puis accepté par le client : différence restituée.
+  await planner(`${T}/dossiers/${u1}/move`, "POST", { spaceId: rp3.id, slot: slot(W3, "14:00", "15:30"), mode: "propose", clientMessage: "Plus court ?" });
+  const shortEvent = await proposalEvent(u1, "reschedule");
+  await clientA(`${P}/my/${u1}/proposal`, "POST", { version: String(shortEvent.id), accept: true });
+  assert.equal((await mine(pack2.id)).remainingMinutes, 510, "Raccourcissement de 60 min : différence restituée");
+  const adjustments = await db.select().from(S.creditMovements).where(and(eq(S.creditMovements.threadId, u1), eq(S.creditMovements.kind, "adjustment")));
+  assert.deepEqual(adjustments.map(a => a.minutes).sort((x, y) => x - y), [-60, 30]);
+  // Annulation avant le début : restitution une fois.
+  await planner(`${D}/${u1}`, "PATCH", { status: "cancelled", reason: "Annulation demandée", internalReason: "Client indisponible" });
+  assert.equal((await mine(pack2.id)).remainingMinutes, 600);
+  await planner(`${D}/${u1}`, "PATCH", { status: "cancelled", reason: "Rejeu", internalReason: "Rejeu" }).catch(() => undefined);
+  assert.equal((await mine(pack2.id)).remainingMinutes, 600, "Rejeu de l’annulation : aucun crédit supplémentaire");
+  assert.equal((await db.select().from(S.creditMovements).where(and(eq(S.creditMovements.threadId, u1), eq(S.creditMovements.kind, "restitution")))).length, 1);
+  // Annulation après le début : consommation conservée ; correction de la direction seulement, une fois.
+  const u4 = await rentWith(ask(rp3.id, slot(W4, "17:00", "18:00")), "forfait-4@example.invalid", "Zia", "Tardive", true);
+  await planner(`${D}/${u4}`, "PATCH", { status: "confirmed", forfait: pack2.id });
+  await db.update(S.creditUses).set({ startsAt: new Date(Date.now() - 3600_000) }).where(eq(S.creditUses.threadId, u4));
+  await planner(`${D}/${u4}`, "PATCH", { status: "cancelled", reason: "Annulation", internalReason: "Après le début" });
+  assert.equal((await mine(pack2.id)).remainingMinutes, 540, "Créneau commencé : aucune restitution automatique");
+  await planner(`${T}/dossiers/${u4}/forfait-correction`, "POST", { reason: "Correction" }, 403);
+  assert.equal((await direction(`${T}/dossiers/${u4}/forfait-correction`, "POST", { reason: "Cabine indisponible constatée (fixture)" })).released, 60);
+  assert.equal((await direction(`${T}/dossiers/${u4}/forfait-correction`, "POST", { reason: "Rejeu" })).released, 0);
+  assert.equal((await mine(pack2.id)).remainingMinutes, 600);
+  assert.equal((await ledgerBalance(pack2.id)).remainingMinutes, 600, "Registre = Mon compte");
+  ok("Forfaits · nouveau planning : débit à la confirmation (planning, direction ; accueil refusé ; forfait d’un autre client refusé), double clic sans double débit ; solde insuffisant refusé ; même durée sans mouvement, +30 min débitées, −60 min restituées, allongement refusé si solde insuffisant (réservation conservée) ; annulation avant le début restituée une fois, après le début conservée sauf correction tracée de la direction ; Mon compte et registre identiques");
+
+  // ——— Validité de 12 mois (horloge de test), sans effet rétroactif ; avis J-30 / J-7 ———
+  const { validityEnd, forfaitBalance } = await import("../server/planning/balance");
+  const { useForfait } = await import("../server/planning/credit");
+  const { processForfaitNotices } = await import("../server/planning/notices");
+  assert.deepEqual([validityEnd("2026-01-31"), validityEnd("2028-02-29"), validityEnd("2026-11-29")], ["2027-01-31", "2029-02-28", "2027-11-29"], "12 mois calendaires");
+  assert.equal((await mine(pack2.id)).validity.status, "unknown", "Sans date d’achat validée : aucune échéance (rien de rétroactif)");
+  delete process.env.FORFAIT_VALIDITY_FROM;
+  await direction(`${T}/forfaits/${pack2.id}/purchase-date`, "PUT", { date: futureDate(-10), reason: "Facture (fixture)" }, 409);
+  process.env.FORFAIT_VALIDITY_FROM = futureDate(-30);
+  await planner(`${T}/forfaits/${pack2.id}/purchase-date`, "PUT", { date: futureDate(-10), reason: "Facture (fixture)" }, 403);
+  assert.match((await direction(`${T}/forfaits/${pack2.id}/purchase-date`, "PUT", { date: futureDate(-40), reason: "Facture (fixture)" }, 409)).message, /antérieur.*rétroactivement/);
+  const recorded = await direction(`${T}/forfaits/${pack2.id}/purchase-date`, "PUT", { date: futureDate(-10), reason: "Facture (fixture)" });
+  await direction(`${T}/forfaits/${pack2.id}/purchase-date`, "PUT", { date: futureDate(-9), reason: "Rejeu" }, 409);
+  const expiry = new Date(`${recorded.expiresOn}T10:00:00Z`);
+  assert.equal((await forfaitBalance(db, pack2.id, new Date(expiry.getTime() - 86_400_000)))!.availableMinutes, 600, "Veille de l’échéance : heures disponibles");
+  const atExpiry = (await forfaitBalance(db, pack2.id, expiry))!;
+  assert.deepEqual([atExpiry.validity.status, atExpiry.remainingMinutes, atExpiry.availableMinutes], ["expired", 600, 0], "Échéance : heures restantes visibles, indisponibles");
+  await assert.rejects(db.transaction(tx => useForfait(tx, { threadId: u4, bookingId: pack2.id, clientId: clientAUser.id, spaceId: rp3.id, slot: slot(W4, "10:00", "11:00"), actorId: 1, now: expiry })), /a expiré/);
+  const u5 = await rentWith(ask(rp3.id, slot(W4 + 2 + (weekdayOf(W4 + 2) === 0 ? 1 : 0), "10:00", "11:00")), "forfait-5@example.invalid", "Eva", "Avant", true);
+  await planner(`${D}/${u5}`, "PATCH", { status: "confirmed", forfait: pack2.id });
+  assert.equal((await forfaitBalance(db, pack2.id, expiry))!.remainingMinutes, 540);
+  assert.equal((await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, u5)))[0].status, "confirmed", "Réservation confirmée avant l’échéance : jamais annulée par l’expiration");
+  // Avis J-30 et J-7 : un seul chacun, capturés (aucun envoi réel).
+  const captured: { to: string; subject: string; text: string }[] = [];
+  const capture = async (m: { to: string; subject: string; text: string }) => { captured.push(m); };
+  const at30 = new Date(expiry.getTime() - 25 * 86_400_000), at7 = new Date(expiry.getTime() - 5 * 86_400_000);
+  await processForfaitNotices(new Date(expiry.getTime() - 40 * 86_400_000), capture, "https://example.invalid");
+  assert.equal(captured.length, 0, "Aucun avis à plus de 30 jours");
+  await Promise.all([processForfaitNotices(at30, capture, "https://example.invalid"), processForfaitNotices(at30, capture, "https://example.invalid")]);
+  await processForfaitNotices(at7, capture, "https://example.invalid");
+  await processForfaitNotices(at7, capture, "https://example.invalid");
+  assert.deepEqual(captured.map(m => [m.to, /un mois/.test(m.subject) ? "j30" : /7 jours/.test(m.subject) ? "j7" : "?"]), [["client-a@example.invalid", "j30"], ["client-a@example.invalid", "j7"]]);
+  assert.match(captured[1].text, /valable jusqu’au .* inclus\. Il vous reste 9 h/);
+  assert.match(captured[1].text, /réservations déjà confirmées ne sont pas annulées/);
+  ok("Validité · 12 mois calendaires depuis la date d’achat validée (direction, motif), refus avant l’entrée en vigueur (aucune rétroactivité) ; forfaits existants sans date : aucune échéance ; à l’échéance, heures visibles mais indisponibles, réservations confirmées conservées ; avis J-30 et J-7 envoyés une seule fois (traitements simultanés), capturés sans envoi réel");
   await writeFile(`${process.env.MAISON_FIXTURE_DIR ?? "/tmp"}/planning-results.txt`, results.join("\n") + "\n");
   console.log(results.join("\n"));
   console.log(`Planning vérifié : ${results.length} groupes de contrôles conformes.`);

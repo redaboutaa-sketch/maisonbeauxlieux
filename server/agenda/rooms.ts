@@ -87,19 +87,48 @@ export async function historicalInactive(store: Executor, ids: number[], from: s
       type: "history" as const, provenance: "booking" as const, legacyStatus: r.status === "cancelled" ? "réservation annulée" : `réservation ${r.status}` }] : [])];
 }
 
+export const minutesOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+const hm = (total: number) => `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+
+/**
+ * Occupation technique comprise : préparation avant et nettoyage après doivent tenir dans une plage validée
+ * (09:00–20:00 avec 15/15 min ⇒ créneau client 09:15–19:45). Débuts alignés sur le pas configuré.
+ */
 export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date) {
   const { start, end } = slotDates(slot);
   const startLocal = parisLocal(start);
   const endLocal = parisLocal(end);
   if (start <= now) throw new SupportError(400, "La date de début doit être future.");
   // Délai minimum non renseigné : aucun contrôle automatique, mais la disponibilité reste « à confirmer » (voir scheduleGaps).
-  if (policy?.lead != null && start.getTime() < now.getTime() + policy.lead * 60_000) throw new SupportError(409, "Le délai minimum de réservation n’est pas respecté.");
+  if (policy?.lead != null && start.getTime() < now.getTime() + policy.lead * 60_000) {
+    throw new SupportError(409, `Le délai minimum de réservation n’est pas respecté (${policy.lead / 60 >= 1 && policy.lead % 60 === 0 ? `${policy.lead / 60} h` : `${policy.lead} min`} avant le début).`);
+  }
+  if (policy?.startStep && minutesOf(startLocal.slice(11)) % policy.startStep !== 0) {
+    throw new SupportError(400, `Les débuts se font par pas de ${policy.startStep} minutes.`);
+  }
   const day = new Date(`${startLocal.slice(0, 10)}T12:00:00Z`).getUTCDay();
-  // Jour « sur rendez-vous » (D1) : demande acceptée, jamais réservable automatiquement ; l'équipe propose un créneau validé.
+  // Jour « sur rendez-vous » (D1) : demande acceptée, jamais réservable automatiquement ; plage convenue contrôlée à la confirmation.
   if (policy?.appointmentDays?.includes(day)) return "appointment";
   if (!policy?.openings.length) return "unknown";
+  const { before, after } = marginsOf(policy);
+  const from = minutesOf(startLocal.slice(11)) - before;
+  const to = (endLocal.slice(0, 10) === startLocal.slice(0, 10) ? minutesOf(endLocal.slice(11)) : 24 * 60) + after;
   return policy.openings.some(o => o.day === day && startLocal.slice(0, 10) === endLocal.slice(0, 10)
-    && o.start <= startLocal.slice(11) && o.end >= endLocal.slice(11)) ? "available" : "outside";
+    && minutesOf(o.start) <= from && minutesOf(o.end) >= to) ? "available" : "outside";
+}
+
+/** Fenêtre client d'une plage d'ouverture, marges déduites (ex. 09:00–20:00 → 09:15–19:45). */
+export function clientWindow(policy: Schedule | null, range: { start: string; end: string }) {
+  const { before, after } = marginsOf(policy);
+  return { start: hm(minutesOf(range.start) + before), end: hm(minutesOf(range.end) - after) };
+}
+
+/** Dimanche sur rendez-vous : la plage convenue (même jour) couvre le créneau client et ses marges. */
+export function appointmentCovers(policy: Schedule | null, slot: Slot, range: { start: string; end: string }) {
+  const startLocal = parisLocal(slot.start), endLocal = parisLocal(slot.end);
+  if (startLocal.slice(0, 10) !== endLocal.slice(0, 10)) return false;
+  const { before, after } = marginsOf(policy);
+  return minutesOf(range.start) <= minutesOf(startLocal.slice(11)) - before && minutesOf(range.end) >= minutesOf(endLocal.slice(11)) + after;
 }
 
 export type ConflictInfo = {

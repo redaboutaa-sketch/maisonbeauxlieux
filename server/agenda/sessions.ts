@@ -3,7 +3,7 @@ import { and, asc, count, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, siteContent, supportThreads, trainings } from "@shared/schema";
 import { contentValue } from "@shared/seo";
-import { margins, type AgendaQuote, type PublicSession, type sessionInput, type Slot, type trainingQuoteInput } from "@shared/agenda";
+import { formatParis, margins, scheduleGapLabels, scheduleGaps, type AgendaQuote, type PublicSession, type sessionInput, type Slot, type trainingQuoteInput } from "@shared/agenda";
 import { trainingPriceOptions } from "@shared/training-pricing";
 import { db } from "../db";
 import { digest, notifyClient, queueSupportMail, SupportError, type Tx } from "../support/service";
@@ -119,12 +119,24 @@ export async function saveSession(id: string | null, data: z.infer<typeof sessio
     const useRoom = data.spaceId ? await roomConfiguration(tx, data.spaceId) : null;
     if (useRoom && !useRoom.room.isActive && data.status === "published") throw new SupportError(400, "Salle inactive.");
     const replaceSlots = data.status === "published" && (!unchangedSchedule || old?.status !== "published");
+    // Capacité totale de la salle : intervenant·e·s (formateur·rice, assistant·e·s) + apprenant·e·s.
+    const roomCapacity = useRoom?.policy?.capacity ?? null;
+    if (data.spaceId && roomCapacity != null && ["draft", "published"].includes(data.status)) {
+      if (data.staff == null) throw new SupportError(400, "Indiquez le nombre d’intervenant·e·s (formateur·rice et assistant·e·s) : la capacité de la salle compte toutes les personnes présentes.");
+      if (data.capacity + data.staff > roomCapacity) {
+        throw new SupportError(409, `Capacité de la salle : ${roomCapacity} personnes au total. Avec ${data.staff} intervenant·e(s), ${Math.max(roomCapacity - data.staff, 0)} place(s) apprenant au plus.`);
+      }
+    }
     if (data.spaceId && replaceSlots) {
       const policy = useRoom?.policy ?? null;
+      // Aucune dérogation par motif : une session respecte les règles de la salle comme une location (marges comprises),
+      // chaque séance étant contrôlée jour par jour. Les durées de location (4 h / 8 h) ne s'appliquent pas aux formations.
+      const gaps = scheduleGaps(policy).filter(g => g !== "rates");
+      if (gaps.length) throw new SupportError(409, `Règles de la salle à compléter (${gaps.map(g => scheduleGapLabels[g]).join(", ")}) : la session ne peut pas y être placée.`);
       for (const slot of slots) {
-        if (checkSchedule(policy, slot, now) !== "available" && (!data.scheduleReason || data.scheduleReason.length < 4)) {
-          throw new SupportError(409, "Ajoutez une dérogation motivée pour une salle sans ouverture validée ou hors plage.");
-        }
+        const open = checkSchedule(policy, slot, now);
+        if (open === "appointment") throw new SupportError(409, "Jour sur rendez-vous : une session de formation n’y est pas placée automatiquement.");
+        if (open !== "available") throw new SupportError(409, `Séance du ${formatParis(slot.start, "date")} hors des plages d’ouverture (préparation et nettoyage compris).`);
         await checkConflict(tx, data.spaceId, slot, policy, { sessionId: id ?? undefined });
       }
       if (slots.some((slot, i) => i > 0 && slotsOverlap(slots[i - 1], slot, margins(policy), margins(policy)))) {
@@ -133,7 +145,7 @@ export async function saveSession(id: string | null, data: z.infer<typeof sessio
     }
     const sessionId = id ?? randomUUID();
     const values = { ...data, slots, firstAt, lastAt, deadline, trainer: data.trainer || null, overrideReason: data.overrideReason || null,
-      scheduleReason: data.scheduleReason || null, updatedAt: now };
+      staff: data.staff ?? null, scheduleReason: old?.scheduleReason ?? null, updatedAt: now };
     if (old) await tx.update(agendaSessions).set(values).where(eq(agendaSessions.id, sessionId));
     else await tx.insert(agendaSessions).values({ ...values, id: sessionId });
     if (replaceSlots || data.status === "cancelled" || data.status === "draft") {
@@ -147,7 +159,7 @@ export async function saveSession(id: string | null, data: z.infer<typeof sessio
       })));
     }
     const [event] = await tx.insert(agendaEvents).values({ sessionId, actorId, field: "session", from: old?.status, to: data.status,
-      reason: data.scheduleReason || data.overrideReason, data: { slots, previousSlots: old?.slots ?? null, room: data.spaceId, capacity: data.capacity, location: data.location },
+      reason: data.overrideReason, data: { slots, previousSlots: old?.slots ?? null, room: data.spaceId, capacity: data.capacity, staff: data.staff ?? null, location: data.location },
     }).returning();
     if (old?.status === "published" && (data.status === "cancelled" || !unchangedSchedule || data.location !== old.location)) {
       const dossiers = await tx.select().from(agendaDossiers).where(and(eq(agendaDossiers.sessionId, sessionId),

@@ -7,7 +7,7 @@ import {
   attachSession, convertInput, convertQuestion, createTeamRequest, grantRole, moveDossier, moveInput, previewMove, resolveAlert,
   revokeRole, takeThread, teamMembers, teamRequestInput, updateSetting, withdrawMove,
 } from "./actions";
-import { cancelForfaitSlot, forfaitLedger } from "./credit";
+import { cancelForfaitSlot, correctForfaitUse, forfaitLedger, recordPurchaseDate } from "./credit";
 import { fixedDecisions, permissionsFor, readSettings, settingDefaults, settingLabels, type SettingKey } from "./permissions";
 
 const uuid = z.string().uuid();
@@ -67,8 +67,18 @@ export function registerPlanningRoutes(app: Express) {
   app.post(`${base}/dossiers/:id/move/withdraw`, api(async req => withdrawMove(await team(req), uuid.parse(req.params.id),
     z.object({ key: z.string().uuid().optional(), clientMessage: z.string().trim().min(4).max(700), internalReason: z.string().trim().max(700).optional() }).strict().parse(req.body))));
   app.post(`${base}/alerts/:id/resolve`, api(async req => resolveAlert(await team(req), id.parse(req.params.id), z.string().trim().min(4).max(400).parse(req.body?.reason))));
-  app.post(`${base}/forfait-slots/:id/cancel`, api(async req => cancelForfaitSlot(id.parse(req.params.id), { team: await team(req) },
+  app.post(`${base}/forfait-slots/:id/cancel`, api(async req => {
+    const body = z.object({ reason: z.string().trim().min(4).max(700), correction: z.boolean().optional() }).strict().parse(req.body);
+    return cancelForfaitSlot(id.parse(req.params.id), { team: await team(req) }, body.reason, { correction: body.correction });
+  }));
+  // Correction explicite de la direction après le début d'une réservation réglée par forfait (tracée).
+  app.post(`${base}/dossiers/:id/forfait-correction`, api(async req => correctForfaitUse(await team(req), uuid.parse(req.params.id),
     z.object({ reason: z.string().trim().min(4).max(700) }).strict().parse(req.body).reason)));
+  // Date d'achat validée (direction) : ouvre la validité de 12 mois, jamais rétroactivement.
+  app.put(`${base}/forfaits/:id/purchase-date`, api(async req => {
+    const body = z.object({ date: z.string(), reason: z.string().trim().min(4).max(400) }).strict().parse(req.body);
+    return recordPurchaseDate(await team(req), id.parse(req.params.id), body.date, body.reason);
+  }));
   app.get(`${base}/forfaits`, api(async req => forfaitLedger(await team(req), req.query.booking ? id.parse(req.query.booking) : undefined)));
   app.get(`${base}/team`, api(async req => {
     const actor = await team(req);

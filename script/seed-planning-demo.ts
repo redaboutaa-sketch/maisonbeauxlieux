@@ -16,7 +16,8 @@ if (!((target === "fixture" && database === "maison_support_fixture") || (target
 if (/mbl_prod/.test(url)) throw new Error("Production refusée.");
 const { db } = await import("../server/db");
 const S = await import("../shared/schema");
-const { parisLocal, parseParis } = await import("../shared/agenda");
+const { parisLocal, parseParis, proposedSpaceRules } = await import("../shared/agenda");
+const { validityEnd } = await import("../server/planning/balance");
 const { default: bcrypt } = await import("bcryptjs");
 
 const marker = "demo-planning-salle-a";
@@ -28,7 +29,11 @@ if (process.env.PLANNING_DEMO_RESET === "1") {
     const demoUsers = sql`(select id from users where email like 'demo-%@example.test')`;
     const demoSpaces = sql`(select id from spaces where slug like 'demo-planning-%')`;
     const demoSessions = sql`(select s.id from agenda_sessions s join trainings t on t.id = s.training_id where t.slug = 'demo-planning-cils')`;
+    const demoForfaits = sql`(select id from bookings where user_id in ${demoUsers})`;
     const steps = [
+      sql`delete from credit_notices where booking_id in ${demoForfaits}`, sql`delete from credit_validity where booking_id in ${demoForfaits}`,
+      sql`delete from credit_movements where booking_id in ${demoForfaits} or thread_id in ${demoThreads}`,
+      sql`delete from credit_uses where booking_id in ${demoForfaits} or thread_id in ${demoThreads}`,
       sql`delete from planning_decisions where thread_id in ${demoThreads}`, sql`delete from planning_alerts where thread_id in ${demoThreads}`,
       sql`delete from support_mail_events where mail_id in (select id from support_mail where thread_id in ${demoThreads})`,
       sql`delete from support_mail where thread_id in ${demoThreads}`, sql`delete from support_notifications where thread_id in ${demoThreads}`,
@@ -38,7 +43,6 @@ if (process.env.PLANNING_DEMO_RESET === "1") {
       sql`delete from agenda_occupations where space_id in ${demoSpaces}`, sql`delete from agenda_dossiers where thread_id in ${demoThreads}`,
       sql`delete from support_messages where thread_id in ${demoThreads}`, sql`delete from support_threads where id in ${demoThreads}`,
       sql`delete from agenda_sessions where id in ${demoSessions}`, sql`delete from agenda_policies where space_id in ${demoSpaces}`,
-      sql`delete from credit_movements where booking_id in (select id from bookings where user_id in ${demoUsers})`,
       sql`delete from forfait_slots where booking_id in (select id from bookings where user_id in ${demoUsers})`, sql`delete from bookings where user_id in ${demoUsers}`,
       sql`delete from contact_messages where email like 'demo-%@example.test'`,
       // Les comptes fictifs et leurs rôles sont conservés (leurs mots de passe sont renouvelés au réensemencement).
@@ -59,6 +63,8 @@ if (existing) {
 const tag = target === "fixture" ? "" : " (fictif)";
 const day = (n: number) => parisLocal(new Date(Date.now() + n * 86_400_000)).slice(0, 10);
 const at = (n: number, hm: string) => parseParis(`${day(n)}T${hm}`);
+// Jour ouvré (lundi–samedi) à partir de J+n, pour les données qui ne doivent pas tomber un dimanche (sur rendez-vous).
+const wd = (n: number) => new Date(`${day(n)}T12:00:00Z`).getUTCDay() === 0 ? n + 1 : n;
 const slot = (n: number, a: string, b: string) => ({ start: at(n, a).toISOString(), end: at(n, b).toISOString() });
 const pass = () => `Demo-${randomBytes(9).toString("base64url")}`;
 const hash = (p: string) => bcrypt.hash(p, 10);
@@ -84,16 +90,19 @@ const out = await db.transaction(async tx => {
     await tx.insert(S.supportAgents).values({ userId: accounts[key].id!, grantedBy: directionId }).onConflictDoNothing();
     await tx.insert(S.planningRoles).values({ userId: accounts[key].id!, role: key, grantedBy: directionId }).onConflictDoNothing();
   }
-  const room = (name: string, slug: string) => ({ name: `${name}${tag}`, slug, description: "Espace de démonstration du planning (données fictives).", surface: 15,
-    capacity: "2 personnes", hourlyPrice: "18.00", halfDayPrice: "60.00", dayPrice: "100.00", equipment: [], usageTypes: [] });
-  const [a, b, c] = await tx.insert(S.spaces).values([room("Espace Essentiel", marker), room("Atelier Lumière", "demo-planning-salle-b"), room("Salon (règles à compléter)", "demo-planning-salle-c")]).returning();
-  // D1 (validée) : du lundi au samedi 09:00–20:00, dimanche sur rendez-vous. Capacité, marges, délai et formules :
-  // valeurs fictives explicites pour deux espaces ; le troisième les garde « à compléter » (null, jamais zéro).
-  const d1 = { openings: [1, 2, 3, 4, 5, 6].map(d => ({ day: d, start: "09:00", end: "20:00" })), appointmentDays: [0] };
-  const rules = { capacity: 2, before: 15, after: 15, lead: 0, ...d1,
-    rates: [{ formula: "hour" as const, min: 60, max: 240 }], reason: "D1 validée ; autres paramètres fictifs (démonstration)" };
-  const partial = { capacity: null, before: null, after: null, lead: null, ...d1, rates: [], reason: "D1 validée ; capacité, marges, délai et formules à compléter" };
-  await tx.insert(S.agendaPolicies).values([{ spaceId: a.id, data: rules, editorId: directionId }, { spaceId: b.id, data: rules, editorId: directionId }, { spaceId: c.id, data: partial, editorId: directionId }]);
+  const room = (name: string, slug: string, half = "35.00", full = "55.00") => ({ name: `${name}${tag}`, slug, description: "Espace de démonstration du planning (données fictives).", surface: 15,
+    capacity: "5 personnes au total", hourlyPrice: "18.00", halfDayPrice: half, dayPrice: full, equipment: [], usageTypes: [] });
+  // Six équivalents fictifs des espaces réels, plus un espace laissé « à compléter » pour montrer le blocage.
+  const [a, b, c, d, e, f, g] = await tx.insert(S.spaces).values([
+    room("Espace Essentiel", marker), room("Espace Équilibre", "demo-planning-salle-b"), room("Salon (règles à compléter)", "demo-planning-salle-c"),
+    room("Espace Éclat", "demo-planning-salle-d", "40.00", "65.00"), room("Espace Signature", "demo-planning-salle-e", "45.00", "85.00"),
+    room("Espace Élégance", "demo-planning-salle-f", "55.00", "95.00"), room("Espace Prestige", "demo-planning-salle-g", "65.00", "110.00"),
+  ]).returning();
+  // Règles proposées le 29/11/2026 (capacité 5 fixée par l'utilisateur ; marges 15/15, délai 2 h, durées 1 h + 30 min / 4 h / 8 h).
+  const rules = { ...proposedSpaceRules, reason: "Proposition du 29/11/2026 (configuration de préproduction, données fictives)" };
+  const d1 = { openings: proposedSpaceRules.openings, appointmentDays: [0] };
+  const partial = { capacity: null, before: null, after: null, lead: null, ...d1, rates: [], reason: "Espace de démonstration laissé à compléter" };
+  await tx.insert(S.agendaPolicies).values([...[a, b, d, e, f, g].map(r => ({ spaceId: r.id, data: rules, editorId: directionId })), { spaceId: c.id, data: partial, editorId: directionId }]);
   const [training] = await tx.insert(S.trainings).values({ title: `Extension de cils${tag}`, slug: "demo-planning-cils", duration: "2 jours", description: "Formation de démonstration (fictive).",
     audience: "Professionnels", price: "390.00", priceOptions: [{ label: "Standard", price: "390.00" }], isActive: true }).returning();
 
@@ -138,8 +147,8 @@ const out = await db.transaction(async tx => {
   // Session de formation sur deux jours (J+1 et J+2, 13:30–17:00) dans l'Espace Essentiel.
   const sessionId = randomUUID();
   const sessionSlots = [slot(1, "13:30", "17:00"), slot(2, "13:30", "17:00")];
-  await tx.insert(S.agendaSessions).values({ id: sessionId, trainingId: training.id, spaceId: a.id, variant: "Standard", capacity: 6, slots: sessionSlots,
-    firstAt: new Date(sessionSlots[0].start), lastAt: new Date(sessionSlots[1].end), location: "Vendeville (démonstration)", status: "published", scheduleReason: "Démonstration" });
+  await tx.insert(S.agendaSessions).values({ id: sessionId, trainingId: training.id, spaceId: a.id, variant: "Standard", capacity: 4, staff: 1, slots: sessionSlots,
+    firstAt: new Date(sessionSlots[0].start), lastAt: new Date(sessionSlots[1].end), location: "Vendeville (démonstration)", status: "published" });
   for (const s of sessionSlots) await tx.insert(S.agendaOccupations).values({ id: randomUUID(), type: "training", sessionId, spaceId: a.id, startsAt: new Date(s.start), endsAt: new Date(s.end), before: 15, after: 15 });
   for (const [i, who] of [["Inès", "Roux"], ["Jade", "Petit"]].entries()) {
     const id = await thread(`stagiaire${i}`, "training_application", `${who[0]} ${who[1]}`, `demo-stagiaire${i}@example.test`, `Demande d’inscription · ${training.title}`, "Inscription.", { trainingId: training.id, label: training.title }, undefined, 72);
@@ -158,7 +167,7 @@ const out = await db.transaction(async tx => {
   // Réservations confirmées : arrivée aujourd'hui, journée dense (J+3), réservation de Chloé (compte client lié) pour la proposition de déplacement.
   await rental("basile", ["Basile", "Martin"], "demo-basile@example.test", b, slot(0, "09:30", "11:30"), "confirmed", { ageHours: 96 });
   await rental("basile2", ["Basile", "Martin"], "demo-basile@example.test", b, slot(0, "16:00", "18:00"), "confirmed", { ageHours: 96 });
-  for (const [i, [h1, h2]] of [["09:00", "10:00"], ["10:30", "11:30"], ["12:00", "13:00"], ["13:30", "14:30"], ["15:00", "16:00"]].entries()) {
+  for (const [i, [h1, h2]] of [["09:15", "10:15"], ["10:45", "11:45"], ["12:15", "13:15"], ["13:45", "14:45"], ["15:15", "16:15"]].entries()) {
     await rental(`dense${i}`, [["Lina", "Noé", "Maya", "Rose", "Zoé"][i], "Dupont"], `demo-dense${i}@example.test`, a, slot(3, h1, h2), "confirmed", { ageHours: 120 });
   }
   await rental("chloe", ["Chloé", "Bernard"], accounts.chloe.email, b, slot(4, "10:00", "12:00"), "confirmed", { clientId: accounts.chloe.id, ageHours: 100 });
@@ -166,12 +175,12 @@ const out = await db.transaction(async tx => {
   await rental("prop1", ["Élise", "Faure"], "demo-elise@example.test", b, slot(5, "14:00", "16:00"), "proposed", { proposal: slot(5, "14:00", "16:00"), ageHours: 40 });
   await rental("prop2", ["Hugo", "Lambert"], "demo-hugo@example.test", b, slot(5, "14:00", "16:00"), "proposed", { proposal: slot(5, "14:30", "16:30"), ageHours: 30 });
   // D4 : une proposition émise il y a 50 h (rappel dû) et une autre il y a 74 h (expiration due), traitées par le minuteur de préproduction.
-  await rental("relance", ["Gaspard", "Roy"], "demo-gaspard@example.test", b, slot(7, "10:00", "12:00"), "proposed", { proposal: slot(7, "10:00", "12:00"), ageHours: 60, issuedHoursAgo: 50 });
-  await rental("echeance", ["Yanis", "Perrin"], "demo-yanis@example.test", b, slot(7, "14:00", "16:00"), "proposed", { proposal: slot(7, "14:00", "16:00"), ageHours: 80, issuedHoursAgo: 74 });
+  await rental("relance", ["Gaspard", "Roy"], "demo-gaspard@example.test", b, slot(wd(7), "10:00", "12:00"), "proposed", { proposal: slot(wd(7), "10:00", "12:00"), ageHours: 60, issuedHoursAgo: 50 });
+  await rental("echeance", ["Yanis", "Perrin"], "demo-yanis@example.test", b, slot(wd(7), "14:00", "16:00"), "proposed", { proposal: slot(wd(7), "14:00", "16:00"), ageHours: 80, issuedHoursAgo: 74 });
   // D4 · Déplacements proposés (réservation actuelle conservée) : l'un émis il y a 50 h (rappel), l'autre il y a 74 h (expiration).
   for (const [key, who, space, current, proposal, ago] of [
-    ["move_relance", ["Nina", "Caron"], b, slot(8, "09:00", "10:00"), slot(8, "17:00", "18:00"), 50],
-    ["move_echeance", ["Omar", "Lefort"], a, slot(8, "10:00", "11:00"), slot(8, "18:00", "19:00"), 74],
+    ["move_relance", ["Nina", "Caron"], b, slot(wd(8), "09:30", "10:30"), slot(wd(8), "17:00", "18:00"), 50],
+    ["move_echeance", ["Omar", "Lefort"], a, slot(wd(8), "10:00", "11:00"), slot(wd(8), "18:00", "19:00"), 74],
   ] as const) {
     const id = await rental(key, [who[0], who[1]], `demo-${key.replace("_", "-")}@example.test`, space, current, "confirmed", { proposal, ageHours: ago + 30 });
     await tx.insert(S.agendaEvents).values({ threadId: id, spaceId: space.id, actorId: accounts.planning.id!, field: "reschedule", from: `${current.start}/${current.end}`, to: "proposed",
@@ -189,10 +198,25 @@ const out = await db.transaction(async tx => {
   const [pack] = await tx.insert(S.bookings).values({ userId: accounts.chloe.id!, spaceId: b.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "180", date: null }).returning();
   await tx.insert(S.forfaitSlots).values({ bookingId: pack.id, spaceId: b.id, date: day(3), startTime: "14:00", endTime: "16:00", hours: 2, status: "confirmed" });
   const [traced] = await tx.insert(S.forfaitSlots).values({ bookingId: pack.id, spaceId: b.id, date: day(8), startTime: "10:00", endTime: "13:00", hours: 3, status: "confirmed" }).returning();
-  await tx.insert(S.creditMovements).values({ bookingId: pack.id, slotId: traced.id, kind: "debit", hours: 3, source: "reservation", actorId: accounts.chloe.id! });
+  await tx.insert(S.creditMovements).values({ bookingId: pack.id, slotId: traced.id, kind: "debit", minutes: 180, source: "reservation", eventKey: `slot:${traced.id}:debit`, actorId: accounts.chloe.id! });
+  // Forfaits du nouveau planning : demande de Chloé à régler par forfait (J+9, 2 h) et réservation déjà réglée (J+10, 2 h 30, Signature).
+  await rental("chloe_forfait", ["Chloé", "Bernard"], accounts.chloe.email, b, slot(wd(9), "10:00", "12:00"), "received", { clientId: accounts.chloe.id, ageHours: 6 });
+  const used = await rental("chloe_use", ["Chloé", "Bernard"], accounts.chloe.email, e, slot(wd(10), "14:00", "16:30"), "confirmed", { clientId: accounts.chloe.id, ageHours: 30, price: "0.00" });
+  await tx.insert(S.creditUses).values({ threadId: used, bookingId: pack.id, spaceId: e.id, minutes: 150, startsAt: at(wd(10), "14:00") });
+  await tx.insert(S.creditMovements).values({ bookingId: pack.id, threadId: used, kind: "debit", minutes: 150, source: "reservation", eventKey: `use:${used}:debit`, actorId: accounts.planning.id! });
+  // Validité proposée (12 mois) : dates d'achat fictives choisies pour montrer J-30 (Chloé), J-7 et l'échéance (Ambre).
+  const purchasedFor = (daysLeft: number) => { const [y, m, dd] = day(daysLeft).split("-").map(Number); const last = new Date(Date.UTC(y - 1, m, 0)).getUTCDate();
+    return `${y - 1}-${String(m).padStart(2, "0")}-${String(Math.min(dd, last)).padStart(2, "0")}`; };
+  const [soon] = await tx.insert(S.bookings).values({ userId: accounts.ambre.id!, spaceId: a.id, bookingType: "forfait_30h", status: "confirmed", paymentStatus: "paid", amount: "430", date: null }).returning();
+  const [expired] = await tx.insert(S.bookings).values({ userId: accounts.ambre.id!, spaceId: a.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "170", date: null }).returning();
+  for (const [bookingId, left] of [[pack.id, 25], [soon.id, 5], [expired.id, -10]] as const) {
+    const purchasedOn = purchasedFor(left);
+    await tx.insert(S.creditValidity).values({ bookingId, purchasedOn, expiresOn: validityEnd(purchasedOn), source: "démonstration", recordedBy: directionId, reason: "Date d’achat fictive (démonstration)" });
+  }
   // Ancien message (avant le nouveau module), retrouvable par la recherche en lecture seule.
   await tx.insert(S.contactMessages).values({ name: "Ancienne Cliente Démo", email: "demo-ancien@example.test", subject: "Ancien message de démonstration", message: "Bonjour, ceci est un ancien message (démonstration)." });
-  return { rooms: { essentiel: a.id, atelier: b.id, salon: c.id }, sessionId, threads: threadIds, trainingId: training.id, forfait: pack.id };
+  return { rooms: { essentiel: a.id, atelier: b.id, equilibre: b.id, salon: c.id, eclat: d.id, signature: e.id, elegance: f.id, prestige: g.id }, sessionId, threads: threadIds, trainingId: training.id,
+    forfait: pack.id, forfaits: { chloe: pack.id, ambreSoon: soon.id, ambreExpired: expired.id } };
 });
 console.log(JSON.stringify({ target, accounts, ...out }));
 await db.$client.end();
