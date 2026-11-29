@@ -12,6 +12,8 @@ import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "../shared
 import { SITE_URL } from "@shared/seo";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
+import { registerPlanningRoutes } from "./planning/routes";
+import { traceLegacyCancel } from "./planning/actions";
 import { registerReviewRoutes } from "./reviews/routes";
 import { issueConversion, registerMeasurement } from "./measurement";
 import { registerIndicators } from "./indicators";
@@ -353,6 +355,7 @@ export async function registerRoutes(
   const ticket: typeof issueConversion = (req, conversion) => issueConversion(req, conversion, fixtureAudience?.settings);
   registerSupportRoutes(app, ticket);
   registerAgendaRoutes(app, ticket);
+  registerPlanningRoutes(app);
   registerReviewRoutes(app);
   registerMeasurement(app, fixtureAudience?.settings, fixtureAudience?.deliver);
   registerIndicators(app);
@@ -418,7 +421,13 @@ export async function registerRoutes(
 
   app.patch("/api/admin/bookings/:id/cancel", requireAdmin, async (req, res) => {
     try {
-      await storage.updateBookingStatus(parseInt(req.params.id), "cancelled");
+      // Ancienne réservation : l'annulation est désormais tracée (auteur, date, motif interne facultatif).
+      const id = parseInt(req.params.id);
+      const before = await storage.getBookingById(id);
+      if (!before) return res.status(404).json({ message: "Réservation introuvable." });
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 400) || null : null;
+      await storage.updateBookingStatus(id, "cancelled");
+      if (before.status !== "cancelled") await traceLegacyCancel(db, { bookingId: id, spaceId: before.spaceId ?? null, from: before.status, actorId: req.session.userId!, reason });
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ message: e.message });

@@ -19,7 +19,7 @@ export type Message = { id: number; author: "client" | "team" | "note"; authorNa
 export type MailJob = { id: string; kind: string; status: string; errorKind: string | null; createdAt: string; sentAt: string | null; attempts: number };
 export type Thread = ThreadSummary & {
   messages: Message[]; older: number | null; phone?: string | null; mail?: MailJob[];
-  history: { id: number; action: "created" | "status" | "assignment" | "claimed"; from: string | null; to: string | null; at: string; actorName?: string | null; actorLastName?: string | null }[];
+  history: { id: number; action: "created" | "status" | "assignment" | "claimed" | "converted"; from: string | null; to: string | null; at: string; actorName?: string | null; actorLastName?: string | null }[];
 };
 
 export function StateText({ loading, error, onRetry }: { loading: boolean; error: unknown; onRetry: () => void }) {

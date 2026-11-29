@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { agendaEvents, agendaOccupations, agendaPolicies, bookings, forfaitSlots, spaces } from "@shared/schema";
+import { agendaEvents, agendaOccupations, agendaPolicies, agendaSessions, bookings, forfaitSlots, spaces, supportThreads, trainings } from "@shared/schema";
 import { parseParis, parisLocal, type Schedule, type Slot, type SlotInput } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, type Tx } from "../support/service";
@@ -40,12 +40,12 @@ export async function roomConfiguration(store: Executor, id: number) {
 }
 
 function nextDay(day: string) { return new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10); }
-function legacySlot(day: string, start: string | null, end: string | null): Slot {
+function legacySlot(day: string, start: string | null, end: string | null): Slot & { fullDay: boolean } {
   // Missing, malformed or ambiguous legacy times block the entire local day.
-  const fullDay = { start: parseParis(`${day}T00:00`).toISOString(), end: parseParis(`${nextDay(day)}T00:00`).toISOString() };
+  const fullDay = { start: parseParis(`${day}T00:00`).toISOString(), end: parseParis(`${nextDay(day)}T00:00`).toISOString(), fullDay: true };
   if (!start || !end || start >= end) return fullDay;
   try {
-    return validSlot({ start: `${day}T${start}`, end: `${day}T${end}` });
+    return { ...validSlot({ start: `${day}T${start}`, end: `${day}T${end}` }), fullDay: false };
   } catch { return fullDay; }
 }
 
@@ -60,8 +60,31 @@ export async function historicalOccupations(store: Executor, ids: number[], from
     .from(forfaitSlots).innerJoin(bookings, eq(bookings.id, forfaitSlots.bookingId))
     .where(and(eq(forfaitSlots.status, "confirmed"), eq(bookings.status, "confirmed"), inArray(forfaitSlots.spaceId, ids),
       sql`${forfaitSlots.date} between ${dayFrom} and ${dayTo}`));
-  return [...rows.flatMap(r => r.date && r.spaceId ? [{ id: `booking-${r.id}`, spaceId: r.spaceId, ...legacySlot(r.date.toISOString().slice(0, 10), r.startTime, r.endTime), type: "legacy" as const }] : []),
-    ...slots.map(row => ({ id: `slot-${row.id}`, spaceId: row.spaceId, ...legacySlot(row.date, row.startTime, row.endTime), type: "legacy" as const }))];
+  return [...rows.flatMap(r => r.date && r.spaceId ? [{ id: `booking-${r.id}`, spaceId: r.spaceId, ...legacySlot(r.date.toISOString().slice(0, 10), r.startTime, r.endTime), type: "legacy" as const, provenance: "booking" as const }] : []),
+    ...slots.map(row => ({ id: `slot-${row.id}`, spaceId: row.spaceId, ...legacySlot(row.date, row.startTime, row.endTime), type: "legacy" as const, provenance: "forfait" as const }))];
+}
+
+/**
+ * Historique non bloquant, pour le filtre « Historique » : créneaux de forfait dont le créneau est encore
+ * « confirmé » mais dont le forfait est annulé ou terminé, et anciennes réservations annulées. Ils sont exclus
+ * des occupations actives et des indicateurs ; ils restent lisibles avec leur provenance.
+ */
+export async function historicalInactive(store: Executor, ids: number[], from: string, to: string) {
+  if (!ids.length) return [];
+  const dayFrom = parisLocal(from).slice(0, 10);
+  const dayTo = parisLocal(to).slice(0, 10);
+  const slots = await store.select({ id: forfaitSlots.id, spaceId: forfaitSlots.spaceId, date: forfaitSlots.date, startTime: forfaitSlots.startTime,
+    endTime: forfaitSlots.endTime, slotStatus: forfaitSlots.status, bookingStatus: bookings.status })
+    .from(forfaitSlots).innerJoin(bookings, eq(bookings.id, forfaitSlots.bookingId))
+    .where(and(inArray(forfaitSlots.spaceId, ids), sql`${forfaitSlots.date} between ${dayFrom} and ${dayTo}`,
+      sql`not (${forfaitSlots.status} = 'confirmed' and ${bookings.status} = 'confirmed')`));
+  const rows = await store.select({ id: bookings.id, spaceId: bookings.spaceId, date: bookings.date, startTime: bookings.startTime, endTime: bookings.endTime, status: bookings.status })
+    .from(bookings).where(and(sql`${bookings.status} <> 'confirmed'`, inArray(bookings.spaceId, ids),
+      sql`${bookings.date}::date between ${dayFrom}::date and ${dayTo}::date`));
+  return [...slots.map(row => ({ id: `slot-${row.id}`, spaceId: row.spaceId, ...legacySlot(row.date, row.startTime, row.endTime), type: "history" as const,
+      provenance: "forfait" as const, legacyStatus: row.slotStatus === "confirmed" ? `forfait ${row.bookingStatus === "cancelled" ? "annulé" : row.bookingStatus}` : `créneau ${row.slotStatus}` })),
+    ...rows.flatMap(r => r.date && r.spaceId ? [{ id: `booking-${r.id}`, spaceId: r.spaceId, ...legacySlot(r.date.toISOString().slice(0, 10), r.startTime, r.endTime),
+      type: "history" as const, provenance: "booking" as const, legacyStatus: r.status === "cancelled" ? "réservation annulée" : `réservation ${r.status}` }] : [])];
 }
 
 export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date) {
@@ -76,16 +99,42 @@ export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date) {
     && o.start <= startLocal.slice(11) && o.end >= endLocal.slice(11)) ? "available" : "outside";
 }
 
-export async function checkConflict(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: { sessionId?: string; threadId?: string }, margins = true) {
+export type ConflictInfo = {
+  id: string; type: "training" | "rental" | "block" | "closure" | "legacy"; start: string; end: string;
+  /** Libellé destiné à l'équipe uniquement (jamais renvoyé par une route publique). */
+  label: string; marginOnly: boolean; before: number; after: number; fullDay?: boolean;
+};
+
+/** Toutes les occupations actives qui empêchent ce créneau, avec la cause (chevauchement réel ou seulement marge). */
+export async function findConflicts(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: { sessionId?: string; threadId?: string }, margins = true): Promise<ConflictInfo[]> {
   const start = new Date(Date.parse(slot.start) - 15 * 86_400_000);
   const end = new Date(Date.parse(slot.end) + 15 * 86_400_000);
   const own = margins && policy ? policy : { before: 0, after: 0 };
-  const entries = await store.select().from(agendaOccupations).where(and(eq(agendaOccupations.spaceId, spaceId), isNull(agendaOccupations.releasedAt),
-    sql`${agendaOccupations.startsAt} < ${end}`, sql`${agendaOccupations.endsAt} > ${start}`));
-  if (entries.some(row => !(exclude?.sessionId && row.sessionId === exclude.sessionId) && !(exclude?.threadId && row.threadId === exclude.threadId) &&
-    slotsOverlap(slot, { start: row.startsAt.toISOString(), end: row.endsAt.toISOString() }, own, row))) throw conflict();
+  const entries = await store.select({ row: agendaOccupations, title: trainings.title, reference: supportThreads.reference }).from(agendaOccupations)
+    .leftJoin(agendaSessions, eq(agendaSessions.id, agendaOccupations.sessionId)).leftJoin(trainings, eq(trainings.id, agendaSessions.trainingId))
+    .leftJoin(supportThreads, eq(supportThreads.id, agendaOccupations.threadId))
+    .where(and(eq(agendaOccupations.spaceId, spaceId), isNull(agendaOccupations.releasedAt),
+      sql`${agendaOccupations.startsAt} < ${end}`, sql`${agendaOccupations.endsAt} > ${start}`));
+  const found: ConflictInfo[] = [];
+  for (const { row, title, reference } of entries) {
+    if ((exclude?.sessionId && row.sessionId === exclude.sessionId) || (exclude?.threadId && row.threadId === exclude.threadId)) continue;
+    const other = { start: row.startsAt.toISOString(), end: row.endsAt.toISOString() };
+    if (!slotsOverlap(slot, other, own, row)) continue;
+    const label = row.type === "training" ? `la formation « ${title ?? "session"} »` : row.type === "rental" ? `la location ${reference ?? ""}`.trim()
+      : row.type === "block" ? "un blocage" : "une fermeture";
+    found.push({ id: row.id, type: row.type, ...other, label, marginOnly: !slotsOverlap(slot, other), before: Math.max(own.before, row.after), after: Math.max(own.after, row.before) });
+  }
   const legacy = await historicalOccupations(store, [spaceId], start.toISOString(), end.toISOString());
-  if (legacy.some(row => slotsOverlap(slot, row, own, policy ?? undefined))) throw conflict();
+  for (const row of legacy) {
+    if (!slotsOverlap(slot, row, own, policy ?? undefined)) continue;
+    found.push({ id: row.id, type: "legacy", start: row.start, end: row.end, label: row.fullDay ? "une réservation historique (journée entière, horaire inconnu)" : "une réservation historique",
+      marginOnly: !slotsOverlap(slot, row), before: own.before, after: own.after, fullDay: row.fullDay });
+  }
+  return found.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+export async function checkConflict(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: { sessionId?: string; threadId?: string }, margins = true) {
+  if ((await findConflicts(store, spaceId, slot, policy, exclude, margins)).length) throw conflict();
 }
 
 export async function savePolicy(spaceId: number, data: Schedule, editorId: number) {

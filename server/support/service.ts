@@ -4,18 +4,21 @@ import { z } from "zod";
 import { db } from "../db";
 import {
   spaces, trainings, users, supportAgents, supportClaims, supportHistory, supportLimits,
-  supportMail, supportMessages, supportNotifications, supportThreads,
+  supportMail, supportMessages, supportNotifications, supportThreads, planningRoles,
 } from "@shared/schema";
 import { categories, contactRequest, type RequestKind, type SupportCategory, type SupportContext, type SupportStatus } from "@shared/support";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Thread = typeof supportThreads.$inferSelect;
 type Contact = z.infer<typeof contactRequest>;
-export type Actor = { id: number; mode: "admin" | "agent" | "client" };
+// role : « direction » (administrateur), « planning » et « accueil » (rôles explicites),
+// « agent » (accès messagerie sans rôle : uniquement les fils attribués, comportement historique).
+export type TeamRole = "direction" | "planning" | "accueil" | "agent";
+export type Actor = { id: number; mode: "admin" | "agent" | "client"; role?: TeamRole };
 const claimLifetime = 24 * 3600_000;
 
 export class SupportError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  constructor(readonly status: number, message: string, readonly details?: Record<string, unknown>) { super(message); }
 }
 
 export function digest(value: string) {
@@ -71,6 +74,8 @@ export async function createSupportThread(tx: Tx, input: {
   key: string; fingerprint: string; kind: RequestKind; category: SupportCategory;
   subject: string; name: string; email: string; phone?: string | null;
   message: string; context: SupportContext;
+  /** Saisie par l'équipe (téléphone, accueil) : premier message en note interne, signé. */
+  enteredBy?: number;
 }) {
   const [thread] = await tx.insert(supportThreads).values({
     id: randomUUID(), submissionKey: input.key, submissionHash: input.fingerprint,
@@ -86,8 +91,9 @@ export async function createSupportThread(tx: Tx, input: {
     }
     return { thread: existing, created: false };
   }
-  await tx.insert(supportMessages).values({ threadId: thread.id, key: input.key, author: "client", body: input.message });
-  await tx.insert(supportHistory).values({ threadId: thread.id, action: "created", toValue: "new" });
+  await tx.insert(supportMessages).values({ threadId: thread.id, key: input.key, author: input.enteredBy ? "note" : "client",
+    authorId: input.enteredBy ?? null, body: input.message });
+  await tx.insert(supportHistory).values({ threadId: thread.id, action: "created", toValue: "new", actorId: input.enteredBy ?? null });
   await notifyTeam(tx, thread, "created", `new:${thread.id}`);
   await queueSupportMail(tx, thread.id, "team", `team:new:${thread.id}`);
   await issueClaim(tx, thread.id, "receipt");
@@ -129,17 +135,22 @@ export async function createContact(input: Contact, ip: string) {
 }
 
 export async function getActor(id: number, team: boolean): Promise<Actor | null> {
-  const [row] = await db.select({ id: users.id, role: users.role, member: supportAgents.userId }).from(users)
-    .leftJoin(supportAgents, and(eq(supportAgents.userId, users.id), isNull(supportAgents.revokedAt))).where(eq(users.id, id));
+  const [row] = await db.select({ id: users.id, role: users.role, member: supportAgents.userId, teamRole: planningRoles.role }).from(users)
+    .leftJoin(supportAgents, and(eq(supportAgents.userId, users.id), isNull(supportAgents.revokedAt)))
+    .leftJoin(planningRoles, and(eq(planningRoles.userId, users.id), isNull(planningRoles.revokedAt))).where(eq(users.id, id));
   if (!row) return null;
   if (!team) return { id, mode: "client" };
-  return row.role === "admin" ? { id, mode: "admin" } : row.member ? { id, mode: "agent" } : null;
+  if (row.role === "admin") return { id, mode: "admin", role: "direction" };
+  // Un rôle planning/accueil n'est effectif qu'avec un accès messagerie actif : aucun élargissement par déduction.
+  return row.member ? { id, mode: "agent", role: row.teamRole === "planning" || row.teamRole === "accueil" ? row.teamRole : "agent" } : null;
 }
 
-function scope(actor: Actor) {
+/** Périmètre des fils : client = les siens ; agent historique = attribués ; rôles d'équipe = tous. */
+export function threadScopeFor(actor: Actor) {
   return actor.mode === "client" ? eq(supportThreads.clientId, actor.id)
-    : actor.mode === "agent" ? eq(supportThreads.assigneeId, actor.id) : undefined;
+    : actor.mode === "agent" && (actor.role ?? "agent") === "agent" ? eq(supportThreads.assigneeId, actor.id) : undefined;
 }
+const scope = threadScopeFor;
 
 function notificationsFor(actor: Actor) {
   return actor.mode === "client" ? eq(supportNotifications.audience, "client")
@@ -174,14 +185,16 @@ export async function listThreads(actor: Actor, filters: {
     .leftJoin(supportNotifications, and(eq(supportNotifications.threadId, supportThreads.id), notificationsFor(actor), isNull(supportNotifications.readAt)))
     .where(and(...where)).groupBy(supportThreads.id).orderBy(desc(supportThreads.updatedAt), desc(supportThreads.id))
     .limit(31).offset(filters.page * 30);
-  const [total] = await db.select({ count: notificationCount }).from(supportNotifications)
+  const [total] = await db.select({ count: notificationCount,
+    threads: sql<number>`count(distinct ${supportNotifications.threadId}) filter (where ${supportNotifications.kind} in ('created', 'message'))::int` })
+    .from(supportNotifications)
     .innerJoin(supportThreads, eq(supportThreads.id, supportNotifications.threadId))
     .where(and(scope(actor), notificationsFor(actor), isNull(supportNotifications.readAt)));
   return {
     rows: rows.slice(0, 30).map(({ thread, unread, mark }) => {
       const row = summary(thread, unread, mark);
       return actor.mode === "client" ? row : { ...row, name: thread.name, email: thread.email, assigneeId: thread.assigneeId };
-    }), hasMore: rows.length > 30, unread: total.count,
+    }), hasMore: rows.length > 30, unread: total.count, unreadThreads: total.threads,
   };
 }
 
@@ -277,7 +290,8 @@ export async function editThread(id: string, actor: Actor, change: { status?: Su
   await db.transaction(async tx => {
     const thread = await threadFor(tx, id, actor, true);
     if (change.assigneeId !== undefined && change.assigneeId !== thread.assigneeId) {
-      if (actor.mode !== "admin") throw new SupportError(403, "Seul un administrateur peut attribuer une demande.");
+      const takeForSelf = actor.role === "accueil" && change.assigneeId === actor.id && thread.assigneeId === null;
+      if (actor.mode !== "admin" && actor.role !== "planning" && !takeForSelf) throw new SupportError(403, "Seuls la direction et le responsable planning peuvent attribuer une demande ; l’accueil peut prendre une demande non attribuée.");
       if (change.assigneeId !== null) {
         const [member] = await tx.select({ id: users.id }).from(users)
           .leftJoin(supportAgents, and(eq(supportAgents.userId, users.id), isNull(supportAgents.revokedAt)))

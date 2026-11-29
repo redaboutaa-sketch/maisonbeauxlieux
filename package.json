@@ -17,7 +17,9 @@
     "db:push": "drizzle-kit push",
     "db:support": "tsx script/sync-support-dev.ts",
     "db:agenda": "tsx script/sync-support-dev.ts agenda",
-    "db:review": "tsx script/sync-support-dev.ts review"
+    "db:review": "tsx script/sync-support-dev.ts review",
+    "db:planning": "tsx script/sync-support-dev.ts planning",
+    "planning:check": "bash script/verify-support-isolated.sh --planning"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

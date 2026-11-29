@@ -51,7 +51,7 @@ export const supportHistory = pgTable("support_history", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   threadId: uuid("thread_id").notNull().references(() => supportThreads.id),
   actorId: integer("actor_id").references(() => users.id),
-  action: text("action").$type<"created" | "status" | "assignment" | "claimed">().notNull(),
+  action: text("action").$type<"created" | "status" | "assignment" | "claimed" | "converted">().notNull(),
   fromValue: text("from_value"),
   toValue: text("to_value"),
   createdAt: instant("created_at").defaultNow().notNull(),

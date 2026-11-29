@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, supportThreads } from "@shared/schema";
-import { formulas, fundingStates, keys, money, rentalForm, rentalQuoteInput, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
+import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningDecisions, supportThreads } from "@shared/schema";
+import { dateKey, formulas, fundingStates, keys, money, rentalForm, rentalQuoteInput, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { mailHealth } from "../support/mail";
-import { createSupportThread, digest, limit, notifyTeam, SupportError, type Actor, type Tx } from "../support/service";
+import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
+import { permissionsFor, type Permissions } from "../planning/permissions";
 import { checkConflict, checkSchedule, lockRooms, roomConfiguration, validSlot, type Executor } from "./rooms";
 import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quoteWithFingerprint, snapshot, type Session } from "./sessions";
 import { queueReviewInvitation } from "../reviews/invitations";
@@ -14,10 +15,22 @@ type Dossier = typeof agendaDossiers.$inferSelect;
 type Rental = z.infer<typeof rentalQuoteInput>;
 const live = ["received", "review", "incomplete", "waitlist", "confirmed", "proposed"];
 const desired = ["review", "incomplete", "waitlist", "confirmed", "refused", "cancelled", "completed", "proposed"] as const;
+export const agreementInput = z.object({
+  date: dateKey, channel: z.enum(["phone", "email", "onsite", "other"]), note: z.string().trim().min(4).max(300),
+}).strict();
 export const decisionInput = z.object({
   status: z.enum(desired).optional(), fundingStatus: z.enum(keys(fundingStates)).optional(),
+  /** Message visible par le demandeur (historique client). */
   reason: z.string().trim().max(700).optional(), proposal: slotInput.optional(),
   price: money.optional(), priceReason: z.string().trim().max(400).optional(), scheduleReason: z.string().trim().max(400).optional(),
+  /** Clé d'idempotence de la décision (double clic, nouvelle tentative réseau). */
+  key: z.string().uuid().optional(),
+  /** Version lue par l'équipe (updatedAt du dossier) : refus si le dossier a changé entre-temps. */
+  version: z.string().max(40).optional(),
+  /** Motif interne, jamais renvoyé au client ni envoyé par e-mail. */
+  internalReason: z.string().trim().max(700).optional(),
+  /** Accord daté du client pour un montant différent (D3). */
+  agreement: agreementInput.optional(),
 }).strict().refine(data => data.status || data.fundingStatus);
 
 export async function assessRental(store: Executor, input: Rental, slot: Slot, committing = false, excludeThread?: string, scheduleReason?: string, originated = false): Promise<AgendaQuote> {
@@ -104,8 +117,45 @@ export async function submitAgenda(kind: "training" | "rental", form: z.infer<ty
   });
 }
 
-function threadScope(actor: Actor) {
-  return actor.mode === "agent" ? eq(supportThreads.assigneeId, actor.id) : actor.mode === "client" ? eq(supportThreads.clientId, actor.id) : undefined;
+const threadScope = threadScopeFor;
+
+/** Montants retirés côté serveur pour les rôles qui ne doivent pas les voir (D8), y compris dans l'historique. */
+export function withoutAmounts<T extends { snapshot?: unknown; proposalQuote?: unknown; validatedPrice?: unknown; validatedReason?: unknown; events?: unknown }>(dossier: T): T {
+  const strip = (quote: unknown) => quote && typeof quote === "object" ? { ...quote, price: null, priceHidden: true } : quote;
+  const events = Array.isArray(dossier.events) ? dossier.events.map((event: { data?: Record<string, unknown> | null }) => {
+    if (!event.data) return event;
+    const { price: _p, priceReason: _r, ...data } = event.data;
+    return { ...event, data: { ...data, ...(data.proposal && typeof data.proposal === "object" ? { proposal: data.proposal } : {}) } };
+  }) : dossier.events;
+  return { ...dossier, snapshot: strip(dossier.snapshot), proposalQuote: strip(dossier.proposalQuote), validatedPrice: null, validatedReason: null, amountsHidden: true, events };
+}
+
+export const versionOf = (row: { updatedAt: Date }) => row.updatedAt.toISOString();
+export function checkVersion(row: { updatedAt: Date }, version?: string) {
+  if (version && version !== versionOf(row)) {
+    throw new SupportError(409, "Le dossier a changé depuis l’ouverture de la fiche. Actualisez-la avant de décider.", { stale: true, version: versionOf(row) });
+  }
+}
+
+/**
+ * Idempotence : à appeler après le verrou du fil. Un rejeu identique renvoie le résultat enregistré sans effet ;
+ * la même clé avec un contenu différent est refusée.
+ */
+export async function replayed(tx: Tx, key: string | undefined, threadId: string, action: string, payload: unknown) {
+  if (!key) return null;
+  const fingerprint = digest(JSON.stringify([threadId, action, payload]));
+  const [previous] = await tx.select().from(planningDecisions).where(eq(planningDecisions.key, key));
+  if (!previous) return { fingerprint, done: null as Record<string, unknown> | null };
+  if (previous.fingerprint !== fingerprint || previous.threadId !== threadId) throw new SupportError(409, "Cette décision a déjà été utilisée pour une autre action.");
+  return { fingerprint, done: { ...(previous.result ?? {}), replay: true } };
+}
+export async function recordDecision(tx: Tx, key: string | undefined, fingerprint: string | undefined, threadId: string, action: string, actorId: number, result: Record<string, unknown>) {
+  if (!key || !fingerprint) return;
+  await tx.insert(planningDecisions).values({ key, threadId, actorId, action, fingerprint, result });
+}
+
+export async function raiseAlert(tx: Tx, threadId: string, kind: string, message: string, data: Record<string, unknown> = {}) {
+  await tx.insert(planningAlerts).values({ threadId, kind, message, data });
 }
 async function authorized(store: Executor, threadId: string, actor: Actor) {
   const [row] = await store.select({ dossier: agendaDossiers, thread: supportThreads }).from(agendaDossiers)
@@ -121,10 +171,15 @@ export async function dossierDetail(threadId: string, actor: Actor) {
     .from(agendaSessions).where(eq(agendaSessions.id, dossier.sessionId)) : [];
   const events = await db.select().from(agendaEvents).where(eq(agendaEvents.threadId, threadId)).orderBy(desc(agendaEvents.id)).limit(100);
   if (actor.mode === "client") {
-    return { ...dossier, validatedReason: undefined, reference: thread.reference, session, events: events.filter(event => ["status", "funding"].includes(event.field))
-      .map(({ id, field, from, to, at, reason }) => ({ id, field, from, to, at, reason })) };
+    // Seuls les champs destinés au client : jamais data (motif interne, accord, prix de décision).
+    return { ...dossier, validatedReason: undefined, reference: thread.reference, session,
+      events: events.filter(event => ["status", "funding", "slot", "reschedule"].includes(event.field))
+        .map(({ id, field, from, to, at, reason }) => ({ id, field, from, to, at, reason })) };
   }
-  return { ...dossier, session, events, reference: thread.reference, name: thread.name, email: thread.email, phone: thread.phone, assignee: thread.assigneeId };
+  const perms = await permissionsFor(actor);
+  const detail = { ...dossier, session, events, reference: thread.reference, name: thread.name, email: thread.email, phone: thread.phone, assignee: thread.assigneeId,
+    version: versionOf(dossier) };
+  return perms.amounts ? detail : withoutAmounts(detail);
 }
 
 export async function teamDossiers(actor: Actor, filters: { kind?: string; status?: string; id?: number; session?: string; funding?: string; page: number }) {
@@ -137,7 +192,9 @@ export async function teamDossiers(actor: Actor, filters: { kind?: string; statu
       filters.session ? eq(agendaDossiers.sessionId, filters.session) : undefined,
       filters.funding ? eq(agendaDossiers.funding, filters.funding) : undefined))
     .orderBy(desc(agendaDossiers.updatedAt), desc(supportThreads.id)).limit(26).offset(filters.page * 25);
-  return { rows: rows.slice(0, 25), more: rows.length > 25 };
+  const perms = await permissionsFor(actor);
+  const visible = perms.amounts ? rows : rows.map(row => ({ ...row, snapshot: { ...row.snapshot, price: null } }));
+  return { rows: visible.slice(0, 25), more: rows.length > 25 };
 }
 
 function rentalFields(row: Dossier, slot: Slot): Rental {
@@ -164,35 +221,70 @@ function validateTransition(row: Dossier, next: string) {
 export async function decideDossier(threadId: string, actor: Actor, form: z.infer<typeof decisionInput>) {
   return db.transaction(async tx => {
     const initial = await authorized(tx, threadId, actor);
+    const perms = await permissionsFor(actor, tx);
     // Lock order: session, shared thread, dossier, room. Session edits also lock before
     // updating any of their dossiers. Decisions for the same room serialize.
     let session: Session | undefined;
     if (initial.dossier.sessionId) [session] = await tx.select().from(agendaSessions).where(eq(agendaSessions.id, initial.dossier.sessionId)).for("update");
     await tx.select({ id: supportThreads.id }).from(supportThreads).where(eq(supportThreads.id, threadId)).for("update");
     await authorized(tx, threadId, actor);
+    const { key, version, ...payload } = form;
+    const replay = await replayed(tx, key, threadId, "decision", payload);
+    if (replay?.done) return replay.done;
     const [row] = await tx.select().from(agendaDossiers).where(eq(agendaDossiers.threadId, threadId)).for("update");
+    checkVersion(row, version);
     const next = form.status ?? row.status;
     validateTransition(row, next);
+    if (next !== row.status) {
+      if (next === "cancelled" && row.status === "confirmed" && !perms.cancelConfirmed) throw new SupportError(403, "L’annulation d’une réservation confirmée est réservée au responsable planning et à la direction.");
+      if (next === "confirmed" && perms.confirm === "never") throw new SupportError(403, "Votre rôle ne permet pas de confirmer : proposez le créneau ou transmettez au responsable planning.");
+    }
+    if (!perms.manualPrice && (form.price != null || form.priceReason || form.scheduleReason || form.agreement)) {
+      throw new SupportError(403, "Les montants manuels, dérogations et accords tarifaires relèvent du responsable planning.");
+    }
     const now = new Date();
     const changes: Partial<typeof agendaDossiers.$inferInsert> = {};
+    let outcome: Record<string, unknown> = { ok: true };
     if (next !== row.status || next === "proposed") {
       if (["refused", "cancelled", "proposed"].includes(next) && (!form.reason || form.reason.length < 4)) throw new SupportError(400, "Précisez le motif qui sera visible par le demandeur.");
       if (row.kind === "training" && next === "confirmed") {
         if (!session || session.status !== "published" || session.firstAt <= now) throw new SupportError(409, "Session non ouverte à la confirmation.");
         if (await confirmedSeats(tx, session.id) >= session.capacity) throw new SupportError(409, "Cette session est complète.");
+        if (perms.confirm === "catalog" && row.snapshot.price == null) throw new SupportError(403, "Tarif à confirmer : transmettez au responsable planning.");
       }
+      let agreement: z.infer<typeof agreementInput> | undefined;
       if (row.kind === "rental" && ["confirmed", "proposed", "cancelled"].includes(next)) {
         await lockRooms(tx, [row.spaceId]);
         if (next === "cancelled") {
-          await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)));
+          const released = await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)))
+            .returning({ id: agendaOccupations.id, start: agendaOccupations.startsAt, end: agendaOccupations.endsAt });
+          outcome = { ok: true, released: released.map(r => ({ id: r.id, start: r.start.toISOString(), end: r.end.toISOString() })) };
         } else {
           const slot = next === "proposed" ? form.proposal && validSlot(form.proposal) : row.current;
           if (!slot) throw new SupportError(400, "Renseignez le début et la fin du créneau.");
-          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, form.scheduleReason);
+          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, form.scheduleReason).catch(error => {
+            if (next === "confirmed" && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
+              throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
+            }
+            throw error;
+          });
           const acceptedPrice = form.price != null ? normalizedPrice(form.price) : quote.price;
           if (acceptedPrice == null) throw new SupportError(400, "Le tarif doit être validé avant confirmation ou contre-proposition.");
           if (form.price != null && acceptedPrice !== quote.price && (!form.priceReason || form.priceReason.length < 4)) throw new SupportError(400, "Motivez le montant validé hors des règles de prix.");
-          if (next === "confirmed" && row.snapshot.price !== acceptedPrice) throw new SupportError(409, "Le montant diffère de la demande initiale. Soumettez d’abord une proposition au client.");
+          if (next === "confirmed" && row.snapshot.price !== acceptedPrice) {
+            // D3 : exception tarifaire seulement si la direction l'a activée et avec un accord daté du client.
+            if (!perms.priceException || !form.agreement) throw new SupportError(409, "Le montant diffère de la demande initiale. Soumettez d’abord une proposition au client.");
+            agreement = form.agreement;
+          }
+          if (next === "confirmed" && perms.confirm === "catalog" && (quote.availability !== "checked" || form.scheduleReason || acceptedPrice !== quote.price || row.snapshot.price !== quote.price)) {
+            throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
+          }
+          // Renvoi d'une proposition identique (même créneau, même montant) : aucun nouvel événement ni e-mail.
+          if (next === "proposed" && row.status === "proposed" && row.proposal?.start === slot.start && row.proposal?.end === slot.end
+              && row.proposalQuote?.price === acceptedPrice && (await activeProposalEvent(tx, threadId, false))?.reason === (form.reason ?? null)) {
+            await recordDecision(tx, key, replay?.fingerprint, threadId, "decision", actor.id, { ok: true, unchanged: true });
+            return { ok: true, unchanged: true };
+          }
           changes.validatedPrice = acceptedPrice;
           changes.validatedReason = form.priceReason || null;
           if (next === "proposed") {
@@ -212,10 +304,12 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
       changes.status = next;
       const [event] = await tx.insert(agendaEvents).values({
         threadId, actorId: actor.id, sessionId: row.sessionId, spaceId: row.spaceId, field: "status", from: row.status, to: next,
-        reason: form.reason, data: { scheduleReason: form.scheduleReason, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice },
+        reason: form.reason, data: { scheduleReason: form.scheduleReason, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
+          internalReason: form.internalReason || undefined, agreement, ...(outcome.released ? { released: outcome.released } : {}) },
       }).returning();
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
       if (next === "completed") await queueReviewInvitation(tx, row, now);
+      outcome = { ...outcome, event: event.id };
     }
     if (form.fundingStatus && form.fundingStatus !== row.fundingStatus) {
       if (row.kind === "rental") throw new SupportError(400, "Ce dossier ne concerne pas le financement d’une formation.");
@@ -228,28 +322,79 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
     if (Object.keys(changes).length) {
       await tx.update(agendaDossiers).set({ ...changes, updatedAt: now }).where(eq(agendaDossiers.threadId, threadId));
     }
-    return { ok: true };
+    await recordDecision(tx, key, replay?.fingerprint, threadId, "decision", actor.id, outcome);
+    return outcome;
   });
 }
 
+/** Version active d'une proposition : identifiant de l'événement qui l'a émise (une proposition remplacée devient caduque). */
+export async function activeProposalEvent(store: Executor, threadId: string, move: boolean) {
+  const [event] = await store.select().from(agendaEvents)
+    .where(and(eq(agendaEvents.threadId, threadId), eq(agendaEvents.field, move ? "reschedule" : "status"), eq(agendaEvents.to, "proposed")))
+    .orderBy(desc(agendaEvents.id)).limit(1);
+  return event;
+}
+
 export async function answerProposal(threadId: string, actor: Actor, proposalKey: string, accept: boolean) {
-  return db.transaction(async tx => {
+  const result = await db.transaction(async tx => {
     await tx.select({ id: supportThreads.id }).from(supportThreads).where(eq(supportThreads.id, threadId)).for("update");
     const { thread } = await authorized(tx, threadId, actor);
     const [row] = await tx.select().from(agendaDossiers).where(eq(agendaDossiers.threadId, threadId)).for("update");
-    const [proposalEvent] = await tx.select().from(agendaEvents).where(and(eq(agendaEvents.threadId, threadId), eq(agendaEvents.field, "status"), eq(agendaEvents.to, "proposed")))
-      .orderBy(desc(agendaEvents.id)).limit(1);
-    if (row.kind !== "rental" || row.status !== "proposed" || !row.proposal || !row.proposalQuote?.price || String(proposalEvent?.id) !== proposalKey) {
+    const move = row.status === "confirmed" && Boolean(row.proposal);
+    const proposalEvent = await activeProposalEvent(tx, threadId, move);
+    if (row.kind !== "rental" || (row.status !== "proposed" && !move) || !row.proposal || !row.proposalQuote?.price || String(proposalEvent?.id) !== proposalKey) {
       throw new SupportError(409, "Cette proposition n’est plus active. Actualisez le dossier.");
     }
-    await lockRooms(tx, [row.spaceId]);
+    const target = row.proposal as Slot & { spaceId?: number };
+    const targetSpace = target.spaceId ?? row.spaceId!;
+    await lockRooms(tx, [row.spaceId, targetSpace]);
+    const now = new Date();
+    let conflict: string | null = null;
     if (accept) {
       const data = proposalEvent.data as { scheduleReason?: string };
-      await assessRental(tx, rentalFields(row, row.proposal), row.proposal, true, threadId, data.scheduleReason);
-      await occupy(tx, row, row.proposal);
+      try {
+        await assessRental(tx, { ...rentalFields(row, target), spaceId: targetSpace }, target, true, threadId, data.scheduleReason);
+      } catch (error) {
+        if (!(error instanceof SupportError) || error.status !== 409) throw error;
+        conflict = error.message;
+      }
     }
+    if (conflict) {
+      // Le créneau a été pris entre-temps : on conserve l'occupation de l'autre dossier, on trace et on alerte, puis on répond 409.
+      const fallback = move ? "confirmed" : "review";
+      await tx.update(agendaDossiers).set({ status: fallback, updatedAt: now, proposal: null, proposalQuote: null, ...(move ? {} : { validatedPrice: null }) })
+        .where(eq(agendaDossiers.threadId, threadId));
+      const message = move
+        ? "Le nouveau créneau n’est plus disponible : votre réservation actuelle est conservée. L’équipe revient vers vous."
+        : "Ce créneau n’est plus disponible. Votre demande repasse en étude ; l’équipe revient vers vous.";
+      const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: targetSpace, field: move ? "reschedule" : "status",
+        from: "proposed", to: move ? "conflict" : "review", reason: message, data: { internalReason: conflict, proposal: target } }).returning();
+      await raiseAlert(tx, threadId, move ? "move_conflict" : "proposal_conflict",
+        `${thread.reference} : acceptation impossible, ${move ? "réservation actuelle conservée" : "dossier remis en étude"} (${conflict})`, { event: event.id, proposal: target });
+      await notifyTeam(tx, thread, "message", `proposal:${event.id}`);
+      await notifyAgendaClient(tx, threadId, `event:${event.id}`);
+      return { conflict: message };
+    }
+    if (move) {
+      if (accept) {
+        await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)));
+        await occupy(tx, { ...row, spaceId: targetSpace }, target);
+      }
+      const current = accept ? { start: target.start, end: target.end } : row.current;
+      await tx.update(agendaDossiers).set({ updatedAt: now, proposal: null, proposalQuote: null,
+        ...(accept ? { current, spaceId: targetSpace, validatedPrice: row.proposalQuote.price } : {}) }).where(eq(agendaDossiers.threadId, threadId));
+      const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: targetSpace, field: accept ? "slot" : "reschedule",
+        from: accept ? `${row.current?.start}/${row.current?.end}` : "proposed", to: accept ? `${target.start}/${target.end}` : "refused",
+        reason: accept ? "Déplacement accepté par le client" : "Déplacement refusé par le client : la réservation actuelle est conservée",
+        data: { mode: "proposal", previous: row.current, previousSpace: row.spaceId, next: target, nextSpace: targetSpace } }).returning();
+      if (thread.spaceId !== targetSpace && accept) await tx.update(supportThreads).set({ spaceId: targetSpace }).where(eq(supportThreads.id, threadId));
+      await notifyTeam(tx, thread, "message", `proposal:${event.id}`);
+      await notifyAgendaClient(tx, threadId, `event:${event.id}`);
+      return { ok: true };
+    }
+    if (accept) await occupy(tx, row, row.proposal);
     const next = accept ? "confirmed" : "review";
-    await tx.update(agendaDossiers).set({ status: next, updatedAt: new Date(), current: accept ? row.proposal : row.current,
+    await tx.update(agendaDossiers).set({ status: next, updatedAt: now, current: accept ? row.proposal : row.current,
       proposal: null, proposalQuote: null, validatedPrice: accept ? row.proposalQuote.price : null,
     }).where(eq(agendaDossiers.threadId, threadId));
     const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: row.spaceId, field: "status", from: "proposed", to: next,
@@ -258,4 +403,6 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
     await notifyAgendaClient(tx, threadId, `event:${event.id}`);
     return { ok: true };
   });
+  if ("conflict" in result) throw new SupportError(409, result.conflict as string);
+  return result;
 }

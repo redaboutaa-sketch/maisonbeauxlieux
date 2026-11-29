@@ -15,7 +15,8 @@ const reason = z.string().trim().min(4).max(400);
 async function actor(req: Request, kind: "client" | "team" | "admin") {
   if (!req.session.userId) throw new SupportError(401, "Connectez-vous pour accéder à ce dossier.");
   const found = await getActor(req.session.userId, kind !== "client");
-  if (!found || (kind === "admin" && found.mode !== "admin")) throw new SupportError(403, "Accès non autorisé.");
+  // Règles d'espace, blocages, sessions et ancien planning : direction (admin) et responsable planning.
+  if (!found || (kind === "admin" && found.mode !== "admin" && found.role !== "planning")) throw new SupportError(403, "Accès non autorisé.");
   return found;
 }
 function api(run: (req: Request) => Promise<unknown>, shared = false): RequestHandler {

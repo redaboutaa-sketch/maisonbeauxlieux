@@ -1,0 +1,84 @@
+import type { Express, Request, RequestHandler } from "express";
+import { z } from "zod";
+import { dateKey, monthKey, agendaId } from "@shared/agenda";
+import { getActor, SupportError } from "../support/service";
+import { board, monthSummary, overview, requestList, fiche, search, reservations, sessionImpact, type RequestView } from "./board";
+import {
+  attachSession, convertInput, convertQuestion, createTeamRequest, grantRole, moveDossier, moveInput, previewMove, resolveAlert,
+  revokeRole, takeThread, teamMembers, teamRequestInput, updateSetting, withdrawMove,
+} from "./actions";
+import { permissionsFor, readSettings, settingLabels } from "./permissions";
+
+const uuid = z.string().uuid();
+const id = z.coerce.number().pipe(agendaId);
+async function team(req: Request) {
+  if (!req.session.userId) throw new SupportError(401, "Connectez-vous pour accéder au planning.");
+  const found = await getActor(req.session.userId, true);
+  if (!found) throw new SupportError(403, "Accès réservé à l’équipe.");
+  return found;
+}
+function api(run: (req: Request) => Promise<unknown>): RequestHandler {
+  return async (req, res) => {
+    res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
+    try {
+      if (req.method !== "GET" && (!req.is("application/json") || req.get("x-site-request") !== "1")) throw new SupportError(403, "Action refusée. Actualisez la page et réessayez.");
+      res.json(await run(req));
+    } catch (error) {
+      if (error instanceof SupportError) res.status(error.status).json({ message: error.message, ...(error.details ?? {}) });
+      else if (error instanceof z.ZodError) res.status(400).json({ message: "Vérifiez les champs obligatoires et le format des informations." });
+      else { console.error("Planning : opération indisponible", error instanceof Error ? error.message : ""); res.status(503).json({ message: "Service momentanément indisponible." }); }
+    }
+  };
+}
+
+export function registerPlanningRoutes(app: Express) {
+  const base = "/api/team/planning";
+  app.get(`${base}/me`, api(async req => {
+    const actor = await team(req);
+    return { role: actor.role, permissions: await permissionsFor(actor) };
+  }));
+  app.get(`${base}/overview`, api(async req => overview(await team(req))));
+  app.get(`${base}/board`, api(async req => {
+    const q = z.object({ from: z.string().pipe(dateKey), days: z.coerce.number().int().min(1).max(8).default(7), space: id.optional(), history: z.enum(["0", "1"]).optional() }).parse(req.query);
+    return board(await team(req), { from: q.from, days: q.days, space: q.space, history: q.history === "1" });
+  }));
+  app.get(`${base}/summary`, api(async req => {
+    const q = z.object({ month: z.string().pipe(monthKey), space: id.optional() }).parse(req.query);
+    return monthSummary(await team(req), q.month, q.space);
+  }));
+  app.get(`${base}/requests`, api(async req => {
+    const q = z.object({ view: z.enum(["todo", "waiting", "unassigned", "unread", "mine", "confirmed", "closed", "all"]).default("todo"),
+      type: z.enum(["rental", "training", "interest", "question"]).optional(), q: z.string().trim().max(160).optional(),
+      period: z.coerce.number().int().refine(v => [7, 30, 90, 365].includes(v)).optional(), page: z.coerce.number().int().min(0).max(5000).default(0) }).parse(req.query);
+    return requestList(await team(req), { ...q, view: q.view as RequestView, q: q.q || undefined });
+  }));
+  app.post(`${base}/requests`, api(async req => createTeamRequest(await team(req), teamRequestInput.parse(req.body))));
+  app.get(`${base}/fiche/:id`, api(async req => fiche(await team(req), uuid.parse(req.params.id))));
+  app.get(`${base}/search`, api(async req => search(await team(req), z.string().trim().min(2).max(160).parse(req.query.q))));
+  app.get(`${base}/reservations`, api(async req => reservations(await team(req), z.enum(["upcoming", "past", "cancelled"]).default("upcoming").parse(req.query.filter))));
+  app.get(`${base}/sessions/:id/impact`, api(async req => sessionImpact(await team(req), uuid.parse(req.params.id))));
+  app.post(`${base}/threads/:id/take`, api(async req => takeThread(await team(req), uuid.parse(req.params.id))));
+  app.post(`${base}/threads/:id/convert`, api(async req => convertQuestion(await team(req), uuid.parse(req.params.id), convertInput.parse(req.body))));
+  app.post(`${base}/dossiers/:id/attach`, api(async req => attachSession(await team(req), uuid.parse(req.params.id),
+    z.object({ key: z.string().uuid(), sessionId: z.string().uuid(), version: z.string().max(40).optional() }).strict().parse(req.body))));
+  app.post(`${base}/dossiers/:id/move/preview`, api(async req => previewMove(await team(req), uuid.parse(req.params.id), moveInput.parse(req.body))));
+  app.post(`${base}/dossiers/:id/move`, api(async req => moveDossier(await team(req), uuid.parse(req.params.id), moveInput.parse(req.body))));
+  app.post(`${base}/dossiers/:id/move/withdraw`, api(async req => withdrawMove(await team(req), uuid.parse(req.params.id),
+    z.object({ key: z.string().uuid().optional(), clientMessage: z.string().trim().min(4).max(700), internalReason: z.string().trim().max(700).optional() }).strict().parse(req.body))));
+  app.post(`${base}/alerts/:id/resolve`, api(async req => resolveAlert(await team(req), id.parse(req.params.id), z.string().trim().min(4).max(400).parse(req.body?.reason))));
+  app.get(`${base}/team`, api(async req => {
+    const actor = await team(req);
+    const settings = await readSettings();
+    return { members: await teamMembers(actor), settings: Object.entries(settingLabels).map(([key, label]) => {
+      const row = settings.rows.find(r => r.key === key);
+      return { key, label, enabled: row?.enabled ?? false, reason: row?.reason ?? null, updatedAt: row?.updatedAt?.toISOString() ?? null };
+    }) };
+  }));
+  app.post(`${base}/team/roles`, api(async req => grantRole(await team(req), z.object({
+    email: z.string().trim().email().max(254).transform(v => v.toLowerCase()), role: z.enum(["planning", "accueil"]), verified: z.literal(true) }).strict().parse(req.body))));
+  app.post(`${base}/team/roles/:id/revoke`, api(async req => revokeRole(await team(req), id.parse(req.params.id))));
+  app.put(`${base}/team/settings/:key`, api(async req => {
+    const body = z.object({ enabled: z.boolean(), reason: z.string().trim().min(4).max(400) }).strict().parse(req.body);
+    return updateSetting(await team(req), z.string().max(60).parse(req.params.key), body.enabled, body.reason);
+  }));
+}

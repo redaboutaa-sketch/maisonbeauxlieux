@@ -5,14 +5,28 @@ root="$(mktemp -d /tmp/maison-support-test.XXXXXX)"
 port="$(node -e 'const s=require("net").createServer(); s.listen(0,"127.0.0.1",()=>{ console.log(s.address().port); s.close() })')"
 cleanup() {
   if [[ -n "${preview_pid:-}" ]]; then kill "$preview_pid" 2>/dev/null || true; fi
-  pg_ctl -D "$root/pg" -m immediate stop > /dev/null 2>&1 || true
+  if [[ -n "${pg_container:-}" ]]; then docker rm -f "$pg_container" > /dev/null 2>&1 || true
+  else pg_ctl -D "$root/pg" -m immediate stop > /dev/null 2>&1 || true; fi
   rm -rf "$root"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-initdb -D "$root/pg" --username=maison_fixture --auth=trust --no-locale --encoding=UTF8 > /dev/null
-pg_ctl -D "$root/pg" -l "$root/postgres.log" -o "-h 127.0.0.1 -p $port -k $root" -w start > /dev/null
-createdb -h 127.0.0.1 -p "$port" -U maison_fixture maison_support_fixture
+if command -v initdb > /dev/null 2>&1; then
+  initdb -D "$root/pg" --username=maison_fixture --auth=trust --no-locale --encoding=UTF8 > /dev/null
+  pg_ctl -D "$root/pg" -l "$root/postgres.log" -o "-h 127.0.0.1 -p $port -k $root" -w start > /dev/null
+  createdb -h 127.0.0.1 -p "$port" -U maison_fixture maison_support_fixture
+else
+  # Sans serveur PostgreSQL local : base jetable dans un conteneur, publiée sur 127.0.0.1 uniquement.
+  pg_container="maison-fixture-$port"
+  docker run -d --rm --name "$pg_container" -p "127.0.0.1:$port:5432" --tmpfs /var/lib/postgresql/data \
+    -e POSTGRES_USER=maison_fixture -e POSTGRES_DB=maison_support_fixture -e POSTGRES_HOST_AUTH_METHOD=trust \
+    -e POSTGRES_INITDB_ARGS="--no-locale --encoding=UTF8" postgres:16-alpine > /dev/null
+  for i in {1..60}; do
+    docker exec "$pg_container" pg_isready -h 127.0.0.1 -U maison_fixture -d maison_support_fixture > /dev/null 2>&1 && break
+    sleep 0.5
+  done
+  sleep 1
+fi
 export DATABASE_URL="postgresql://maison_fixture@127.0.0.1:$port/maison_support_fixture"
 export NODE_ENV=test REPLIT_DEPLOYMENT=0 SESSION_SECRET="synthetic-integration-fixture-not-for-use-on-a-site"
 export SUPPORT_MAIL_MODE=disabled SMTP_HOST= SMTP_PORT= SMTP_FROM= SMTP_USER= SMTP_PASS= SUPPORT_TEAM_EMAIL=
@@ -24,7 +38,11 @@ npm run db:push < /dev/null
 npm run db:support
 npm run db:agenda
 npm run db:review
-if [[ "${1:-}" == "--agenda" ]]; then
+npm run db:planning
+if [[ "${1:-}" == "--planning" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-planning.ts "$@"
+elif [[ "${1:-}" == "--agenda" ]]; then
   shift
   ./node_modules/.bin/tsx script/verify-agenda.ts
 elif [[ "${1:-}" == "--reviews" ]]; then
