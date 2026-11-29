@@ -14,7 +14,7 @@ export function expiryNotice(kind: "j30" | "j7", input: { type: string; validUnt
   const until = formatParis(`${input.validUntil}T12:00:00Z`, "date");
   const label = input.type.replace("forfait_", "Forfait ").replace("h", " h");
   return {
-    subject: kind === "j30" ? `Votre ${label} arrive à échéance dans un mois` : `Votre ${label} arrive à échéance dans 7 jours`,
+    subject: `${kind === "j7" ? "Dernier rappel : votre" : "Votre"} ${label} arrive à échéance le ${until} — Maison Beauxlieux`,
     text: `Bonjour,\n\nVotre ${label} est valable jusqu’au ${until} inclus. Il vous reste ${hoursText(input.remainingMinutes)} à utiliser.\n\n`
       + `Après cette date, les heures restantes ne pourront plus être utilisées pour une nouvelle réservation ; elles resteront visibles dans votre historique. `
       + `Vos réservations déjà confirmées ne sont pas annulées.\n\nVos forfaits : ${input.origin}/mon-compte\n\n`

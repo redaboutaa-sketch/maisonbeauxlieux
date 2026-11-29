@@ -759,7 +759,7 @@ try {
   await Promise.all([processForfaitNotices(at30, capture, "https://example.invalid"), processForfaitNotices(at30, capture, "https://example.invalid")]);
   await processForfaitNotices(at7, capture, "https://example.invalid");
   await processForfaitNotices(at7, capture, "https://example.invalid");
-  assert.deepEqual(captured.map(m => [m.to, /un mois/.test(m.subject) ? "j30" : /7 jours/.test(m.subject) ? "j7" : "?"]), [["client-a@example.invalid", "j30"], ["client-a@example.invalid", "j7"]]);
+  assert.deepEqual(captured.map(m => [m.to, /^Dernier rappel/.test(m.subject) ? "j7" : /^Votre Forfait 10 h arrive à échéance le /.test(m.subject) ? "j30" : "?"]), [["client-a@example.invalid", "j30"], ["client-a@example.invalid", "j7"]]);
   assert.match(captured[1].text, /valable jusqu’au .* inclus\. Il vous reste 9 h/);
   assert.match(captured[1].text, /réservations déjà confirmées ne sont pas annulées/);
   ok("Validité · 12 mois calendaires depuis la date d’achat validée (direction, motif), refus avant l’entrée en vigueur (aucune rétroactivité) ; forfaits existants sans date : aucune échéance ; à l’échéance, heures visibles mais indisponibles, réservations confirmées conservées ; avis J-30 et J-7 envoyés une seule fois (traitements simultanés), capturés sans envoi réel");
