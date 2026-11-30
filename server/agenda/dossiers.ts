@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningDecisions, supportThreads } from "@shared/schema";
-import { appointmentInput, dateKey, durationFits, formulas, margins, parisLocal, type Appointment, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGapLabels, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
+import { appointmentInput, dateKey, durationFits, formulas, margins, parisLocal, type Appointment, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGapLabels, shortSpaceName, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
@@ -104,7 +104,7 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
   }
   return quoteWithFingerprint({
     price, currency: "EUR", availability: complete ? "checked" : "unknown",
-    title: room.name, duration: `${Math.floor(elapsed / 60)} h${elapsed % 60 ? ` ${elapsed % 60} min` : ""}`, dateSlots: [slot],
+    title: shortSpaceName(room.name), duration: `${Math.floor(elapsed / 60)} h${elapsed % 60 ? ` ${elapsed % 60} min` : ""}`, dateSlots: [slot],
     variant: formulas[input.formula],
   }, [room.id, input.formula, input.offer ?? null, input.guests]);
 }

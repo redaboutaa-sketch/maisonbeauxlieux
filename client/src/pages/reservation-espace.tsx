@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
-import { formulas, type AgendaQuote, type Slot } from "@shared/agenda";
+import { formulas, shortSpaceName, type AgendaQuote, type Slot } from "@shared/agenda";
 import type { Space } from "@shared/schema";
 import { supportApi } from "@/lib/support-api";
 import { optionalMeasureId, useAudienceStart } from "@/lib/audience";
@@ -33,7 +33,7 @@ export default function ReservationEspace() {
       }}>
         <h2 className="font-serif text-xl font-bold">{["Espace et créneau souhaité", "Votre activité et vos coordonnées", "Vérifier la demande"][step]}</h2>
         {step === 0 && <>
-          <Choice id="rental-space" label="Espace *" value={spaceId} change={setSpace} items={(spaces.data ?? []).map(s => [String(s.id), s.name])} placeholder="Choisir un espace" required />
+          <Choice id="rental-space" label="Espace *" value={spaceId} change={setSpace} items={(spaces.data ?? []).map(s => [String(s.id), shortSpaceName(s.name)])} placeholder="Choisir un espace" required />
           <Dates slot={slot} setSlot={setSlot} prefix="rental" />
           <Choice id="rental-formula" label="Formule souhaitée *" value={formula} change={setFormula} items={Object.entries(formulas)} placeholder="Choisir" required />
           <Field id="rental-guests" label="Nombre total de personnes présentes, vous compris *" value={guests} change={setGuests} type="number" min={1} max={200} required />

@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -139,7 +140,7 @@ export default function Paiement() {
                   <p className="font-medium text-foreground" data-testid="text-booking-type">
                     {isFormation
                       ? (booking.training?.title || "Formation")
-                      : (booking.space?.name || "Espace")}
+                      : (booking.space ? shortSpaceName(booking.space.name) : "Espace")}
                   </p>
                   <p className="text-sm text-muted-foreground capitalize">
                     {isFormation ? "Formation professionnelle" : "Location d'espace"}

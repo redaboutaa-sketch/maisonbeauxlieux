@@ -6,6 +6,7 @@ import {
   spaces, trainings, users, supportAgents, supportClaims, supportHistory, supportLimits,
   supportMail, supportMessages, supportNotifications, supportThreads, planningRoles,
 } from "@shared/schema";
+import { shortSpaceName } from "@shared/agenda";
 import { categories, contactRequest, type RequestKind, type SupportCategory, type SupportContext, type SupportStatus } from "@shared/support";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -119,7 +120,7 @@ export async function createContact(input: Contact, ip: string) {
       const [item] = await tx.select({ id: spaces.id, label: spaces.name }).from(spaces)
         .where(and(eq(spaces.slug, input.space), eq(spaces.isActive, true)));
       if (!item) throw new SupportError(400, "Cet espace n’est plus disponible.");
-      context = { spaceId: item.id, label: item.label };
+      context = { spaceId: item.id, label: shortSpaceName(item.label) };
     }
     const created = await createSupportThread(tx, {
       ...input, fingerprint, kind: "question", subject: input.subject || categories[input.category],

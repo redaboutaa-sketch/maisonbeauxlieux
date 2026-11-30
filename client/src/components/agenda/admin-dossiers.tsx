@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { DossierDetail } from "@shared/agenda";
-import { trainingStates, rentalStates, fundingModes, formatParis } from "@shared/agenda";
+import { trainingStates, rentalStates, fundingModes, formatParis, shortSpaceName } from "@shared/agenda";
 import type { Training, Space } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Choice, ErrorText } from "./forms";
@@ -33,7 +33,7 @@ export function AgendaDossiers({ admin = true }: { admin?: boolean }) {
         setKind(v); setStatus(""); setId(""); setSession(""); setFunding(""); setPage(0); setSelected(null);
       }} items={[["", "Tous types"], ["training", "Inscriptions"], ["interest", "Intérêt pour les dates"], ["rental", "Locations"]]} />
       <Choice id="agenda-admin-resource" label={rentals ? "Espace" : "Formation"} value={id} change={v => { resetPage(setId)(v); setSession(""); }}
-        items={rentals ? (spaces.data ?? []).map(s => [String(s.id), s.name]) : (trainings.data ?? []).map(t => [String(t.id), t.title])} placeholder="Tous" />
+        items={rentals ? (spaces.data ?? []).map(s => [String(s.id), shortSpaceName(s.name)]) : (trainings.data ?? []).map(t => [String(t.id), t.title])} placeholder="Tous" />
       <Choice id="agenda-admin-status" label="État" value={status} change={resetPage(setStatus)} items={Object.entries(statuses)} placeholder="Tous" />
       {kind === "training" && admin && <Choice id="agenda-admin-session" label="Session" value={session} change={resetPage(setSession)}
         items={(sessions.data ?? []).filter(s => !id || String(s.trainingId) === id).map(s => [s.id, `${s.title} · ${formatParis(s.slots[0].start, "date")}`])} placeholder="Toutes" />}
@@ -47,7 +47,7 @@ export function AgendaDossiers({ admin = true }: { admin?: boolean }) {
       <div className="space-y-2">
         {rows.data?.rows.map(row => <button key={row.id} type="button" aria-pressed={selected === row.id}
           className="block w-full rounded-md border bg-card p-3 text-left aria-pressed:border-primary aria-pressed:bg-primary/10" onClick={() => setSelected(row.id)}>
-          <strong>{row.snapshot.title}</strong><br /><span className="text-sm">{row.name} · Demande : {statuses[row.status]}</span>
+          <strong>{rentals ? shortSpaceName(row.snapshot.title) : row.snapshot.title}</strong><br /><span className="text-sm">{row.name} · Demande : {statuses[row.status]}</span>
           <br /><span className="break-words text-xs text-muted-foreground">{row.reference} · {formatParis(row.createdAt, "date")}</span>
         </button>)}
         <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={page === 0} onClick={() => { setPage(page - 1); setSelected(null); }}>Précédent</Button>

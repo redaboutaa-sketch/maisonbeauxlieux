@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
@@ -129,7 +130,7 @@ export function Conversation({ thread, base, team, listKey, compact = false }: {
     {!compact && <div className="space-y-1">
       <h3 className="break-words font-serif text-xl font-bold">{thread.subject}</h3>
       <p className="break-words text-sm text-muted-foreground">{thread.reference} · {categories[thread.category]} · Conversation : {statuses[thread.status]}</p>
-      {thread.context.label && <p className="break-words text-sm">Concerne : <strong>{thread.context.label}</strong></p>}
+      {thread.context.label && <p className="break-words text-sm">Concerne : <strong>{thread.context.spaceId ? shortSpaceName(thread.context.label) : thread.context.label}</strong></p>}
       {team && <p className="break-words text-sm">{thread.name} · {thread.email}{thread.phone ? ` · ${thread.phone}` : ""}</p>}
     </div>}
     {!compact && thread.kind !== "question" && <Dossier threadId={thread.id} team={Boolean(team)} />}

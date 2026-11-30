@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -77,7 +78,7 @@ function QuestionForm({ search }: { search: string }) {
     <>
       <h2 className="mb-3 font-serif text-2xl font-bold">Envoyez-nous un message</h2>
       <p className="mb-6 text-sm text-muted-foreground">Les champs marqués d’un astérisque sont obligatoires. L’équipe vous répond dans votre fil de suivi, sans chatbot.</p>
-      {context.data && <p className="mb-4 rounded-lg border bg-muted/60 px-4 py-3 text-sm">Votre question concerne : <strong>{context.data.title ?? context.data.name}</strong></p>}
+      {context.data && <p className="mb-4 rounded-lg border bg-muted/60 px-4 py-3 text-sm">Votre question concerne : <strong>{context.data.title ?? shortSpaceName(context.data.name ?? "")}</strong></p>}
       {context.isError && <p role="alert" className="mb-4 text-sm text-destructive">Ce contexte n’a pas pu être chargé. <Link className="underline" href="/contact">Écrire sans associer de fiche</Link></p>}
       <Form {...form}>
         <form noValidate onSubmit={form.handleSubmit(data => {
