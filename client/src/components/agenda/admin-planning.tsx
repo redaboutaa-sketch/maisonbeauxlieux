@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dateKey, formulas, formatParis, parisLocal, type Schedule, type Slot } from "@shared/agenda";
+import { dateKey, formulas, formatParis, parisLocal, shortSpaceName, type Schedule, type Slot } from "@shared/agenda";
 import type { Space } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { supportApi } from "@/lib/support-api";
@@ -92,7 +92,7 @@ export function BlockForm({ rooms, open = false }: { rooms: Space[]; open?: bool
     <summary className="font-medium">Ajouter un blocage ou une fermeture</summary>
     <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); if (!save.isPending) save.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Choice id="block-room" label="Espace *" value={spaceId} change={setSpace} items={rooms.map(r => [String(r.id), r.name])} placeholder="Choisir" required />
+        <Choice id="block-room" label="Espace *" value={spaceId} change={setSpace} items={rooms.map(r => [String(r.id), shortSpaceName(r.name)])} placeholder="Choisir" required />
         <Choice id="block-type" label="Type" value={type} change={setType} items={[["block", "Blocage"], ["closure", "Fermeture"]]} />
       </div>
       <Dates slot={slot} setSlot={setSlot} prefix="block" />
@@ -125,7 +125,7 @@ export function AgendaPlanning() {
   const query = useQuery<Plan>({ queryKey: [`${agendaAdmin}/planning?${search}`], staleTime: 0 });
   const spaces = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
   const policy = useQuery<{ policy: Schedule | null }>({ queryKey: [`${agendaAdmin}/rooms/${policyRoom}`], enabled: Boolean(policyRoom), staleTime: 0 });
-  const items = (spaces.data ?? []).map(s => [String(s.id), s.name] as const);
+  const items = (spaces.data ?? []).map(s => [String(s.id), shortSpaceName(s.name)] as const);
   return <section className="space-y-4">
     <h2 className="font-serif text-xl font-bold">Planning partagé des espaces</h2>
     <p className="text-sm text-muted-foreground">Formations publiées, locations confirmées, blocages, fermetures et occupations historiques. Les demandes en attente ne bloquent pas de place.</p>
@@ -142,7 +142,7 @@ export function AgendaPlanning() {
     {query.isPending && <p role="status">Chargement du planning…</p>}
     {query.data?.entries.length === 0 && <p>Aucune occupation enregistrée sur cette période. Cela ne valide pas les plages d’ouverture.</p>}
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{query.data?.entries.map(entry => <li key={entry.id} className="space-y-2 rounded-lg border bg-card p-3">
-      <h3 className="font-semibold">{query.data?.rooms.find(room => room.id === entry.spaceId)?.name} · {labels[entry.type]}</h3>
+      <h3 className="font-semibold">{shortSpaceName(query.data?.rooms.find(room => room.id === entry.spaceId)?.name ?? "")} · {labels[entry.type]}</h3>
       <p className="text-sm">{formatParis(entry.start)} → {formatParis(entry.end)}</p>
       {Boolean(entry.before || entry.after) && <p className="text-xs text-muted-foreground">Marges : {entry.before ?? 0} min avant / {entry.after ?? 0} min après</p>}
       {entry.note && <p className="text-sm">{entry.note}</p>}

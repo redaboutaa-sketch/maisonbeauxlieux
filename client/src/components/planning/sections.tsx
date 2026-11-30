@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Schedule, Slot } from "@shared/agenda";
 import { supportApi, supportError } from "@/lib/support-api";
 import { PolicyEditor, BlockForm } from "@/components/agenda/admin-planning";
-import { T, hhmm, longDay, roleLabels, dayOf, newKey, type Overview, type Role } from "./api";
+import { T, hhmm, longDay, roleLabels, roomShort, dayOf, newKey, type Overview, type Role } from "./api";
 
 type Reservation = { threadId: string; reference: string; name: string; space: string | null; slot: Slot | null; status: string; proposal: Slot | null; price: string | null };
 
@@ -37,7 +37,7 @@ export function Spaces({ catalog, overview }: { catalog?: ReactNode; overview?: 
       <ul className="list-disc pl-5">{overview.missingRules.map(r => <li key={r.spaceId}>{r.name} : {r.missing.join(", ")}</li>)}</ul>
       <p className="mt-1">Pour chaque espace : plages d’ouverture par jour, capacité locative, marges de préparation et de nettoyage (min), délai minimum de réservation, bornes de durée de chaque formule. Les prix restent ceux du catalogue.</p></div>}
     <section className="pl-card space-y-3 p-4"><h2 className="pl-h2">Règles d’ouverture d’un espace</h2>
-      <label className="pl-field max-w-sm"><span>Espace</span><select value={room} onChange={e => setRoom(e.target.value)}><option value="">Choisir</option>{(rooms.data ?? []).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+      <label className="pl-field max-w-sm"><span>Espace</span><select value={room} onChange={e => setRoom(e.target.value)}><option value="">Choisir</option>{(rooms.data ?? []).map(r => <option key={r.id} value={r.id}>{roomShort(r.name)}</option>)}</select></label>
       {policy.isError && <p role="alert" className="pl-alert">{supportError(policy.error)}</p>}
       {room && policy.data && <PolicyEditor key={room} roomId={room} init={policy.data.policy} />}
     </section>

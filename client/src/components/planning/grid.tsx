@@ -1,5 +1,5 @@
 import { AlertTriangle, Ban, CalendarClock, Clock, GraduationCap, HelpCircle, KeyRound, Lock, type LucideIcon } from "lucide-react";
-import { addDays, dayLabel, dayOf, entryLabels, hhmm, longDay, type Board, type Entry, type Month } from "./api";
+import { addDays, dayLabel, dayOf, entryLabels, hhmm, longDay, roomShort, type Board, type Entry, type Month } from "./api";
 
 const icons: Record<Entry["kind"], LucideIcon> = { rental: KeyRound, training: GraduationCap, block: Ban, closure: Lock, legacy: Clock, history: Clock, proposal: CalendarClock };
 export type Open = (entry: Entry, origin: HTMLElement) => void;
@@ -43,7 +43,7 @@ export function WeekGrid({ data, open, onDay, highlight }: { data: Board; open: 
       {d.dst && <span className="block text-[0.7rem] font-normal">{d.dst}</span>}
     </div>)}
     {data.rooms.map(room => <div key={room.id} className="contents" role="row">
-      <div className="pl-roomcell" role="rowheader">{room.name}
+      <div className="pl-roomcell" role="rowheader" title={room.name}>{roomShort(room.name)}
         {room.gaps.length > 0 && <span className="block text-[0.7rem] font-normal text-[color:var(--pl-muted)]" title={`À renseigner : ${room.gaps.join(", ")}`}>{room.rules?.hasOpenings ? "Règles à compléter" : "Règles à renseigner"}</span>}</div>
       {data.days.map((d, i) => {
         const cell = data.entries.filter(e => e.spaceId === room.id && overlapsDay(e, d.date));
@@ -65,11 +65,11 @@ export function DayView({ data, day, open }: { data: Board; day: string; open: O
   const items = data.entries.filter(e => overlapsDay(e, day));
   return <div>
     {data.days[0]?.dst && <p className="mb-2 text-sm font-semibold">{data.days[0].dst}</p>}
-    <div className="pl-dayrules">{data.rooms.map(room => <span key={room.id}><strong>{room.name}</strong> · <RuleState state={room.days[0]?.state ?? "unknown"} ranges={room.days[0]?.ranges ?? []} />{clientWindows(room)}</span>)}</div>
+    <div className="pl-dayrules">{data.rooms.map(room => <span key={room.id}><strong title={room.name}>{roomShort(room.name)}</strong> · <RuleState state={room.days[0]?.state ?? "unknown"} ranges={room.days[0]?.ranges ?? []} />{clientWindows(room)}</span>)}</div>
     <div className="pl-dayview" style={{ ["--pl-rooms" as string]: data.rooms.length }}>
       <div><div className="pl-dayhead" aria-hidden />{Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour">{String(startHour + i).padStart(2, "0")}:00</div>)}</div>
-      {data.rooms.map(room => <div key={room.id} className="pl-daycol" aria-label={`${room.name}, ${longDay(day)}`} role="group">
-        <div className="pl-head sticky top-0" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 }}>{room.name}</div>
+      {data.rooms.map(room => <div key={room.id} className="pl-daycol" aria-label={`${roomShort(room.name)}, ${longDay(day)}`} role="group">
+        <div className="pl-head sticky top-0" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 }} title={room.name}>{roomShort(room.name)}</div>
         <div className="pl-dayhead" aria-hidden />{Array.from({ length: endHour - startHour }, (_, i) => <div key={i} className="pl-hour" aria-hidden />)}
         {items.filter(e => e.spaceId === room.id).map(e => {
           const from = dayOf(e.start) < day || e.fullDay ? startHour * 60 : Math.max(minutes(e.start), startHour * 60);
@@ -137,7 +137,7 @@ export function MobileList({ data, open, from }: { data: Board; open: Open; from
       {data.days.length > 1 && <h3 className="pl-h2 mb-1">{name(day)}</h3>}
       {items.length === 0 ? <p className="text-sm text-[color:var(--pl-muted)]">Aucune occupation.</p>
         : <ul className="space-y-1">{items.map(e => <li key={e.id + day}>
-          <span className="text-xs text-[color:var(--pl-muted)]">{data.rooms.find(r => r.id === e.spaceId)?.name}</span>
+          <span className="text-xs text-[color:var(--pl-muted)]">{roomShort(data.rooms.find(r => r.id === e.spaceId)?.name ?? "")}</span>
           <EntryCard entry={e} open={open} />
         </li>)}</ul>}
     </section>;

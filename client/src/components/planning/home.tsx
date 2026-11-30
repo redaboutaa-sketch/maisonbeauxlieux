@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Ban } from "lucide-react";
 import { supportError } from "@/lib/support-api";
-import { T, addDays, age, conversationLabels, dayLabel, dayOf, hhmm, kindLabels, longDay, mondayOf, useUrlState, type Board, type Entry, type Month, type Overview, type RequestRow } from "./api";
+import { T, addDays, age, conversationLabels, dayLabel, dayOf, hhmm, kindLabels, longDay, mondayOf, roomShort, useUrlState, type Board, type Entry, type Month, type Overview, type RequestRow } from "./api";
 import { DayView, MobileList, MonthView, WeekGrid, ruleSummary } from "./grid";
 import { Sheet, type SheetTarget } from "./sheet";
 import { NewRequest } from "./requests";
@@ -146,7 +146,7 @@ export function PlanningHome() {
             {(["jour", "semaine", "mois"] as const).map(v => <button key={v} type="button" className="pl-btn" aria-pressed={view === v} onClick={() => url.set({ vue: v })}>{v[0].toUpperCase() + v.slice(1)}</button>)}
           </span>
           <label className="sr-only" htmlFor="pl-space">Espace</label>
-          <select id="pl-space" value={space} onChange={e => url.set({ espace: e.target.value || null })}><option value="">Tous les espaces</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <select id="pl-space" value={space} onChange={e => url.set({ espace: e.target.value || null })}><option value="">Tous les espaces</option>{rooms.map(r => <option key={r.id} value={r.id}>{roomShort(r.name)}</option>)}</select>
           {view !== "mois" && <>
             <label className="sr-only" htmlFor="pl-activity">Activité</label>
             <select id="pl-activity" value={activity} onChange={e => url.set({ activite: e.target.value || null })}>{activities.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
