@@ -14,7 +14,7 @@ export const PUBLIC_PAGES = {
   },
   "/espaces": {
     title: "Location de cabines beauté près de Lille | Maison Beauxlieux",
-    description: "Louez une cabine ou un espace professionnel beauté à Vendeville, près de Lille. Comparez les équipements, capacités et tarifs, puis réservez ou demandez une visite.",
+    description: "Louez une cabine ou un espace professionnel beauté à Vendeville, près de Lille. Comparez les équipements et tarifs, puis réservez ou demandez une visite.",
     label: "Espaces",
     image: "/images/hero-spaces.png",
   },
@@ -122,7 +122,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
   if (path === "/" || path === "/espaces") {
     return [
       { question: "Où louer une cabine beauté près de Lille ?", answer: `Maison Beauxlieux propose des espaces professionnels au ${address}, à Vendeville, près de Lille. Les fiches des espaces présentent leurs usages, équipements et tarifs.` },
-      { question: "À qui s’adresse le coworking beauté ?", answer: "Le coworking s’adresse aux professionnels de l’esthétique, de l’onglerie et du bien-être, ainsi qu’aux formateurs. Choisissez un espace adapté à votre activité en consultant ses usages et sa capacité." },
+      { question: "À qui s’adresse le coworking beauté ?", answer: "Le coworking s’adresse aux professionnels de l’esthétique, de l’onglerie et du bien-être, ainsi qu’aux formateurs. Choisissez un espace adapté à votre activité en consultant ses usages et ses équipements." },
       { question: "Comment réserver un espace ?", answer: "Depuis la fiche d’un espace, choisissez « Demander ce créneau ». L’équipe vérifie votre demande puis confirme le créneau et le tarif. Aucun paiement en ligne n’est demandé." },
       { question: "Quels équipements sont inclus ?", answer: "Les équipements varient selon l’espace. Consultez la liste publiée sur chaque fiche avant de réserver et contactez l’équipe pour tout besoin de matériel complémentaire." },
     ];
@@ -137,7 +137,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
   if (data.space) {
     const s = data.space;
     return [
-      { question: `À quels usages convient ${shortSpaceName(s.name)} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m² et sa capacité est : ${s.capacity}.` },
+      { question: `À quels usages convient ${shortSpaceName(s.name)} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m².` },
       { question: "Quel matériel est indiqué pour cet espace ?", answer: `Les équipements publiés sont : ${s.equipment.join(", ")}. Consultez l’équipe si votre activité nécessite d’autres équipements.` },
       { question: "Comment connaître le tarif et réserver ?", answer: `Le tarif de la demi-journée est de ${Number(s.halfDayPrice).toLocaleString("fr-FR")} € et celui de la journée de ${Number(s.dayPrice).toLocaleString("fr-FR")} €. Les forfaits sont présentés sur cette fiche et sur la page Tarifs. Utilisez « Demander ce créneau » pour soumettre vos horaires à l’équipe. Aucun paiement n’est demandé en ligne.` },
     ];
@@ -164,7 +164,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
     || (training?.isActive ? `Formation ${training.title} près de Lille | Maison Beauxlieux` : undefined)
     || `${PRIVATE_PAGES[path] || "Page non trouvée"} | Maison Beauxlieux`;
   const description = fixed?.description
-    || (space?.isActive ? `Louez ${shortSpaceName(space.name)} à Vendeville, près de Lille : ${space.surface} m², ${space.capacity}. Consultez les équipements et tarifs et ${ONLINE_PAYMENTS_ENABLED ? "réservez votre espace beauté" : "contactez-nous pour les disponibilités"}.` : undefined)
+    || (space?.isActive ? `Louez ${shortSpaceName(space.name)} à Vendeville, près de Lille : ${space.surface} m². Consultez les équipements et tarifs et ${ONLINE_PAYMENTS_ENABLED ? "réservez votre espace beauté" : "contactez-nous pour les disponibilités"}.` : undefined)
     || (training?.isActive ? `Formation ${training.title} à Vendeville, près de Lille. Découvrez le programme, le public concerné, la durée, le tarif et les sessions disponibles.` : undefined)
     || "Maison Beauxlieux, coworking beauté et formations à Vendeville, près de Lille.";
   const canonical = `${SITE_URL}${path}`;

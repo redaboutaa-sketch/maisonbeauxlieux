@@ -286,7 +286,7 @@ export default function Reservation() {
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <h3 className="font-semibold text-foreground">{shortSpaceName(space.name)}</h3>
-                          <p className="text-sm text-muted-foreground">{space.surface} m² — {space.capacity}</p>
+                          <p className="text-sm text-muted-foreground">{space.surface} m²</p>
                         </div>
                         <span className="text-sm font-medium text-primary">dès {space.halfDayPrice}€ / ½ j</span>
                       </div>

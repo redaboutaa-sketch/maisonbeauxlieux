@@ -4,7 +4,7 @@ import { rentalHref, shortSpaceName } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Users, Maximize } from "lucide-react";
+import { ArrowRight, Maximize } from "lucide-react";
 import type { Space } from "@shared/schema";
 import { spaceImage } from "@shared/seo";
 import { PageFaq } from "@/lib/page-seo";
@@ -37,10 +37,6 @@ function SpaceCard({ space }: { space: Space }) {
           <Badge variant="secondary" className="text-xs uppercase tracking-wider" data-testid={`badge-surface-${space.id}`}>
             <Maximize className="mr-1 h-3 w-3" />
             {space.surface} m²
-          </Badge>
-          <Badge variant="secondary" className="text-xs uppercase tracking-wider" data-testid={`badge-capacity-${space.id}`}>
-            <Users className="mr-1 h-3 w-3" />
-            {space.capacity}
           </Badge>
         </div>
         <h2 className="font-serif text-xl font-bold text-[#2c2c2c]" data-testid={`text-space-name-${space.id}`}>
@@ -95,7 +91,7 @@ export default function Espaces() {
               Cabines beauté près de Lille
             </h1>
             <p className="mt-6 text-lg text-white/80 leading-relaxed">
-              À Vendeville, des cabines et espaces pré-équipés pour les professionnels de la beauté et du bien-être. Consultez les équipements, capacités et tarifs de chaque espace.
+              À Vendeville, des cabines et espaces pré-équipés pour les professionnels de la beauté et du bien-être. Consultez les équipements et tarifs de chaque espace.
             </p>
           </div>
         </div>
