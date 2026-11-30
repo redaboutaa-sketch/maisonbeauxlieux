@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { reviewDate, reviewToken, type ReviewContext } from "@shared/reviews";
@@ -69,7 +70,7 @@ export default function DonnerUnAvis() {
       <p className="text-sm">Si vous avez fermé ou actualisé le formulaire, ouvrez de nouveau le lien reçu par e-mail.</p>
     </div> : context && !checking && <form className="space-y-5 rounded-lg border bg-card p-5 sm:p-7" onSubmit={submit} data-testid="review-form">
       <div>
-        <p className="font-semibold">{context.kind === "training" ? "Formation" : "Location"} · {context.title}</p>
+        <p className="font-semibold">{context.kind === "training" ? "Formation" : "Location"} · {context.kind === "training" ? context.title : shortSpaceName(context.title)}</p>
         <p className="mt-1 text-sm text-muted-foreground">Expérience du {reviewDate(context.experienceDate)}. Les champs marqués d’un * sont obligatoires.</p>
       </div>
       <fieldset className="space-y-2">

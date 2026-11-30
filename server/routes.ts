@@ -10,6 +10,7 @@ import { registerSchema, loginSchema } from "@shared/schema";
 import { z } from "zod";
 import { ONLINE_PAYMENTS_ENABLED, PAYMENTS_UNAVAILABLE_MESSAGE } from "../shared/payment-policy";
 import { SITE_URL } from "@shared/seo";
+import { shortSpaceName } from "@shared/agenda";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
 import { registerPlanningRoutes } from "./planning/routes";
@@ -725,7 +726,7 @@ export async function registerRoutes(
       let description = "Réservation — Maison Beauxlieux";
       if (booking.spaceId) {
         const space = allSpaces.find(s => s.id === booking.spaceId);
-        description = `${space?.name || "Espace"} — Maison Beauxlieux`;
+        description = `${space ? shortSpaceName(space.name) : "Espace"} — Maison Beauxlieux`;
       } else if (booking.trainingSessionId) {
         const sess = allSessions.find(s => s.id === booking.trainingSessionId);
         if (sess) {

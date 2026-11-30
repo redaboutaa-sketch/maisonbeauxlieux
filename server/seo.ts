@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { pageSeo, PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, normalizePath, safeJson, contentValue } from "../shared/seo";
-import { yyyyMm, monthKey, calendarFilterKeys } from "../shared/agenda";
+import { yyyyMm, monthKey, calendarFilterKeys, shortSpaceName } from "../shared/agenda";
 import { publicSessions } from "./agenda/sessions";
 import { validLocal } from "./agenda/rooms";
 import { reviewApiKey, reviewPageLocation } from "../shared/reviews";
@@ -53,7 +53,7 @@ export function registerSeoRoutes(app: Express) {
         description: "Coworking beauté et formations esthétiques à Vendeville, près de Lille.",
         location: { address: contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville") },
         contact: { phone: contentValue(data, "contact", "phone", "03.20.16.09.15"), email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com") },
-        spaces: spaces.map(s => ({ name: s.name, url: `${SITE_URL}/espaces/${s.slug}` })),
+        spaces: spaces.map(s => ({ name: shortSpaceName(s.name), url: `${SITE_URL}/espaces/${s.slug}` })),
         trainings: trainings.map(t => ({ title: t.title, url: `${SITE_URL}/formations/${t.slug}` })),
         importantPages: Object.entries(PUBLIC_PAGES).map(([path, page]) => ({ path, label: page.label })),
         note: "Document descriptif public, pas un serveur MCP. Consulter les fiches actuelles et confirmer les conditions de financement auprès de l’équipe.",

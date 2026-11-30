@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { rentalHref } from "@shared/agenda";
+import { rentalHref, shortSpaceName } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
@@ -98,7 +98,7 @@ export default function Tarifs() {
                       <td className="py-4 pr-4">
                         <Link href={`/espaces/${space.slug}`}>
                           <span className="font-medium text-[#2c2c2c] hover:text-primary transition-colors cursor-pointer leading-tight">
-                            {space.name}
+                            {shortSpaceName(space.name)}
                           </span>
                         </Link>
                         <span className="block text-[11px] text-[#bbb]">{space.surface} m²</span>

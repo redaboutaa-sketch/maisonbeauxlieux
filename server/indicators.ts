@@ -2,7 +2,7 @@ import type { Express, Request, RequestHandler } from "express";
 import { asc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { spaces, trainings } from "@shared/schema";
-import { fundingModes, rentalStates, trainingStates } from "@shared/agenda";
+import { fundingModes, rentalStates, shortSpaceName, trainingStates } from "@shared/agenda";
 import { statuses } from "@shared/support";
 import { indicatorKinds, indicatorScope, type IndicatorResult, type IndicatorScope } from "@shared/indicators";
 import { db } from "./db";
@@ -59,7 +59,7 @@ async function options() {
     db.select({ id: trainings.id, title: trainings.title }).from(trainings).orderBy(asc(trainings.title)),
     db.select({ id: spaces.id, name: spaces.name }).from(spaces).orderBy(asc(spaces.name)),
   ]);
-  return { trainings: train, spaces: rooms };
+  return { trainings: train, spaces: rooms.map(room => ({ ...room, name: shortSpaceName(room.name) })) };
 }
 
 export function indicatorCsv(data: IndicatorResult, labels: { training?: string; space?: string } = {}) {

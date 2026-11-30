@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { agendaDossiers, agendaSessions, reviewInvites, spaces, trainings } from "@shared/schema";
+import { shortSpaceName } from "@shared/agenda";
 import { db } from "../db";
 import { digest, queueSupportMail, type Tx } from "../support/service";
 
@@ -22,7 +23,7 @@ export async function queueReviewInvitation(tx: Tx, dossier: typeof agendaDossie
     const [context] = await tx.select({ title: spaces.name }).from(spaces).where(eq(spaces.id, dossier.spaceId));
     if (!context) return;
     await tx.insert(reviewInvites).values({ id: randomUUID(), threadId: dossier.threadId, kind: "rental",
-      spaceId: dossier.spaceId, title: context.title, experienceDate }).onConflictDoNothing({ target: reviewInvites.threadId });
+      spaceId: dossier.spaceId, title: shortSpaceName(context.title), experienceDate }).onConflictDoNothing({ target: reviewInvites.threadId });
   } else return;
   await queueSupportMail(tx, dossier.threadId, "review", `review-invite:${dossier.threadId}`);
 }

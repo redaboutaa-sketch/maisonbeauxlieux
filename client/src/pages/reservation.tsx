@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -284,7 +285,7 @@ export default function Reservation() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <h3 className="font-semibold text-foreground">{space.name}</h3>
+                          <h3 className="font-semibold text-foreground">{shortSpaceName(space.name)}</h3>
                           <p className="text-sm text-muted-foreground">{space.surface} m² — {space.capacity}</p>
                         </div>
                         <span className="text-sm font-medium text-primary">dès {space.halfDayPrice}€ / ½ j</span>
@@ -487,7 +488,7 @@ export default function Reservation() {
                     <>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Espace</span>
-                        <span className="font-medium text-foreground">{selectedSpace.name}</span>
+                        <span className="font-medium text-foreground">{shortSpaceName(selectedSpace.name)}</span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Formule</span>

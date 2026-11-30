@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useSearch, Link } from "wouter";
@@ -198,7 +199,7 @@ function DashboardOverview({
                       </span>
                       <p className="text-xs text-muted-foreground">
                         {b.user ? `${b.user.firstName} ${b.user.lastName}` : "—"}
-                        {b.space ? ` · ${b.space.name}` : b.training ? ` · ${b.training.title}` : ""}
+                        {b.space ? ` · ${shortSpaceName(b.space.name)}` : b.training ? ` · ${b.training.title}` : ""}
                       </p>
                     </div>
                   </div>
@@ -278,7 +279,7 @@ function BookingsTable({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm text-foreground">{b.space?.name || b.training?.title || "—"}</p>
+                  <p className="text-sm text-foreground">{(b.space && shortSpaceName(b.space.name)) || b.training?.title || "—"}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {b.date ? format(new Date(b.date), "d MMM yyyy", { locale: fr }) : "Forfait"}
                     {b.startTime ? ` · ${b.startTime}` : ""}
@@ -339,7 +340,7 @@ function BookingsTable({
                   </div>
                 </TableCell>
                 <TableCell className="text-sm max-w-[160px]">
-                  {b.space?.name || b.training?.title || "—"}
+                  {(b.space && shortSpaceName(b.space.name)) || b.training?.title || "—"}
                 </TableCell>
                 <TableCell>
                   <Badge variant="outline" className="text-xs whitespace-nowrap">
@@ -546,7 +547,7 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm text-foreground">{b.space?.name || b.training?.title || "—"}</p>
+                      <p className="text-sm text-foreground">{(b.space && shortSpaceName(b.space.name)) || b.training?.title || "—"}</p>
                       <p className="text-xs text-muted-foreground">{bookingTypeLabel(b.bookingType)}</p>
                     </div>
                     <span className="font-bold text-destructive shrink-0">{b.amount}€</span>
@@ -579,7 +580,7 @@ function CancellationsPanel({ bookings }: { bookings: EnrichedBooking[] }) {
                       {b.user && <p className="text-xs text-muted-foreground">{b.user.email}</p>}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {b.space?.name || b.training?.title || "—"}
+                      {(b.space && shortSpaceName(b.space.name)) || b.training?.title || "—"}
                       <p className="text-xs text-muted-foreground">{bookingTypeLabel(b.bookingType)}</p>
                     </TableCell>
                     <TableCell className="font-bold text-sm">{b.amount}€</TableCell>
@@ -715,7 +716,7 @@ export default function Admin() {
     if (section === "clients" && admin) return "users";
     return null;
   })();
-  const roomList = spaces.map(s => ({ id: s.id, name: s.name }));
+  const roomList = spaces.map(s => ({ id: s.id, name: shortSpaceName(s.name) }));
 
   const cancellationCount = bookings.filter(b => b.status === "cancelled").length;
 
@@ -788,7 +789,7 @@ export default function Admin() {
               <Card key={s.id} className="border-0 shadow-sm" data-testid={`card-admin-space-${s.id}`}>
                 <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-semibold text-foreground">{s.name}</h3>
+                    <h3 className="font-semibold text-foreground">{shortSpaceName(s.name)}</h3>
                     <p className="text-sm text-muted-foreground">{s.surface} m² — {s.capacity}</p>
                   </div>
                   <div className="flex items-center gap-3">
@@ -1049,7 +1050,7 @@ export default function Admin() {
                               ) : daySlots.sort((a, b) => a.startTime.localeCompare(b.startTime)).map(s => (
                                 <div key={s.id} className="rounded-lg bg-primary/10 px-3 py-2 text-xs space-y-0.5" data-testid={`event-slot-${s.id}`}>
                                   <div className="font-semibold text-primary">{s.startTime} → {s.endTime}</div>
-                                  <div className="text-foreground/80">{s.space?.name ?? "Espace"}</div>
+                                  <div className="text-foreground/80">{s.space ? shortSpaceName(s.space.name) : "Espace"}</div>
                                   {s.user && (
                                     <div className="text-muted-foreground">{s.user.firstName} {s.user.lastName}</div>
                                   )}
@@ -1085,7 +1086,7 @@ export default function Admin() {
                                 <TableRow key={s.id} data-testid={`row-slot-admin-${s.id}`}>
                                   <TableCell className="text-sm">{format(new Date(s.date + "T00:00:00"), "d MMM yyyy", { locale: fr })}</TableCell>
                                   <TableCell className="text-sm">{s.startTime} → {s.endTime}</TableCell>
-                                  <TableCell className="text-sm">{s.space?.name ?? "-"}</TableCell>
+                                  <TableCell className="text-sm">{s.space ? shortSpaceName(s.space.name) : "-"}</TableCell>
                                   <TableCell className="text-sm">
                                     {s.user ? `${s.user.firstName} ${s.user.lastName}` : "-"}
                                   </TableCell>

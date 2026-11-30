@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
-import { rentalHref } from "@shared/agenda";
+import { rentalHref, shortSpaceName } from "@shared/agenda";
 import { questionHref } from "@shared/support";
 import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { Button } from "@/components/ui/button";
@@ -61,7 +61,7 @@ export default function SpaceDetail() {
         <div className="absolute inset-0">
           <OptimizedImage
             src={imgSrc}
-            alt={`Illustration de ${space.name} — espace beauté professionnel à louer à Vendeville`}
+            alt={`Illustration de ${shortSpaceName(space.name)} — espace beauté professionnel à louer à Vendeville`}
             className="h-full w-full object-cover"
             fetchPriority="high"
           />
@@ -76,7 +76,7 @@ export default function SpaceDetail() {
               </Button>
             </Link>
             <h1 className="font-serif text-3xl font-bold text-white sm:text-4xl lg:text-5xl" data-testid="text-space-detail-name">
-              {space.name}
+              {shortSpaceName(space.name)}
             </h1>
             <div className="mt-4 flex flex-wrap gap-2">
               <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">

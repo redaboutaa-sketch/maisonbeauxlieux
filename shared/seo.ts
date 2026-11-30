@@ -2,6 +2,7 @@ import { ONLINE_PAYMENTS_ENABLED } from "./payment-policy";
 import { trainingPriceLabel, trainingPriceOptions } from "./training-pricing";
 import type { SiteContent, Space, Training } from "./schema";
 import { optimizedImageSource } from "./images";
+import { shortSpaceName } from "./agenda";
 
 export const SITE_URL = "https://maisonbeauxlieux.com";
 export const PUBLIC_PAGES = {
@@ -136,7 +137,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
   if (data.space) {
     const s = data.space;
     return [
-      { question: `À quels usages convient ${s.name} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m² et sa capacité est : ${s.capacity}.` },
+      { question: `À quels usages convient ${shortSpaceName(s.name)} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m² et sa capacité est : ${s.capacity}.` },
       { question: "Quel matériel est indiqué pour cet espace ?", answer: `Les équipements publiés sont : ${s.equipment.join(", ")}. Consultez l’équipe si votre activité nécessite d’autres équipements.` },
       { question: "Comment connaître le tarif et réserver ?", answer: `Le tarif de la demi-journée est de ${Number(s.halfDayPrice).toLocaleString("fr-FR")} € et celui de la journée de ${Number(s.dayPrice).toLocaleString("fr-FR")} €. Les forfaits sont présentés sur cette fiche et sur la page Tarifs. Utilisez « Demander ce créneau » pour soumettre vos horaires à l’équipe. Aucun paiement n’est demandé en ligne.` },
     ];
@@ -159,11 +160,11 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
   const training = path.startsWith("/formations/") ? data.training : undefined;
   const indexable = !!(fixed || space?.isActive || training?.isActive);
   const title = fixed?.title
-    || (space?.isActive ? `Location ${space.name} à Vendeville | Maison Beauxlieux` : undefined)
+    || (space?.isActive ? `Location ${shortSpaceName(space.name)} à Vendeville | Maison Beauxlieux` : undefined)
     || (training?.isActive ? `Formation ${training.title} près de Lille | Maison Beauxlieux` : undefined)
     || `${PRIVATE_PAGES[path] || "Page non trouvée"} | Maison Beauxlieux`;
   const description = fixed?.description
-    || (space?.isActive ? `Louez ${space.name} à Vendeville, près de Lille : ${space.surface} m², ${space.capacity}. Consultez les équipements et tarifs et ${ONLINE_PAYMENTS_ENABLED ? "réservez votre espace beauté" : "contactez-nous pour les disponibilités"}.` : undefined)
+    || (space?.isActive ? `Louez ${shortSpaceName(space.name)} à Vendeville, près de Lille : ${space.surface} m², ${space.capacity}. Consultez les équipements et tarifs et ${ONLINE_PAYMENTS_ENABLED ? "réservez votre espace beauté" : "contactez-nous pour les disponibilités"}.` : undefined)
     || (training?.isActive ? `Formation ${training.title} à Vendeville, près de Lille. Découvrez le programme, le public concerné, la durée, le tarif et les sessions disponibles.` : undefined)
     || "Maison Beauxlieux, coworking beauté et formations à Vendeville, près de Lille.";
   const canonical = `${SITE_URL}${path}`;
@@ -175,7 +176,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
   if (path !== "/") {
     if (space) breadcrumbs.push({ name: "Espaces", url: `${SITE_URL}/espaces` });
     if (training) breadcrumbs.push({ name: "Formations", url: `${SITE_URL}/formations` });
-    breadcrumbs.push({ name: fixed?.label || space?.name || training?.title || PRIVATE_PAGES[path] || "Page non trouvée", url: canonical });
+    breadcrumbs.push({ name: fixed?.label || (space && shortSpaceName(space.name)) || training?.title || PRIVATE_PAGES[path] || "Page non trouvée", url: canonical });
   }
   if (indexable) {
     const address = contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
@@ -201,7 +202,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       itemListElement: breadcrumbs.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url })),
     });
     if (space) graph.push({
-      "@type": "Service", "@id": `${canonical}#service`, name: space.name,
+      "@type": "Service", "@id": `${canonical}#service`, name: shortSpaceName(space.name),
       description: space.description, url: canonical, image, provider: { "@id": orgId },
       serviceType: "Location d’espace professionnel beauté",
       offers: [

@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useEffect, useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useSearch, Link } from "wouter";
@@ -99,7 +100,7 @@ function BookingCard({
   const isTraining = !!booking.trainingSessionId;
   const label = isTraining
     ? (booking.training?.title || "Formation")
-    : (booking.space?.name || "Espace");
+    : (booking.space ? shortSpaceName(booking.space.name) : "Espace");
 
   return (
     <Card className="border-0 shadow-sm" data-testid={`card-booking-${booking.id}`}>
@@ -876,7 +877,7 @@ export default function MonCompte() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <CardTitle className="text-base font-semibold">
-                            {f.space?.name ?? "Espace"} — Forfait {totalH}h
+                            {f.space ? shortSpaceName(f.space.name) : "Espace"} — Forfait {totalH}h
                           </CardTitle>
                           <div className="flex items-center gap-2 mt-1">
                             <Badge variant={f.paymentStatus === "paid" ? "default" : "secondary"} className="text-xs">
@@ -1058,7 +1059,7 @@ export default function MonCompte() {
                   <tr key={b.id} className="border-b">
                     <td className="py-2 pr-4">{format(new Date(b.date!), "d MMM yyyy", { locale: fr })}</td>
                     <td className="py-2 pr-4">
-                      {b.trainingSessionId ? (b.training?.title || "Formation") : (b.space?.name || "Espace")}
+                      {b.trainingSessionId ? (b.training?.title || "Formation") : (b.space ? shortSpaceName(b.space.name) : "Espace")}
                     </td>
                     <td className="py-2 pr-4">{bookingTypeLabel(b.bookingType)}</td>
                     <td className="py-2 pr-4">{b.amount}€</td>

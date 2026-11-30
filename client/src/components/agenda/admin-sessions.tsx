@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import type { Space, Training } from "@shared/schema";
 import { trainingPriceOptions } from "@shared/training-pricing";
-import { parisLocal, sessionStates, type Slot, type sessionInput } from "@shared/agenda";
+import { parisLocal, sessionStates, shortSpaceName, type Slot, type sessionInput } from "@shared/agenda";
 import { supportApi } from "@/lib/support-api";
 import { Button } from "@/components/ui/button";
 import { Choice, Dates, ErrorText, Field, SlotList } from "./forms";
@@ -47,7 +47,7 @@ function SessionEditor({ initial, trainings, spaces, close }: { initial?: Sessio
         items={(training ? trainingPriceOptions(training) : []).map(t => [t.label, t.label])} placeholder="Toutes les variantes compatibles" />
       <Field id="admin-session-location" label="Lieu publié *" value={values.location} change={v => changes({ location: v })} maxLength={220} required />
       <Choice id="admin-session-room" label="Salle du planning" value={values.spaceId ? String(values.spaceId) : ""} change={v => changes({ spaceId: v ? Number(v) : null })}
-        items={spaces.map(s => [String(s.id), s.name])} placeholder="Aucune salle interne (lieu externe)" />
+        items={spaces.map(s => [String(s.id), shortSpaceName(s.name)])} placeholder="Aucune salle interne (lieu externe)" />
       <Field id="admin-session-staff" label="Intervenant·e·s présent·e·s (formateur·rice, assistant·e·s) *" value={values.staff ?? ""} change={v => changes({ staff: v ? Number(v) : null })} type="number" min={1} max={20} required />
       <Field id="admin-session-capacity" label="Places apprenant (capacité de la salle − intervenant·e·s) *" value={values.capacity} change={v => changes({ capacity: v })} type="number" min={initial?.confirmed || 1} max={200} required />
       <Field id="admin-session-deadline" label="Clôture, heure de Paris (par défaut au début)" value={values.deadline ?? ""} change={v => changes({ deadline: v || null })} type="datetime-local" />

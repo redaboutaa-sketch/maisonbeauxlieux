@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { rentalHref } from "@shared/agenda";
+import { rentalHref, shortSpaceName } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,13 +18,14 @@ const spaceImages: Record<string, string> = {
 
 function SpaceCard({ space }: { space: Space }) {
   const imgSrc = spaceImage(space);
+  const name = shortSpaceName(space.name);
 
   return (
     <div className="group" data-testid={`card-space-${space.id}`}>
       <div className="relative aspect-[4/3] overflow-hidden">
         <OptimizedImage
           src={imgSrc}
-          alt={`Illustration de ${space.name} — location espace beauté professionnel à Vendeville`}
+          alt={`Illustration de ${name} — location espace beauté professionnel à Vendeville`}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           loading="lazy"
           sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
@@ -43,7 +44,7 @@ function SpaceCard({ space }: { space: Space }) {
           </Badge>
         </div>
         <h2 className="font-serif text-xl font-bold text-[#2c2c2c]" data-testid={`text-space-name-${space.id}`}>
-          {space.name}
+          {name}
         </h2>
         <p className="mt-2 text-sm text-[#888] line-clamp-2 leading-relaxed">
           {space.description}

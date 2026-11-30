@@ -1,3 +1,4 @@
+import { shortSpaceName } from "@shared/agenda";
 import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -119,7 +120,7 @@ export function ForfaitSlotModal({ open, forfait, onClose, onSlotCreated }: Forf
             Réserver un créneau
           </DialogTitle>
           <div className="flex flex-wrap items-center gap-2 mt-2">
-            <Badge variant="outline">{forfait.space?.name ?? "Espace"}</Badge>
+            <Badge variant="outline">{forfait.space ? shortSpaceName(forfait.space.name) : "Espace"}</Badge>
             <Badge variant="secondary">{isForfait(forfait.bookingType) ? FORFAIT_HOURS[forfait.bookingType as keyof typeof FORFAIT_HOURS] : 0}h total</Badge>
             <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border-0">
               {forfait.remainingHours}h restantes
