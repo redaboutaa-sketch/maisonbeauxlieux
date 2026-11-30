@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Users, Maximize, CheckCircle2, ArrowLeft } from "lucide-react";
+import { ArrowRight, Maximize, CheckCircle2, ArrowLeft } from "lucide-react";
 import type { Space } from "@shared/schema";
 import { spaceImage } from "@shared/seo";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
@@ -82,10 +82,6 @@ export default function SpaceDetail() {
               <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
                 <Maximize className="mr-1 h-3 w-3" />
                 {space.surface} m²
-              </Badge>
-              <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
-                <Users className="mr-1 h-3 w-3" />
-                {space.capacity}
               </Badge>
             </div>
           </div>
