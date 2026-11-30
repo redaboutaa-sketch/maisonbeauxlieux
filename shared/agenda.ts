@@ -93,6 +93,8 @@ export const proposedSpaceRules: Omit<Schedule, "reason"> = {
   rates: [{ formula: "hour", min: 60, max: 630, step: 30 }, { formula: "half_day", min: 240, max: 240 }, { formula: "full_day", min: 480, max: 480 }],
 };
 /** Texte public de capacité des six espaces (fiche espace, réservation, méta-description, FAQ structurée). */
+/** Nom court d’un espace pour le planning : « Espace Essentiel - Pour les professionnels(les)… » → « Espace Essentiel ». Affichage seulement. */
+export const shortSpaceName = (name: string) => name.split(/\s+-\s+/)[0].trim() || name;
 export const spaceCapacityText = "5 personnes au total (professionnel·le et intervenant·e·s compris)";
 /** Durée conforme à la règle de la formule (bornes et pas). */
 export const durationFits = (rate: { min: number; max: number; step?: number }, elapsed: number) =>

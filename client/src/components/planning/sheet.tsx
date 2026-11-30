@@ -8,6 +8,7 @@ import { MailRow } from "@/components/support/team-inbox";
 import {
   T, addDays, conversationLabels, dayLabel, entryLabels, hhmm, kindLabels, longDay, newKey, paris,
   type Entry, type Fiche, type FicheEvent, type Permissions,
+  roomShort,
 } from "./api";
 
 export type SheetTarget = { type: "thread"; id: string } | { type: "entry"; entry: Entry };
@@ -223,10 +224,10 @@ function Move({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void;
   return <div className="space-y-3">
     <div className="pl-compare">
       <div><strong>Créneau actuel</strong><br />{fiche.thread.spaceName}<br />{slotText(cur)}<br />{minutesNow} min</div>
-      <div><strong>Nouveau créneau</strong><br />{rooms.find(r => String(r.id) === space)?.name}<br />{end ? `${dayLabel(day)}, ${start}–${end.slice(11)}` : "Durée invalide"}<br />{duration} min</div>
+      <div><strong>Nouveau créneau</strong><br />{roomShort(rooms.find(r => String(r.id) === space)?.name ?? "")}<br />{end ? `${dayLabel(day)}, ${start}–${end.slice(11)}` : "Durée invalide"}<br />{duration} min</div>
     </div>
     <div className="grid gap-2 sm:grid-cols-2">
-      <Field id="m-space" label="Espace"><select id="m-space" value={space} onChange={e => setSpace(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+      <Field id="m-space" label="Espace"><select id="m-space" value={space} onChange={e => setSpace(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{roomShort(r.name)}</option>)}</select></Field>
       <Field id="m-day" label="Jour"><input id="m-day" type="date" value={day} min={parisLocal(new Date()).slice(0, 10)} onChange={e => e.target.value && setDay(e.target.value)} /></Field>
       <Field id="m-start" label="Heure de début (pas de 15 min)"><select id="m-start" value={start} onChange={e => setStart(e.target.value)}>{quarter.map(q => <option key={q} value={q}>{q}</option>)}</select></Field>
       <Field id="m-duration" label="Durée (min)"><select id="m-duration" value={duration} onChange={e => setDuration(e.target.value)}>
@@ -279,7 +280,7 @@ function Convert({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => vo
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     <p className="text-sm">La demande reste « Reçue » et n’occupe aucune salle tant qu’elle n’est pas confirmée.</p>
     <div className="grid gap-2 sm:grid-cols-2">
-      <Field id="v-space" label="Espace"><select id="v-space" value={space} onChange={e => setSpace(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+      <Field id="v-space" label="Espace"><select id="v-space" value={space} onChange={e => setSpace(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{roomShort(r.name)}</option>)}</select></Field>
       <Field id="v-formula" label="Formule"><select id="v-formula" value={formula} onChange={e => setFormula(e.target.value)}>{Object.entries(formulas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
       <Field id="v-start" label="Début souhaité"><input id="v-start" type="datetime-local" required value={slot.start} onChange={e => setSlot({ ...slot, start: e.target.value })} /></Field>
       <Field id="v-end" label="Fin"><input id="v-end" type="datetime-local" required value={slot.end} onChange={e => setSlot({ ...slot, end: e.target.value })} /></Field>
@@ -325,7 +326,7 @@ function Summary({ fiche }: { fiche: Fiche }) {
       <dt className="text-[color:var(--pl-muted)]">Référence</dt><dd className="break-all">{t.reference}</dd>
       <dt className="text-[color:var(--pl-muted)]">Client</dt><dd className="break-words">{t.name}<br />{t.email}{t.phone && <><br />{t.phone}</>}{!t.clientLinked && <><br /><span className="text-[color:var(--pl-muted)]">Pas encore rattaché à un compte client</span></>}</dd>
       <dt className="text-[color:var(--pl-muted)]">Responsable</dt><dd>{t.assignee ?? "Non attribuée"}</dd>
-      {d?.snapshot && <><dt className="text-[color:var(--pl-muted)]">Objet</dt><dd>{d.snapshot.title}{d.snapshot.variant ? ` · ${d.snapshot.variant}` : ""}</dd></>}
+      {d?.snapshot && <><dt className="text-[color:var(--pl-muted)]">Objet</dt><dd>{d.kind === "rental" ? roomShort(d.snapshot.title) : d.snapshot.title}{d.snapshot.variant ? ` · ${d.snapshot.variant}` : ""}</dd></>}
       {d?.current && <><dt className="text-[color:var(--pl-muted)]">Créneau</dt><dd>{slotText(d.current)} · {t.spaceName}</dd></>}
       {d?.proposal && <><dt className="text-[color:var(--pl-muted)]">{d.status === "confirmed" ? "Déplacement proposé" : "Créneau proposé"}</dt><dd>{slotText(d.proposal)} · ne bloque pas</dd></>}
       {d?.proposal && d.proposalDeadlines && <><dt className="text-[color:var(--pl-muted)]">Validité (D4)</dt><dd data-testid="proposal-deadline">Rappel le {supportDate(d.proposalDeadlines.remindAt)} · expire le {supportDate(d.proposalDeadlines.expiresAt)}</dd></>}
@@ -398,7 +399,7 @@ function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; n
   return <>
     <header>
       <p className="text-xs text-[color:var(--pl-muted)]">{f.thread.reference}</p>
-      <h2 className="pl-h2 break-words" tabIndex={-1} data-autofocus>{f.dossier?.snapshot.title ?? f.thread.subject} · {f.thread.name}</h2>
+      <h2 className="pl-h2 break-words" tabIndex={-1} data-autofocus>{f.dossier?.kind === "rental" ? roomShort(f.dossier.snapshot.title) : f.dossier?.snapshot.title ?? f.thread.subject} · {f.thread.name}</h2>
       <Chips fiche={f} />
       <div className="mt-2 flex flex-wrap gap-2" role="toolbar" aria-label="Actions sur le dossier">
         {a.take?.allowed && <button type="button" className="pl-btn" disabled={take.isPending} onClick={() => take.mutate()}>Prendre en charge</button>}
@@ -445,14 +446,14 @@ function EntrySheet({ entry, permissions, rooms }: { entry: Entry; permissions: 
   const impact = useQuery<{ count: number; confirmed: number; message: string }>({ queryKey: [`${T}/sessions/${entry.sessionId}/impact`], enabled: Boolean(entry.sessionId) });
   const [reason, setReason] = useState("");
   const release = useMutation({ mutationFn: () => supportApi(`/api/admin/agenda/blocks/${entry.occupationId}/release`, "POST", { reason }), onSuccess: () => invalidate() });
-  const room = rooms.find(r => r.id === entry.spaceId)?.name;
+  const room = rooms.find(r => r.id === entry.spaceId)?.name; const roomLabel = room ? roomShort(room) : room;
   const slotId = entry.kind === "legacy" && entry.provenance === "forfait" ? Number(entry.id.replace(/^slot-/, "")) : null;
   const sent = useRef(false); // un seul envoi même sur double clic (le serveur reste la garantie)
   const restitute = useMutation({ mutationFn: () => supportApi<{ restored: number; unchanged: boolean }>(`${T}/forfait-slots/${slotId}/cancel`, "POST", { reason }), onSuccess: () => invalidate() });
   return <>
     <header><p className="text-xs text-[color:var(--pl-muted)]">{entryLabels[entry.kind]}</p>
       <h2 className="pl-h2" tabIndex={-1} data-autofocus>{entry.label}</h2>
-      <p className="text-sm">{room} · {entry.fullDay ? `${longDay(parisLocal(entry.start).slice(0, 10))}, journée entière` : slotText(entry)}</p></header>
+      <p className="text-sm">{roomLabel} · {entry.fullDay ? `${longDay(parisLocal(entry.start).slice(0, 10))}, journée entière` : slotText(entry)}</p></header>
     <div className="pl-sheet-body space-y-3 text-sm">
       {entry.kind === "training" && <>
         <p>{entry.seats ?? 0} place(s) confirmée(s) sur {entry.capacity}{entry.dayCount && entry.dayCount > 1 ? ` · jour ${entry.dayIndex}/${entry.dayCount}` : ""}.</p>

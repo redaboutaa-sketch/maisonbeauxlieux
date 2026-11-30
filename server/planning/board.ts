@@ -3,7 +3,7 @@ import {
   agendaDossiers, agendaEvents, agendaOccupations, agendaPolicies, creditUses, agendaSessions, bookings, contactMessages, documents,
   planningAlerts, spaces, supportMessages, supportNotifications, supportThreads, trainings, users,
 } from "@shared/schema";
-import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, type Schedule, type Slot } from "@shared/agenda";
+import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, shortSpaceName, type Schedule, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, threadScopeFor, type Actor } from "../support/service";
 import { historicalInactive, historicalOccupations, slotsOverlap } from "../agenda/rooms";
@@ -36,7 +36,7 @@ async function roomsWithRules(spaceId?: number) {
   const rows = await db.select({ id: spaces.id, name: spaces.name, active: spaces.isActive, policy: agendaPolicies.data }).from(spaces)
     .leftJoin(agendaPolicies, eq(agendaPolicies.spaceId, spaces.id))
     .where(spaceId ? eq(spaces.id, spaceId) : eq(spaces.isActive, true)).orderBy(asc(spaces.id));
-  return rows.map(r => ({ id: r.id, name: r.name, active: r.active, policy: r.policy ?? null,
+  return rows.map(r => ({ id: r.id, name: shortSpaceName(r.name), active: r.active, policy: r.policy ?? null,
     rules: r.policy ? { capacity: r.policy.capacity, before: r.policy.before, after: r.policy.after, lead: r.policy.lead,
       hasOpenings: r.policy.openings.length > 0 || Boolean(r.policy.appointmentDays?.length) } : null,
     gaps: scheduleGaps(r.policy).map(g => scheduleGapLabels[g]) }));
@@ -211,7 +211,7 @@ export async function requestRows(actor: Actor, perms: Permissions, where: SQL |
     threadId: t.id, reference: t.reference, threadKind: t.kind, kind: d?.kind ?? "question", category: t.category, subject: t.subject,
     name: displayName(t.name, perms.fullNames), conversation: t.status, demande: d?.status ?? null, createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(), assigneeId: t.assigneeId, assignee: assignee ? `${assignee} ${assigneeLast?.[0] ?? ""}.`.trim() : null,
-    slot: d?.current ?? null, proposal: d?.proposal ?? null, spaceId: d?.spaceId ?? t.spaceId, label: d?.snapshot.title ?? t.contextLabel ?? null,
+    slot: d?.current ?? null, proposal: d?.proposal ?? null, spaceId: d?.spaceId ?? t.spaceId, label: (d?.kind === "rental" || (!d && t.spaceId)) && (d?.snapshot.title ?? t.contextLabel) ? shortSpaceName((d?.snapshot.title ?? t.contextLabel)!) : d?.snapshot.title ?? t.contextLabel ?? null,
     lastMessage: lastBody ? { author: lastAuthor, excerpt: lastBody, at: lastAt } : null, unread,
   }));
 }
@@ -262,7 +262,7 @@ export async function overview(actor: Actor, now = new Date()) {
       arrivalsToday: { count: arrivals.length, byRoom: ids.map(id => ({ spaceId: id, name: room(id), count: arrivals.filter(a => a.spaceId === id).length })).filter(r => r.count) },
       toProcess: { count: todo.length, oldest: todo[0]?.createdAt ?? null },
       waitingClient: { count: waiting.length, oldest: waiting[0]?.updatedAt ?? null },
-      nextTraining: nextSession ? { sessionId: nextSession.s.id, title: nextSession.title, start: nextSession.s.firstAt.toISOString(), room: nextSession.room,
+      nextTraining: nextSession ? { sessionId: nextSession.s.id, title: nextSession.title, start: nextSession.s.firstAt.toISOString(), room: nextSession.room ? shortSpaceName(nextSession.room) : nextSession.room,
         location: nextSession.s.location, seats: nextSession.seats, capacity: nextSession.s.capacity } : null,
     },
     todo: todo.slice(0, 40), waiting: waiting.slice(0, 20),
@@ -329,7 +329,7 @@ export async function fiche(actor: Actor, threadId: string) {
     permissions: perms, actions,
     thread: { id: t.id, reference: t.reference, kind: t.kind, category: t.category, status: t.status, subject: t.subject, name: t.name, email: t.email, phone: t.phone,
       assigneeId: t.assigneeId, assignee: assignee ? `${assignee.firstName} ${assignee.lastName}` : null, createdAt: t.createdAt.toISOString(),
-      clientLinked: t.clientId != null, contextLabel: t.contextLabel, spaceName: row.space },
+      clientLinked: t.clientId != null, contextLabel: t.contextLabel, spaceName: row.space ? shortSpaceName(row.space) : row.space },
     dossier: visible, documents: docs.map(doc => ({ ...doc, createdAt: doc.createdAt.toISOString() })),
     alerts: alerts.map(a => ({ id: a.id, kind: a.kind, message: a.message, at: a.createdAt.toISOString() })),
   };
@@ -352,7 +352,7 @@ export async function search(actor: Actor, q: string) {
   return {
     threads,
     legacyMessages: legacyMessages.map(m => ({ ...m, name: displayName(m.name, perms.fullNames), createdAt: m.createdAt.toISOString(), provenance: "Ancien message (avant mai 2026)" })),
-    legacyBookings: legacyBookings.map(b => ({ id: b.id, date: b.date?.toISOString().slice(0, 10) ?? null, start: b.start, end: b.end, status: b.status, type: b.type, space: b.space,
+    legacyBookings: legacyBookings.map(b => ({ id: b.id, date: b.date?.toISOString().slice(0, 10) ?? null, start: b.start, end: b.end, status: b.status, type: b.type, space: b.space ? shortSpaceName(b.space) : b.space,
       name: displayName(`${b.firstName ?? ""} ${b.lastName ?? ""}`.trim() || "Client", perms.fullNames), provenance: "Ancienne réservation" })),
   };
 }
@@ -367,7 +367,7 @@ export async function reservations(actor: Actor, filter: "upcoming" | "past" | "
     .where(and(eq(agendaDossiers.kind, "rental"), filter === "cancelled" ? eq(agendaDossiers.status, "cancelled") : inArray(agendaDossiers.status, ["confirmed", "completed"]),
       filter === "upcoming" ? sql`(${agendaDossiers.current}->>'end') > ${now}` : filter === "past" ? sql`(${agendaDossiers.current}->>'end') <= ${now}` : undefined))
     .orderBy(filter === "upcoming" ? sql`${agendaDossiers.current}->>'start' asc` : sql`${agendaDossiers.current}->>'start' desc`).limit(100);
-  return rows.map(({ d, t, space }) => ({ threadId: t.id, reference: t.reference, name: displayName(t.name, perms.fullNames), space, slot: d.current, status: d.status,
+  return rows.map(({ d, t, space }) => ({ threadId: t.id, reference: t.reference, name: displayName(t.name, perms.fullNames), space: space ? shortSpaceName(space) : space, slot: d.current, status: d.status,
     proposal: d.proposal, price: perms.amounts ? d.validatedPrice : null }));
 }
 

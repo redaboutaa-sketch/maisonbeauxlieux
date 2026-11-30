@@ -5,7 +5,7 @@ import { categories, categoryKeys } from "@shared/support";
 import type { Training } from "@shared/schema";
 import { trainingPriceOptions } from "@shared/training-pricing";
 import { supportApi, supportError } from "@/lib/support-api";
-import { T, newKey, useUrlState, type Overview, type RequestRow } from "./api";
+import { T, newKey, roomShort, useUrlState, type Overview, type RequestRow } from "./api";
 import { RequestItem } from "./home";
 import { Sheet, type SheetTarget } from "./sheet";
 
@@ -106,7 +106,7 @@ export function NewRequest({ rooms, done }: { rooms: { id: number; name: string 
       {field("n-email", "E-mail *", <input id="n-email" type="email" required value={form.email} onChange={e => set({ email: e.target.value })} />)}
       {field("n-phone", "Téléphone", <input id="n-phone" type="tel" value={form.phone} onChange={e => set({ phone: e.target.value })} />)}
       {form.kind === "rental" && <>
-        {field("n-space", "Espace", <select id="n-space" value={form.spaceId} onChange={e => set({ spaceId: e.target.value })}>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>)}
+        {field("n-space", "Espace", <select id="n-space" value={form.spaceId} onChange={e => set({ spaceId: e.target.value })}>{rooms.map(r => <option key={r.id} value={r.id}>{roomShort(r.name)}</option>)}</select>)}
         {field("n-start", "Début souhaité *", <input id="n-start" type="datetime-local" required value={form.start} onChange={e => set({ start: e.target.value })} />)}
         {field("n-end", "Fin *", <input id="n-end" type="datetime-local" required value={form.end} onChange={e => set({ end: e.target.value })} />)}
         {field("n-formula", "Formule", <select id="n-formula" value={form.formula} onChange={e => set({ formula: e.target.value })}>{Object.entries(formulas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>)}

@@ -5,7 +5,7 @@
 // la direction, tracée). Le solde a une seule source (balance.ts) ; le registre trace sans jamais recréditer.
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { FORFAIT_HOURS, FORFAIT_TYPES, agendaEvents, bookings, creditMovements, creditUses, creditValidity, forfaitSlots, isForfait, spaces } from "@shared/schema";
-import { dateKey, parseParis, type Slot } from "@shared/agenda";
+import { dateKey, parseParis, shortSpaceName, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, type Actor, type Tx } from "../support/service";
 import { permissionsFor } from "./permissions";
@@ -214,7 +214,7 @@ export async function forfaitLedger(actor: Actor, bookingId?: number) {
     offers: forfaitOffers, pending: forfaitPending, validityFrom: validityRuleFrom(),
     balance: balance && { total: balance.totalMinutes / 60, used: balance.usedMinutes / 60, remaining: balance.remainingMinutes / 60,
       totalMinutes: balance.totalMinutes, usedMinutes: balance.usedMinutes, remainingMinutes: balance.remainingMinutes, availableMinutes: balance.availableMinutes, validity: balance.validity },
-    movements: movements.map(({ m, ...slot }) => ({ ...m, at: m.at.toISOString(), slot })),
+    movements: movements.map(({ m, ...slot }) => ({ ...m, at: m.at.toISOString(), slot: { ...slot, space: slot.space ? shortSpaceName(slot.space) : slot.space } })),
   };
 }
 

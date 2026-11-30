@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   agendaDossiers, agendaEvents, creditUses, agendaOccupations, agendaSessions, planningAlerts, planningRoles, spaces, supportAgents, supportHistory, supportThreads, users,
 } from "@shared/schema";
-import { agendaId, appointmentInput, formatParis, formulas, keys, money, parisLocal, scheduleGapLabels, scheduleGaps, slotInput, type Schedule, type Slot } from "@shared/agenda";
+import { agendaId, appointmentInput, formatParis, formulas, keys, money, parisLocal, scheduleGapLabels, scheduleGaps, shortSpaceName, slotInput, type Schedule, type Slot } from "@shared/agenda";
 import { categoryKeys } from "@shared/support";
 import { db } from "../db";
 import { createSupportThread, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
@@ -45,7 +45,7 @@ async function suggestions(tx: typeof db | Tx, row: typeof agendaDossiers.$infer
     const rate = policy.rates.find(r => r.formula === row.form.formula);
     if (rate && (duration / 60_000 < rate.min || duration / 60_000 > rate.max)) return null;
     if ((await findConflicts(tx, id, candidate, policy, { threadId: row.threadId })).length) return null;
-    return { spaceId: id, room: rooms.find(r => r.id === id)?.name ?? "Espace", ...candidate, why: "" };
+    return { spaceId: id, room: shortSpaceName(rooms.find(r => r.id === id)?.name ?? "Espace"), ...candidate, why: "" };
   };
   const found: Candidate[] = [];
   const startAt = Date.parse(slot.start);
@@ -109,11 +109,11 @@ export async function previewMove(actor: Actor, threadId: string, input: z.infer
   return {
     reference: t.reference, version: versionOf(d),
     old: { spaceId: d.spaceId, slot: d.current, minutes: (Date.parse(d.current!.end) - Date.parse(d.current!.start)) / 60_000 },
-    next: { spaceId: input.spaceId, room: room.name, slot, minutes: (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000 },
+    next: { spaceId: input.spaceId, room: shortSpaceName(room.name), slot, minutes: (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000 },
     availability: conflicts.length ? "conflict" : open === "available" && !scheduleGaps(policy).length ? "checked" : open === "outside" ? "outside" : open === "appointment" ? "appointment" : "unknown",
     capacity: policy?.capacity ?? null, guests: Number(d.form.guests),
     price: perms.amounts ? { current: d.validatedPrice, next: nextPrice, changed: nextPrice !== d.validatedPrice, text: priceText } : { hidden: true },
-    conflicts: conflicts.map(c => ({ type: c.type, label: c.label, start: c.start, end: c.end, marginOnly: c.marginOnly, explanation: explain(room.name, slot, c) })),
+    conflicts: conflicts.map(c => ({ type: c.type, label: c.label, start: c.start, end: c.end, marginOnly: c.marginOnly, explanation: explain(shortSpaceName(room.name), slot, c) })),
     blocker, suggestions: conflicts.length || blocker ? await suggestions(db, d, input.spaceId, slot) : [],
     rulesMissing: scheduleGaps(policy).length > 0, gaps: scheduleGaps(policy).map(g => scheduleGapLabels[g]),
   };
@@ -149,8 +149,8 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
       if (error instanceof SupportError && error.status === 409) {
         const { policy } = await roomConfiguration(tx, input.spaceId);
         const conflicts = await findConflicts(tx, input.spaceId, slot, policy, { threadId });
-        throw new SupportError(409, conflicts.length ? explain(room.name, slot, conflicts[0]) : error.message,
-          { conflicts: conflicts.map(c => ({ label: c.label, start: c.start, end: c.end, explanation: explain(room.name, slot, c) })), suggestions: await suggestions(tx, row, input.spaceId, slot), kept: row.current });
+        throw new SupportError(409, conflicts.length ? explain(shortSpaceName(room.name), slot, conflicts[0]) : error.message,
+          { conflicts: conflicts.map(c => ({ label: c.label, start: c.start, end: c.end, explanation: explain(shortSpaceName(room.name), slot, c) })), suggestions: await suggestions(tx, row, input.spaceId, slot), kept: row.current });
       }
       throw error;
     }
