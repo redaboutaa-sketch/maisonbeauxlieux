@@ -7,7 +7,7 @@ export type Role = "direction" | "planning" | "accueil" | "agent";
 export type Permissions = {
   role: Role; board: boolean; fullNames: boolean; amounts: boolean; allThreads: boolean;
   confirm: "always" | "catalog" | "never"; propose: boolean; refuse: boolean; moveNow: boolean; proposeMove: boolean; cancelConfirmed: boolean;
-  manualPrice: boolean; priceException: boolean; rules: boolean; assign: boolean; take: boolean; createRequest: boolean; convert: boolean; attach: boolean;
+  manualPrice: boolean; priceException: boolean; rules: boolean; assign: boolean; take: boolean; createRequest: boolean; retroactive?: boolean; convert: boolean; attach: boolean;
   legacy: boolean; teamAccess: boolean; siteContent: boolean;
 };
 export const roleLabels: Record<Role, string> = { direction: "Direction", planning: "Responsable planning", accueil: "Équipe accueil", agent: "Membre (attributions)" };

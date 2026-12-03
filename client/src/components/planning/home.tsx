@@ -109,7 +109,7 @@ export function PlanningHome() {
     </div>
     {overview.isError && <p role="alert" className="pl-alert">{supportError(overview.error)}</p>}
     {notice && <p role="status" className="pl-success">{notice}</p>}
-    {extra === "request" && <section className="pl-card p-4"><NewRequest rooms={rooms} done={(m, id) => { setExtra(null); setNotice(m); url.set({ fiche: `t:${id}` }); }} /></section>}
+    {extra === "request" && <section className="pl-card p-4"><NewRequest rooms={rooms} retro={Boolean(p?.retroactive)} done={(m, id) => { setExtra(null); setNotice(m); url.set({ fiche: `t:${id}` }); }} /></section>}
     {extra === "block" && <section className="pl-card p-4"><BlockForm rooms={rooms as never} open /></section>}
     {o && <section className="pl-nextcard pl-card" aria-label="Prochaine arrivée" data-testid="next-arrival">
       {nextArrival ? <button type="button" onClick={ev => openEntry(nextArrival, ev.currentTarget)} data-entry={nextArrival.id}>

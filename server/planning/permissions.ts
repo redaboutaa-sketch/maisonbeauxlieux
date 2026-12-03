@@ -31,7 +31,7 @@ export type Permissions = {
   board: boolean; fullNames: boolean; amounts: boolean; allThreads: boolean;
   confirm: "always" | "catalog" | "never"; propose: boolean; refuse: boolean;
   moveNow: boolean; proposeMove: boolean; cancelConfirmed: boolean; manualPrice: boolean; priceException: boolean;
-  rules: boolean; assign: boolean; take: boolean; createRequest: boolean; convert: boolean; attach: boolean;
+  rules: boolean; assign: boolean; take: boolean; createRequest: boolean; retroactive: boolean; convert: boolean; attach: boolean;
   legacy: boolean; teamAccess: boolean; siteContent: boolean;
 };
 
@@ -57,7 +57,7 @@ export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement:
     propose: true, refuse: true,
     moveNow: lead, proposeMove: role !== "agent", cancelConfirmed: lead || legacyAgent,
     manualPrice: lead || legacyAgent, priceException: lead && settings.priceExceptionAgreement,
-    rules: lead, assign: lead, take: role === "accueil" || lead, createRequest: role !== "agent",
+    rules: lead, assign: lead, take: role === "accueil" || lead, createRequest: role !== "agent", retroactive: lead,
     convert: role !== "agent", attach: role !== "agent",
     legacy: role !== "agent", teamAccess: role === "direction", siteContent: role === "direction",
   };

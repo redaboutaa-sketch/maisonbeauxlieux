@@ -93,7 +93,8 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     {rules?.state === "incomplete" && <p className="pl-alert" data-testid="rules-blocked">Règles de l’espace à compléter ({rules.gaps.join(", ")}) : confirmation impossible. Un motif ne remplace pas ces règles ; {fiche.permissions.rules ? "renseignez-les dans « Règles des espaces »" : "le responsable planning doit d’abord les renseigner"}.</p>}
     {rules?.state === "outside" && <p className="pl-alert" data-testid="rules-blocked">Créneau hors des plages d’ouverture : proposez un autre créneau au client.</p>}
     {rules?.state === "lead" && <p className="pl-alert" data-testid="rules-blocked">Délai minimum de réservation non respecté : proposez un autre créneau.</p>}
-    {rules?.state === "past" && <p className="pl-alert" data-testid="rules-blocked">Créneau passé : proposez un autre créneau.</p>}
+    {rules?.state === "past" && <p className="pl-alert" data-testid="rules-blocked">{d.form?.retro ? "Saisie rétroactive au-delà de la limite autorisée." : "Créneau passé : proposez un autre créneau."}</p>}
+    {d.form?.retro && <p className="pl-chip" data-testid="retro-notice">Saisie rétroactive (suivi) : aucun e-mail au client.</p>}
     {rules?.state === "step" && <p className="pl-alert" data-testid="rules-blocked">Heure de début non alignée (pas de 15 minutes) : proposez un autre créneau.</p>}
     {rules?.state === "appointment" && <AppointmentFields id="c-appointment" value={appointment} change={setAppointment} />}
     {d.forfait && d.forfait.options.length > 0 && !blocked && <Field id="c-forfait" label="Régler avec un forfait du client (débit à la confirmation)">

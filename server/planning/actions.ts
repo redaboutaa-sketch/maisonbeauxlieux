@@ -304,6 +304,7 @@ export const teamRequestInput = z.object({
   spaceId: agendaId.optional(), slot: slotInput.optional(), formula: z.enum(keys(formulas)).optional(), guests: z.number().int().min(1).max(200).optional(),
   use: z.string().trim().min(3).max(240).optional(), trainingId: agendaId.optional(), variant: z.string().trim().min(1).max(180).optional(),
   category: z.enum(categoryKeys).optional(),
+  retroReason: z.string().trim().min(4).max(400).optional(),
 }).strict();
 
 const channels = { phone: "téléphone", onsite: "accueil sur place", email: "e-mail", other: "autre canal" } as const;
@@ -318,16 +319,20 @@ export async function createTeamRequest(actor: Actor, input: z.infer<typeof team
     const name = `${input.firstName} ${input.lastName}`;
     const message = `Demande saisie par l’équipe (${channels[input.channel]}) : ${input.note}`;
     const fingerprint = randomUUID();
+    if (input.retroReason && input.kind !== "rental") throw new SupportError(400, "La saisie rétroactive concerne seulement une location d’espace.");
     if (input.kind === "rental") {
       if (!input.spaceId || !input.slot || !input.formula || !input.guests || !input.use) throw new SupportError(400, "Espace, créneau, formule, nombre de personnes et usage sont requis.");
       const slot = validSlot(input.slot);
+      // Saisie rétroactive : réservation déjà réalisée (suivi), direction ou responsable planning, motif obligatoire, aucun e-mail au client.
+      const retro = input.retroReason ? { retro: 1 } : null; // motif conservé dans l'événement interne seulement
+      if (retro && !perms.retroactive) throw new SupportError(403, "La saisie rétroactive relève du responsable planning ou de la direction.");
       await lockRooms(tx, [input.spaceId]);
-      const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests }, slot);
+      const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests }, slot, false, undefined, { retro: Boolean(retro) });
       const { thread } = await createSupportThread(tx, { key: input.key, fingerprint, kind: "space_request", category: "location", subject: `Demande de location · ${quote.title}`,
-        name, email: input.email, phone: input.phone || null, message, context: { spaceId: input.spaceId, label: quote.title }, enteredBy: actor.id });
+        name, email: input.email, phone: input.phone || null, message, context: { spaceId: input.spaceId, label: quote.title }, enteredBy: actor.id, silent: Boolean(retro) });
       await tx.insert(agendaDossiers).values({ threadId: thread.id, kind: "rental", spaceId: input.spaceId, current: slot, snapshot: snapshot(quote),
-        form: { formula: input.formula, offer: null, use: input.use, guests: input.guests, needs: null, organisation: null } });
-      await tx.insert(agendaEvents).values({ threadId: thread.id, actorId: actor.id, spaceId: input.spaceId, field: "status", to: "received", data: { enteredBy: actor.id, channel: input.channel } });
+        form: { formula: input.formula, offer: null, use: input.use, guests: input.guests, needs: null, organisation: null, ...retro } });
+      await tx.insert(agendaEvents).values({ threadId: thread.id, actorId: actor.id, spaceId: input.spaceId, field: "status", to: "received", data: { enteredBy: actor.id, channel: input.channel, ...(retro && { retro: input.retroReason }) } });
       return { reference: thread.reference, threadId: thread.id, created: true };
     }
     if (input.kind === "interest") {

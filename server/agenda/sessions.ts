@@ -79,6 +79,9 @@ export async function notifyAgendaClient(tx: Tx, threadId: string, key: string) 
   const [thread] = await tx.select().from(supportThreads).where(eq(supportThreads.id, threadId));
   if (!thread) return;
   await notifyClient(tx, thread, "status", `agenda:${key}`);
+  // Saisie rétroactive (suivi interne) : aucun e-mail au client ; la réservation reste visible dans Mon compte.
+  const [dossier] = await tx.select({ form: agendaDossiers.form }).from(agendaDossiers).where(eq(agendaDossiers.threadId, threadId));
+  if ((dossier?.form as { retro?: unknown } | undefined)?.retro) return;
   await queueSupportMail(tx, thread.id, "status", `agenda-mail:${key}`);
 }
 

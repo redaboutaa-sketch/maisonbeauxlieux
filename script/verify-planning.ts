@@ -770,6 +770,31 @@ try {
   assert.match(captured[1].text, /valable jusqu’au .* inclus\. Il vous reste 9 h/);
   assert.match(captured[1].text, /réservations déjà confirmées ne sont pas annulées/);
   ok("Validité · 12 mois calendaires depuis la date d’achat validée (direction, motif), refus avant l’entrée en vigueur (aucune rétroactivité) ; forfaits existants sans date : aucune échéance ; à l’échéance, heures visibles mais indisponibles, réservations confirmées conservées ; avis J-30 et J-7 envoyés une seule fois (traitements simultanés), capturés sans envoi réel");
+  // ——— Saisie rétroactive (suivi) : direction et planning, 30 jours, aucun e-mail au client, forfait débité ———
+  let R = -1; while (weekdayOf(R) === 0) R--;
+  const retroBody = (days: number, extra: Record<string, unknown> = {}) => ({ key: randomUUID(), kind: "rental", channel: "onsite", firstName: "Retro", lastName: "Fixture", email: "client-a@example.invalid",
+    note: "Réservation réalisée hier, saisie pour le suivi", spaceId: rp3.id, slot: slot(days, "10:00", "11:00"), formula: "hour", guests: 2, use: "Soin synthétique", ...extra });
+  await desk(`${T}/requests`, "POST", retroBody(R, { retroReason: "Oubli de saisie" }), 403);
+  assert.match((await planner(`${T}/requests`, "POST", retroBody(R), 400)).message, /future/, "Sans saisie rétroactive : créneau passé refusé");
+  let far = -40; while (weekdayOf(far) === 0) far--;
+  assert.match((await planner(`${T}/requests`, "POST", retroBody(far, { retroReason: "Trop ancien" }), 400)).message, /30 derniers jours/);
+  await planner(`${T}/requests`, "POST", { ...retroBody(R, { retroReason: "Question" }), kind: "question", spaceId: undefined, slot: undefined, formula: undefined, guests: undefined, use: undefined }, 400);
+  const retro = await planner(`${T}/requests`, "POST", retroBody(R, { retroReason: "Oubli de saisie à l’accueil" }));
+  await db.update(S.supportThreads).set({ clientId: clientAUser.id }).where(eq(S.supportThreads.id, retro.threadId));
+  const retroFiche = await planner(`${T}/fiche/${retro.threadId}`);
+  assert.equal(retroFiche.dossier.rules.state, "checked", "Règles du créneau passé vérifiées pour la saisie rétroactive");
+  const balanceBefore = (await forfaitBalance(db, pack2.id))!.availableMinutes;
+  await desk(`${D}/${retro.threadId}`, "PATCH", { status: "confirmed" }, 403);
+  await planner(`${D}/${retro.threadId}`, "PATCH", { status: "confirmed", forfait: pack2.id });
+  assert.equal((await db.select().from(S.agendaOccupations).where(and(eq(S.agendaOccupations.threadId, retro.threadId), isNull(S.agendaOccupations.releasedAt)))).length, 1, "Occupation créée dans le passé");
+  assert.equal((await forfaitBalance(db, pack2.id))!.availableMinutes, balanceBefore - 60, "Forfait débité de 60 min");
+  await planner(`${D}/${retro.threadId}`, "PATCH", { status: "completed", reason: "Réalisée" });
+  const retroMails = await db.select().from(S.supportMail).where(and(eq(S.supportMail.threadId, retro.threadId), sql`${S.supportMail.kind} <> 'team'`));
+  assert.equal(retroMails.length, 0, "Aucun e-mail au client (confirmation, fin, invitation d’avis)");
+  assert.ok((await db.select().from(S.supportNotifications).where(and(eq(S.supportNotifications.threadId, retro.threadId), eq(S.supportNotifications.audience, "client")))).length >= 1, "Visible dans Mon compte");
+  const [retroEvent] = await db.select().from(S.agendaEvents).where(and(eq(S.agendaEvents.threadId, retro.threadId), eq(S.agendaEvents.to, "received")));
+  assert.equal((retroEvent.data as { retro?: string }).retro, "Oubli de saisie à l’accueil", "Motif tracé (interne)");
+  ok("Saisie rétroactive · direction et planning seulement (accueil 403), 30 derniers jours, location seulement, règles d’ouverture vérifiées, motif interne tracé ; confirmation avec forfait (60 min débitées), occupation passée créée ; aucun e-mail au client (confirmation, fin, avis), notification dans Mon compte ; sans saisie rétroactive, créneau passé toujours refusé");
   await writeFile(`${process.env.MAISON_FIXTURE_DIR ?? "/tmp"}/planning-results.txt`, results.join("\n") + "\n");
   console.log(results.join("\n"));
   console.log(`Planning vérifié : ${results.length} groupes de contrôles conformes.`);

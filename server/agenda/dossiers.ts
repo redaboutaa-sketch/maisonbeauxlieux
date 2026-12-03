@@ -39,13 +39,16 @@ export const decisionInput = z.object({
 }).strict().refine(data => data.status || data.fundingStatus);
 
 /** Validation humaine d'un créneau : note de rendez-vous (D1) ou dérogation (désactivée tant qu'elle n'est pas validée). */
-export type HumanCheck = { derogation?: string; appointment?: Appointment };
+export type HumanCheck = { derogation?: string; appointment?: Appointment; retro?: boolean };
+
+/** Dossier saisi après coup (suivi) : réservation passée enregistrée par la direction ou le responsable planning. */
+export const isRetro = (row: { form?: unknown } | null | undefined) => Boolean((row?.form as { retro?: unknown } | null | undefined)?.retro);
 
 /** État des règles pour un créneau, affiché à l'équipe avant une confirmation ou une proposition (aucune écriture). */
-export async function slotRules(store: Executor, spaceId: number, slot: Slot) {
+export async function slotRules(store: Executor, spaceId: number, slot: Slot, retro = false) {
   const { policy } = await roomConfiguration(store, spaceId);
   let open: string;
-  try { open = checkSchedule(policy, slot, new Date()); } catch (error) { open = error instanceof SupportError && /délai/.test(error.message) ? "lead" : error instanceof SupportError && /pas de/.test(error.message) ? "step" : "past"; }
+  try { open = checkSchedule(policy, slot, new Date(), retro); } catch (error) { open = error instanceof SupportError && /délai/.test(error.message) ? "lead" : error instanceof SupportError && /pas de/.test(error.message) ? "step" : "past"; }
   const gaps = scheduleGaps(policy);
   const state = gaps.length ? "incomplete" : open === "available" ? "checked" : open;
   return { state: state as "checked" | "incomplete" | "appointment" | "outside" | "lead" | "step" | "past" | "unknown",
@@ -59,7 +62,7 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
   if (policy?.capacity != null && input.guests > policy.capacity) {
     throw new SupportError(400, `Capacité dépassée : ${input.guests} personnes pour ${policy.capacity} au total dans cet espace (professionnel·le et intervenant·e·s compris).`);
   }
-  const open = checkSchedule(policy, slot, new Date());
+  const open = checkSchedule(policy, slot, new Date(), human.retro);
   const gaps = scheduleGaps(policy);
   // Dérogation aux règles : décision non validée, désactivée par défaut. Un motif seul ne suffit jamais.
   const derogation = committing && (human.derogation?.length ?? 0) >= 4 && (await readSettings(store)).rulesDerogation;
@@ -316,7 +319,10 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
         } else {
           const slot = next === "proposed" ? form.proposal && validSlot(form.proposal) : row.current;
           if (!slot) throw new SupportError(400, "Renseignez le début et la fin du créneau.");
-          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointment }).catch(error => {
+          // Saisie rétroactive : confirmation d'un créneau passé, réservée à la direction et au responsable planning.
+          const retro = next === "confirmed" && isRetro(row);
+          if (retro && !perms.retroactive) throw new SupportError(403, "Une réservation rétroactive est confirmée par le responsable planning ou la direction.");
+          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointment, retro }).catch(error => {
             if (next === "confirmed" && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
               throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
             }
@@ -375,7 +381,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           internalReason: form.internalReason || undefined, agreement, ...(outcome.released ? { released: outcome.released } : {}), ...(forfaitTrace ? { forfait: forfaitTrace } : {}) },
       }).returning();
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
-      if (next === "completed") await queueReviewInvitation(tx, row, now);
+      if (next === "completed" && !isRetro(row)) await queueReviewInvitation(tx, row, now);
       outcome = { ...outcome, event: event.id };
     }
     if (form.fundingStatus && form.fundingStatus !== row.fundingStatus) {

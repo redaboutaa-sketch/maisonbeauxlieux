@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { formulas } from "@shared/agenda";
+import { formulas, RETRO_DAYS } from "@shared/agenda";
 import { categories, categoryKeys } from "@shared/support";
 import type { Training } from "@shared/schema";
 import { trainingPriceOptions } from "@shared/training-pricing";
@@ -44,7 +44,7 @@ export function RequestsView({ rooms }: { rooms: { id: number; name: string }[] 
       <div><h1 className="pl-h1">Demandes</h1><p className="text-sm text-[color:var(--pl-muted)]">Locations, inscriptions, demandes de dates et questions sans date, avec leur conversation.</p></div>
       {overview.data?.permissions.createRequest && <button type="button" className="pl-btn pl-btn-primary" aria-pressed={creating} onClick={() => setCreating(!creating)}>Nouvelle demande (téléphone, accueil)</button>}
     </div>
-    {creating && <section className="pl-card p-4"><NewRequest rooms={rooms} done={(_m, id) => { setCreating(false); url.set({ fiche: `t:${id}` }); }} /></section>}
+    {creating && <section className="pl-card p-4"><NewRequest rooms={rooms} retro={Boolean(overview.data?.permissions.retroactive)} done={(_m, id) => { setCreating(false); url.set({ fiche: `t:${id}` }); }} /></section>}
     <div className="flex flex-wrap gap-1" role="group" aria-label="Files de travail">
       {views.filter(([k]) => k !== "unassigned" || overview.data?.permissions.allThreads !== false).map(([k, v]) =>
         <button key={k} type="button" className="pl-btn" aria-pressed={view === k} onClick={() => url.set({ filtre: k, page: null })}>{v}</button>)}
@@ -78,17 +78,18 @@ export function RequestsView({ rooms }: { rooms: { id: number; name: string }[] 
   </div>;
 }
 
-export function NewRequest({ rooms, done }: { rooms: { id: number; name: string }[]; done: (message: string, threadId: string) => void }) {
+export function NewRequest({ rooms, done, retro = false }: { rooms: { id: number; name: string }[]; done: (message: string, threadId: string) => void; retro?: boolean }) {
   const key = useRef(newKey());
   const trainings = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
   const [form, setForm] = useState({ kind: "rental", channel: "phone", firstName: "", lastName: "", email: "", phone: "", note: "",
-    spaceId: String(rooms[0]?.id ?? ""), start: "", end: "", formula: "hour", guests: "1", use: "", trainingId: "", variant: "", category: "autre" });
+    spaceId: String(rooms[0]?.id ?? ""), start: "", end: "", formula: "hour", guests: "1", use: "", trainingId: "", variant: "", category: "autre", past: false, retroReason: "" });
+  const past = retro && form.kind === "rental" && form.past;
   const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
   const training = trainings.data?.find(t => String(t.id) === form.trainingId);
   const save = useMutation({
     mutationFn: () => supportApi<{ reference: string; threadId: string }>(`${T}/requests`, "POST", {
       key: key.current, kind: form.kind, channel: form.channel, firstName: form.firstName, lastName: form.lastName, email: form.email, phone: form.phone || undefined, note: form.note,
-      ...(form.kind === "rental" && { spaceId: Number(form.spaceId), slot: { start: form.start, end: form.end }, formula: form.formula, guests: Number(form.guests), use: form.use }),
+      ...(form.kind === "rental" && { spaceId: Number(form.spaceId), slot: { start: form.start, end: form.end }, formula: form.formula, guests: Number(form.guests), use: form.use, ...(past && { retroReason: form.retroReason }) }),
       ...(form.kind === "interest" && { trainingId: Number(form.trainingId), variant: form.variant }),
       ...(form.kind === "question" && { category: form.category }),
     }),
@@ -113,6 +114,13 @@ export function NewRequest({ rooms, done }: { rooms: { id: number; name: string 
         {field("n-guests", "Personnes", <input id="n-guests" type="number" min={1} max={200} value={form.guests} onChange={e => set({ guests: e.target.value })} />)}
         {field("n-use", "Usage *", <input id="n-use" required minLength={3} value={form.use} onChange={e => set({ use: e.target.value })} />)}
       </>}
+      {retro && form.kind === "rental" && <label htmlFor="n-past" className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">
+        <input id="n-past" type="checkbox" checked={form.past} onChange={e => set({ past: e.target.checked })} data-testid="new-request-past" />
+        Réservation déjà réalisée (saisie rétroactive, {RETRO_DAYS} derniers jours)</label>}
+      {past && <div className="sm:col-span-2 lg:col-span-3">
+        {field("n-retro-reason", "Motif de la saisie rétroactive * (interne)", <input id="n-retro-reason" required minLength={4} maxLength={400} value={form.retroReason} onChange={e => set({ retroReason: e.target.value })} />)}
+        <p className="mt-1 text-xs text-[color:var(--pl-muted)]">Suivi interne : aucun e-mail n’est envoyé au client pour cette réservation, ni à sa confirmation ni ensuite. Elle reste visible dans son espace Mon compte. Un forfait peut être débité à la confirmation.</p>
+      </div>}
       {form.kind === "interest" && <>
         {field("n-training", "Formation *", <select id="n-training" required value={form.trainingId} onChange={e => set({ trainingId: e.target.value, variant: "" })}><option value="">Choisir</option>{(trainings.data ?? []).filter(t => t.isActive).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select>)}
         {training && field("n-variant", "Variante *", <select id="n-variant" required value={form.variant} onChange={e => set({ variant: e.target.value })}><option value="">Choisir</option>{trainingPriceOptions(training).map(o => <option key={o.label} value={o.label}>{o.label}</option>)}</select>)}
