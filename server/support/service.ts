@@ -77,6 +77,8 @@ export async function createSupportThread(tx: Tx, input: {
   message: string; context: SupportContext;
   /** Saisie par l'équipe (téléphone, accueil) : premier message en note interne, signé. */
   enteredBy?: number;
+  /** Saisie rétroactive (suivi interne) : aucun accusé de réception envoyé au client. */
+  silent?: boolean;
 }) {
   const [thread] = await tx.insert(supportThreads).values({
     id: randomUUID(), submissionKey: input.key, submissionHash: input.fingerprint,
@@ -97,7 +99,7 @@ export async function createSupportThread(tx: Tx, input: {
   await tx.insert(supportHistory).values({ threadId: thread.id, action: "created", toValue: "new", actorId: input.enteredBy ?? null });
   await notifyTeam(tx, thread, "created", `new:${thread.id}`);
   await queueSupportMail(tx, thread.id, "team", `team:new:${thread.id}`);
-  await issueClaim(tx, thread.id, "receipt");
+  if (!input.silent) await issueClaim(tx, thread.id, "receipt");
   return { thread, created: true };
 }
 

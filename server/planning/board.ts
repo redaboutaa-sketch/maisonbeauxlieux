@@ -292,7 +292,7 @@ export async function fiche(actor: Actor, threadId: string) {
   const alerts = await db.select().from(planningAlerts).where(and(eq(planningAlerts.threadId, threadId), isNull(planningAlerts.resolvedAt)));
   const proposal = d?.proposal as (Slot & { spaceId?: number }) | null | undefined;
   const deadlines = d && proposal ? await activeDeadlines(db, threadId, d.status === "confirmed") : null;
-  const rules = d?.kind === "rental" && d.current && d.spaceId && ["received", "review"].includes(d.status) ? await slotRules(db, d.spaceId, d.current) : null;
+  const rules = d?.kind === "rental" && d.current && d.spaceId && ["received", "review"].includes(d.status) ? await slotRules(db, d.spaceId, d.current, Boolean((d.form as { retro?: unknown } | null)?.retro)) : null;
   // Forfait : réservation rattachée (consommation) et forfaits du client proposables à la confirmation (planning, direction).
   const isLead = perms.role === "direction" || perms.role === "planning";
   const [use] = d?.kind === "rental" ? await db.select().from(creditUses).where(eq(creditUses.threadId, threadId)) : [];

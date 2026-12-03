@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { agendaEvents, agendaOccupations, agendaPolicies, agendaSessions, bookings, forfaitSlots, spaces, supportThreads, trainings } from "@shared/schema";
-import { margins as marginsOf, parseParis, parisLocal, type Schedule, type Slot, type SlotInput } from "@shared/agenda";
+import { margins as marginsOf, parseParis, parisLocal, RETRO_DAYS, type Schedule, type Slot, type SlotInput } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, type Tx } from "../support/service";
 
@@ -94,13 +94,16 @@ const hm = (total: number) => `${String(Math.floor(total / 60)).padStart(2, "0")
  * Occupation technique comprise : préparation avant et nettoyage après doivent tenir dans une plage validée
  * (09:00–20:00 avec 15/15 min ⇒ créneau client 09:15–19:45). Débuts alignés sur le pas configuré.
  */
-export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date) {
+export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date, retro = false) {
   const { start, end } = slotDates(slot);
   const startLocal = parisLocal(start);
   const endLocal = parisLocal(end);
-  if (start <= now) throw new SupportError(400, "La date de début doit être future.");
+  // Saisie rétroactive (direction, planning) : créneau passé accepté dans la limite de RETRO_DAYS ; les autres règles s'appliquent.
+  const past = retro && start <= now;
+  if (past && start.getTime() < now.getTime() - RETRO_DAYS * 86_400_000) throw new SupportError(400, `Saisie rétroactive limitée aux ${RETRO_DAYS} derniers jours.`);
+  if (!past && start <= now) throw new SupportError(400, "La date de début doit être future.");
   // Délai minimum non renseigné : aucun contrôle automatique, mais la disponibilité reste « à confirmer » (voir scheduleGaps).
-  if (policy?.lead != null && start.getTime() < now.getTime() + policy.lead * 60_000) {
+  if (!past && policy?.lead != null && start.getTime() < now.getTime() + policy.lead * 60_000) {
     throw new SupportError(409, `Le délai minimum de réservation n’est pas respecté (${policy.lead / 60 >= 1 && policy.lead % 60 === 0 ? `${policy.lead / 60} h` : `${policy.lead} min`} avant le début).`);
   }
   if (policy?.startStep && minutesOf(startLocal.slice(11)) % policy.startStep !== 0) {
