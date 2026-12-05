@@ -60,7 +60,7 @@ export function registerAgendaRoutes(app: Express, ticket = issueConversion) {
   }));
   app.post("/api/agenda/training", api(async req => {
     const input = trainingForm.parse(req.body);
-    const receipt = await submitAgenda("training", input, req.ip ?? "unknown");
+    const { threadId: _thread, ...receipt } = await submitAgenda("training", input, req.ip ?? "unknown");
     return { ...receipt, audienceTicket: receipt.created ? ticket(req, {
       name: input.sessionId ? "submit_training_application" : "submit_training_date_interest",
       trainingId: input.trainingId, sessionId: input.sessionId ?? undefined,
@@ -68,7 +68,7 @@ export function registerAgendaRoutes(app: Express, ticket = issueConversion) {
   }));
   app.post("/api/agenda/rental", api(async req => {
     const input = rentalForm.parse(req.body);
-    const receipt = await submitAgenda("rental", input, req.ip ?? "unknown");
+    const { threadId: _thread, ...receipt } = await submitAgenda("rental", input, req.ip ?? "unknown");
     return { ...receipt, audienceTicket: receipt.created ? ticket(req, { name: "submit_space_request", spaceId: input.spaceId }) : undefined };
   }));
   app.get("/api/agenda/my/:threadId", api(async req => dossierDetail(uuid.parse(req.params.threadId), await actor(req, "client"))));

@@ -1,0 +1,65 @@
+# Prévisualisation de l'application coworking — ENTIÈREMENT ISOLÉE de la production et de la préproduction :
+# base PostgreSQL propre (données fictives uniquement), aucun e-mail (SUPPORT_MAIL_MODE=disabled), pages non indexées,
+# accès protégé par le mot de passe de la préproduction (MBL_PREPROD_BASICAUTH de compose.env, jamais affiché).
+#   APP_TAG=<image> docker compose -f deploy/coworking-preview/compose.yml --env-file /opt/maisonbeauxlieux/env/compose.env up -d
+# Hôtes sslip.io (aucune modification DNS) :
+#   application : https://mbl-app-preview.76-13-44-177.sslip.io/
+#   site + administration de la même base fictive : https://mbl-site-preview.76-13-44-177.sslip.io/admin
+name: mbl-coworking-preview
+
+networks:
+  previewdb:
+    internal: true
+  traefik-public:
+    external: true
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mbl-coworking-preview-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: maison_fixture
+      POSTGRES_DB: maison_support_fixture
+      POSTGRES_HOST_AUTH_METHOD: trust        # réseau interne dédié, non publié ; données fictives seulement
+    volumes:
+      - previewdata:/var/lib/postgresql/data
+    networks: [previewdb]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maison_fixture -d maison_support_fixture"]
+      interval: 10s
+      retries: 10
+
+  app:
+    image: maisonbeauxlieux:${APP_TAG:?APP_TAG requis}
+    container_name: mbl-coworking-preview-app
+    restart: unless-stopped
+    env_file:
+      - path: /opt/maisonbeauxlieux/env/coworking-preview.env   # SESSION_SECRET propre à la prévisualisation (600, hors Git)
+    environment:
+      DATABASE_URL: postgresql://maison_fixture@mbl-coworking-preview-db:5432/maison_support_fixture
+      NODE_ENV: production
+      SUPPORT_MAIL_MODE: disabled
+      REVIEW_INVITES_MODE: disabled
+      SMTP_HOST: ""
+      COWORKING_APP_HOSTS: mbl-app-preview.76-13-44-177.sslip.io
+      PUBLIC_APP_ORIGIN: https://mbl-site-preview.76-13-44-177.sslip.io
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [previewdb, traefik-public]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.mbl-cw-preview.entrypoints=websecure
+      - traefik.http.routers.mbl-cw-preview.rule=Host(`mbl-app-preview.76-13-44-177.sslip.io`) || Host(`mbl-site-preview.76-13-44-177.sslip.io`)
+      - traefik.http.routers.mbl-cw-preview.tls.certresolver=letsencrypt
+      - traefik.http.routers.mbl-cw-preview.middlewares=mbl-cw-preview-headers,mbl-cw-preview-auth
+      - traefik.http.routers.mbl-cw-preview.service=mbl-cw-preview
+      - traefik.http.services.mbl-cw-preview.loadbalancer.server.port=5000
+      - traefik.http.middlewares.mbl-cw-preview-auth.basicauth.users=${MBL_PREPROD_BASICAUTH:?}
+      - traefik.http.middlewares.mbl-cw-preview-auth.basicauth.realm=Previsualisation Maison Beauxlieux
+      - traefik.http.middlewares.mbl-cw-preview-auth.basicauth.removeheader=true
+      - traefik.http.middlewares.mbl-cw-preview-headers.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow
+
+volumes:
+  previewdata:

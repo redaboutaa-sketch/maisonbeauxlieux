@@ -1,0 +1,195 @@
+// Application coworking (web, PWA, Capacitor) · API commune. Aucune seconde base : demandes = agenda_dossiers/support_threads,
+// disponibilités = mêmes règles que le dépôt et la confirmation (server/agenda), forfaits = solde unique (server/planning/balance).
+import type { Express, Request, RequestHandler } from "express";
+import { createHash } from "node:crypto";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { agendaDossiers, agendaPolicies, bookings, coworkingFavorites, creditUses, FORFAIT_TYPES, spaces, supportNotifications, supportThreads, users } from "@shared/schema";
+import { agendaId, formulas, rentalForm, scheduleGaps, shortSpaceName } from "@shared/agenda";
+import { appRequestInput, availabilityQuery, COWORKING_API_VERSION, deletionRequestInput, type AppReservation } from "@shared/coworking";
+import { contentValue, spaceImage } from "@shared/seo";
+import { storage } from "../storage";
+import { db } from "../db";
+import { dossierDetail, submitAgenda } from "../agenda/dossiers";
+import { createSupportThread, getActor, limit, SupportError } from "../support/service";
+import { forfaitBalances } from "../planning/balance";
+import { searchAvailability } from "./availability";
+
+const uuid = z.string().uuid();
+const spaceParam = z.coerce.number().pipe(agendaId);
+
+function api(run: (req: Request) => Promise<unknown>, cache: "public" | "private" = "private"): RequestHandler {
+  return async (req, res) => {
+    res.set(cache === "public" ? { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" }
+      : { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
+    res.set("X-Coworking-Api", String(COWORKING_API_VERSION));
+    try {
+      // Même protection que le reste du site : JSON + en-tête X-Site-Request sur toute écriture (CSRF), cookie SameSite=Lax.
+      if (req.method !== "GET" && (!req.is("application/json") || req.get("x-site-request") !== "1")) {
+        throw new SupportError(403, "Action refusée. Actualisez la page et réessayez.");
+      }
+      res.json(await run(req));
+    } catch (error) {
+      if (error instanceof SupportError) res.status(error.status).json({ message: error.message });
+      else if (error instanceof z.ZodError) res.status(400).json({ message: "Vérifiez les informations saisies." });
+      else { console.error("Coworking : opération indisponible"); res.status(503).json({ message: "Service momentanément indisponible. Réessayez dans quelques instants." }); }
+    }
+  };
+}
+
+async function account(req: Request) {
+  if (!req.session.userId) throw new SupportError(401, "Connectez-vous pour continuer.");
+  const [user] = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email, phone: users.phone })
+    .from(users).where(eq(users.id, req.session.userId));
+  if (!user) throw new SupportError(401, "Session expirée. Connectez-vous de nouveau.");
+  return user;
+}
+
+export async function catalog() {
+  const rows = await db.select({ room: spaces, policy: agendaPolicies.data }).from(spaces)
+    .leftJoin(agendaPolicies, eq(agendaPolicies.spaceId, spaces.id)).where(eq(spaces.isActive, true)).orderBy(spaces.id);
+  return rows.map(({ room, policy }) => {
+    const complete = Boolean(policy) && scheduleGaps(policy).length === 0;
+    const price = (formula: keyof typeof formulas) => formula === "half_day" ? room.halfDayPrice : formula === "full_day" ? room.dayPrice
+      : policy?.hourlyOffer ? room.hourlyPrice : null;
+    return {
+      id: room.id, slug: room.slug, name: shortSpaceName(room.name), description: room.description, surface: room.surface,
+      equipment: room.equipment, uses: room.usageTypes, image: spaceImage(room),
+      // Formats publiés : règles de l'espace (durées) et prix catalogue ; « à l'heure » sans prix tant qu'aucune offre horaire n'est publiée.
+      formats: (policy?.rates ?? []).map(rate => ({ formula: rate.formula, label: formulas[rate.formula], min: rate.min, max: rate.max, step: rate.step ?? null, price: price(rate.formula) })),
+      forfaits: [[10, room.price10h], [30, room.price30h], [60, room.price60h], [90, room.price90h]].filter(([, p]) => p != null).map(([hours, p]) => ({ hours: hours as number, price: p as string })),
+      rulesComplete: complete, startStep: policy?.startStep ?? null, appointmentDays: policy?.appointmentDays ?? [],
+      openings: policy?.openings ?? [], margins: { before: policy?.before ?? null, after: policy?.after ?? null }, leadMinutes: policy?.lead ?? null,
+      capacity: policy?.capacity ?? null,
+    };
+  });
+}
+
+export async function ownReservations(userId: number): Promise<AppReservation[]> {
+  const rows = await db.select({ d: agendaDossiers, t: supportThreads, space: spaces.name,
+    unread: sql<number>`(select count(*)::int from ${supportNotifications} n where n.thread_id = ${supportThreads.id} and n.audience = 'client' and n.read_at is null)` })
+    .from(agendaDossiers).innerJoin(supportThreads, eq(supportThreads.id, agendaDossiers.threadId)).leftJoin(spaces, eq(spaces.id, agendaDossiers.spaceId))
+    .where(and(eq(supportThreads.clientId, userId), eq(agendaDossiers.kind, "rental"))).orderBy(desc(agendaDossiers.updatedAt)).limit(200);
+  return rows.map(({ d, t, space, unread }) => ({
+    threadId: d.threadId, reference: t.reference, status: d.status, spaceId: d.spaceId, spaceName: space ? shortSpaceName(space) : d.snapshot?.title ?? null,
+    formula: (d.form?.formula as string) ?? null, slot: d.current ?? null, price: d.validatedPrice ?? d.snapshot?.price ?? null,
+    proposal: d.status === "proposed" || d.status === "confirmed" ? d.proposal ?? null : null, createdAt: t.createdAt.toISOString(), updatedAt: d.updatedAt.toISOString(), unread,
+  }));
+}
+
+const icsText = (value: string) => value.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const icsDate = (iso: string) => iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+export function registerCoworkingRoutes(app: Express) {
+  const base = "/api/coworking";
+  app.get(`${base}/meta`, api(async () => {
+    const data = { content: await storage.getSiteContent() };
+    return { version: COWORKING_API_VERSION, minClientVersion: 1,
+      // Réservation immédiate : non activée (validation par l'équipe en V1). Paiement en ligne : hors périmètre.
+      instantBooking: false, onlinePayment: false, timezone: "Europe/Paris",
+      contact: { address: contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville"),
+        phone: contentValue(data, "contact", "phone", "03.20.16.09.15"), email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com") } };
+  }, "public"));
+  app.get(`${base}/catalog`, api(async () => catalog(), "public"));
+  app.get(`${base}/availability`, api(async req => {
+    await limit(db, "coworking-availability", req.ip ?? "unknown", 240, 15 * 60_000);
+    return { results: await searchAvailability(db, availabilityQuery.parse(req.query)), checkedAt: new Date().toISOString() };
+  }));
+  app.get(`${base}/me`, api(async req => {
+    if (!req.session.userId) return { user: null };
+    const user = await account(req).catch(() => null);
+    return { user: user && { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, hasPhone: Boolean(user.phone) } };
+  }));
+
+  app.post(`${base}/requests`, api(async req => {
+    const user = await account(req);
+    const input = appRequestInput.parse(req.body);
+    const phone = user.phone?.trim() || input.phone;
+    if (!phone) throw new SupportError(400, "Indiquez un numéro de téléphone pour que l’équipe puisse vous joindre.");
+    // Identité reprise du compte (jamais saisie librement) ; mêmes contrôles que le formulaire du site (rentalForm + submitAgenda).
+    const form = rentalForm.parse({ key: input.key, firstName: user.firstName.padEnd(2, "."), lastName: user.lastName.padEnd(2, "."), email: user.email, phone,
+      spaceId: input.spaceId, slot: input.slot, formula: input.formula, guests: input.guests, use: input.use, needs: input.needs || undefined,
+      message: input.forfait ? "Demande envoyée depuis l’application. Souhaite régler avec son forfait d’heures." : undefined, quote: input.quote });
+    const receipt = await submitAgenda("rental", form, req.ip ?? "unknown", { clientId: user.id, channel: "app", extra: { forfaitWish: input.forfait ? 1 : null } });
+    return { reference: receipt.reference, threadId: receipt.threadId, created: receipt.created, emailEnabled: receipt.emailEnabled, status: "received" };
+  }));
+  app.get(`${base}/reservations`, api(async req => ({ rows: await ownReservations((await account(req)).id) })));
+  app.get(`${base}/reservations/:id`, api(async req => {
+    const user = await account(req);
+    const detail = await dossierDetail(uuid.parse(req.params.id), { id: user.id, mode: "client" });
+    if (detail.kind !== "rental") throw new SupportError(404, "Réservation introuvable.");
+    const [space] = detail.spaceId ? await db.select({ room: spaces }).from(spaces).where(eq(spaces.id, detail.spaceId)) : [];
+    return { ...detail, space: space && { id: space.room.id, slug: space.room.slug, name: shortSpaceName(space.room.name), image: spaceImage(space.room), active: space.room.isActive } };
+  }));
+  app.get(`${base}/reservations/:id/calendar.ics`, async (req, res) => {
+    res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
+    try {
+      const user = await account(req);
+      const id = uuid.parse(req.params.id);
+      const detail = await dossierDetail(id, { id: user.id, mode: "client" });
+      if (detail.kind !== "rental" || detail.status !== "confirmed" || !detail.current) throw new SupportError(409, "Seule une réservation confirmée peut être ajoutée à l’agenda.");
+      const title = `Maison Beauxlieux · ${detail.snapshot?.title ?? "Location d’espace"}`;
+      const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Maison Beauxlieux//Coworking//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
+        // Identifiant stable : un nouvel ajout met à jour le même événement dans les agendas qui le gèrent (ajout ponctuel, pas de synchronisation).
+        `UID:${id}@maisonbeauxlieux.com`, `DTSTAMP:${icsDate(new Date().toISOString())}`, `SEQUENCE:${Math.floor(Date.parse(detail.updatedAt as unknown as string) / 1000) || 0}`,
+        `DTSTART:${icsDate(detail.current.start)}`, `DTEND:${icsDate(detail.current.end)}`, `SUMMARY:${icsText(title)}`,
+        `LOCATION:${icsText("Maison Beauxlieux, 21 Bis Rue de Faches, 59175 Vendeville")}`, `DESCRIPTION:${icsText(`Référence ${detail.reference}`)}`,
+        "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+      res.type("text/calendar; charset=utf-8").set("Content-Disposition", `attachment; filename="reservation-${detail.reference}.ics"`).send(body);
+    } catch (error) {
+      if (error instanceof SupportError) res.status(error.status).json({ message: error.message });
+      else if (error instanceof z.ZodError) res.status(404).json({ message: "Réservation introuvable." });
+      else res.status(503).json({ message: "Service momentanément indisponible." });
+    }
+  });
+
+  app.get(`${base}/favorites`, api(async req => {
+    const user = await account(req);
+    return { ids: (await db.select({ id: coworkingFavorites.spaceId }).from(coworkingFavorites).where(eq(coworkingFavorites.userId, user.id))).map(r => r.id) };
+  }));
+  app.put(`${base}/favorites/:space`, api(async req => {
+    const user = await account(req);
+    const id = spaceParam.parse(req.params.space);
+    const [room] = await db.select({ id: spaces.id }).from(spaces).where(and(eq(spaces.id, id), eq(spaces.isActive, true)));
+    if (!room) throw new SupportError(404, "Espace introuvable.");
+    await limit(db, "coworking-favorite", String(user.id), 120, 15 * 60_000);
+    await db.insert(coworkingFavorites).values({ userId: user.id, spaceId: id }).onConflictDoNothing();
+    return { ok: true };
+  }));
+  app.delete(`${base}/favorites/:space`, api(async req => {
+    const user = await account(req);
+    await db.delete(coworkingFavorites).where(and(eq(coworkingFavorites.userId, user.id), eq(coworkingFavorites.spaceId, spaceParam.parse(req.params.space))));
+    return { ok: true };
+  }));
+
+  app.get(`${base}/forfaits`, api(async req => {
+    const user = await account(req);
+    const owned = await db.select({ id: bookings.id, spaceId: bookings.spaceId, createdAt: bookings.createdAt, space: spaces.name }).from(bookings)
+      .leftJoin(spaces, eq(spaces.id, bookings.spaceId))
+      .where(and(eq(bookings.userId, user.id), inArray(bookings.bookingType, [...FORFAIT_TYPES]))).orderBy(desc(bookings.createdAt));
+    const balances = await forfaitBalances(db, owned.map(o => o.id));
+    const uses = owned.length ? await db.select({ bookingId: creditUses.bookingId, threadId: creditUses.threadId, minutes: creditUses.minutes, startsAt: creditUses.startsAt, status: creditUses.status, space: spaces.name })
+      .from(creditUses).leftJoin(spaces, eq(spaces.id, creditUses.spaceId)).where(inArray(creditUses.bookingId, owned.map(o => o.id))).orderBy(desc(creditUses.startsAt)) : [];
+    return { rows: owned.flatMap(o => {
+      const b = balances.get(o.id);
+      if (!b) return [];
+      return [{ id: o.id, type: b.type, hours: b.totalMinutes / 60, space: o.space ? shortSpaceName(o.space) : null, spaceId: o.spaceId,
+        active: b.active, totalMinutes: b.totalMinutes, usedMinutes: b.usedMinutes, remainingMinutes: b.remainingMinutes, availableMinutes: b.availableMinutes,
+        validity: b.validity, uses: uses.filter(u => u.bookingId === o.id).map(u => ({ threadId: u.threadId, minutes: u.minutes, startsAt: u.startsAt.toISOString(), status: u.status, space: u.space ? shortSpaceName(u.space) : null })) }];
+    }) };
+  }));
+
+  app.post(`${base}/account/deletion-request`, api(async req => {
+    const user = await account(req);
+    const input = deletionRequestInput.parse(req.body);
+    await limit(db, "coworking-deletion", String(user.id), 3, 24 * 3600_000);
+    // Demande traitée par l'équipe (aucun effacement automatique : réservations, factures et traces légales peuvent devoir être conservées).
+    const result = await db.transaction(async tx => createSupportThread(tx, {
+      key: input.key, fingerprint: createHash("sha256").update(JSON.stringify(["deletion", user.id])).digest("hex"), kind: "question", category: "autre",
+      subject: "Demande de suppression de compte", name: `${user.firstName} ${user.lastName}`, email: user.email, phone: user.phone,
+      message: `Demande de suppression du compte envoyée depuis l’application.${input.reason ? `\n\nPrécision : ${input.reason}` : ""}`,
+      context: { label: "Compte client" }, clientId: user.id,
+    }));
+    return { reference: result.thread.reference, created: result.created };
+  }));
+}

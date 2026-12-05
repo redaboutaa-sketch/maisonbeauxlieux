@@ -223,3 +223,4 @@ export * from "./agenda-db";
 export * from "./review-db";
 export * from "./planning-db";
 export * from "./credit-db";
+export * from "./coworking-db";

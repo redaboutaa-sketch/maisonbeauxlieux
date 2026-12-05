@@ -79,12 +79,14 @@ export async function createSupportThread(tx: Tx, input: {
   enteredBy?: number;
   /** Saisie rétroactive (suivi interne) : aucun accusé de réception envoyé au client. */
   silent?: boolean;
+  /** Demande déposée par un compte connecté (application coworking) : rattachée à ce compte dès sa création. */
+  clientId?: number;
 }) {
   const [thread] = await tx.insert(supportThreads).values({
     id: randomUUID(), submissionKey: input.key, submissionHash: input.fingerprint,
     reference: `MB-${randomBytes(8).toString("hex").toUpperCase()}`,
     kind: input.kind, category: input.category, subject: input.subject,
-    name: input.name, email: input.email, phone: input.phone,
+    name: input.name, email: input.email, phone: input.phone, clientId: input.clientId ?? null,
     spaceId: input.context.spaceId, trainingId: input.context.trainingId, sessionId: input.context.sessionId, contextLabel: input.context.label,
   }).onConflictDoNothing({ target: supportThreads.submissionKey }).returning();
   if (!thread) {

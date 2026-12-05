@@ -40,6 +40,7 @@ npm run db:agenda
 npm run db:review
 npm run db:planning
 npm run db:credit
+npm run db:coworking
 if [[ "${1:-}" == "--planning-demo" ]]; then
   # Aperçu de démonstration isolé : jeu synthétique puis serveur local, pour les tests navigateur.
   PLANNING_DEMO_TARGET=fixture ./node_modules/.bin/tsx script/seed-planning-demo.ts > "${3:?Indiquer le fichier de sortie du jeu de démonstration}"
@@ -57,6 +58,9 @@ elif [[ "${1:-}" == "--agenda" ]]; then
 elif [[ "${1:-}" == "--reviews" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-reviews.ts
+elif [[ "${1:-}" == "--coworking" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-coworking.ts "$@"
 elif [[ "${1:-}" == "--indicators" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-indicators.ts "$@"

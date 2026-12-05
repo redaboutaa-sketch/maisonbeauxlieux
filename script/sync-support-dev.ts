@@ -6,6 +6,7 @@ import * as agenda from "../shared/agenda-db";
 import * as review from "../shared/review-db";
 import * as planning from "../shared/planning-db";
 import * as credit from "../shared/credit-db";
+import * as coworking from "../shared/coworking-db";
 
 if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production" || !process.env.DATABASE_URL) {
   throw new Error("La mise à jour du schéma est réservée à la base de développement.");
@@ -17,10 +18,11 @@ const modules = {
   support: { tables: support, file: "support/0000_support_inbox.sql" },
   planning: { tables: planning, file: "planning/0000_planning_accueil.sql" },
   credit: { tables: credit, file: "credit/0000_forfait_credit.sql" },
+  coworking: { tables: coworking, file: "coworking/0000_coworking_favorites.sql" },
 };
 const module = process.argv[2] ?? "support";
 const addColumn = /^ALTER TABLE "([a-z_]+)" ADD COLUMN "([a-z_]+)" [a-z ]+;?$/;
-if (module !== "agenda" && module !== "review" && module !== "support" && module !== "planning" && module !== "credit") throw new Error("Module inconnu.");
+if (module !== "agenda" && module !== "review" && module !== "support" && module !== "planning" && module !== "credit" && module !== "coworking") throw new Error("Module inconnu.");
 try {
   const config = modules[module];
   const migration = await readFile(new URL(`../migrations/${config.file}`, import.meta.url), "utf8");

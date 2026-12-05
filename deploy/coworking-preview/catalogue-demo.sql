@@ -1,0 +1,8 @@
+-- Catalogue de démonstration de la prévisualisation : équipements, usages et surfaces publiés sur le site (données publiques), espaces fictifs demo-planning-*.
+update spaces set name = regexp_replace(name, ' \(.*\)$', ''), description = 'Cabine lumineuse et apaisante, idéale pour les soins du visage et du corps. Données de démonstration.' where slug like 'demo-planning-%' and slug <> 'demo-planning-salle-c';
+update spaces set surface=13, equipment=array['Point d''eau','Connexion WiFi haut débit','Fauteuils confortables','Environnement propre et entretenu'], usage_types=array['Soins visages','Soins corps'] where slug='demo-planning-salle-b';
+update spaces set surface=15, equipment=array['Point d''eau','Connexion WiFi haut débit','Fauteuils ergonomiques','Accès kitchenette partagée'], usage_types=array['Soins du corps','Soins du visage'] where slug='demo-planning-salle-a';
+update spaces set surface=11, equipment=array['Point d''eau','Connexion WiFi haut débit','Fauteuils confortables'], usage_types=array['Madérothérapie','Modelages'] where slug='demo-planning-salle-d';
+update spaces set surface=16, equipment=array['Head Spa','Point d''eau','Connexion WiFi haut débit','Fauteuils premium'], usage_types=array['Soins capillaires'] where slug='demo-planning-salle-e';
+update spaces set surface=18, equipment=array['Postes de travail onglerie','Connexion WiFi haut débit','Fauteuils premium'], usage_types=array['Onglerie'] where slug='demo-planning-salle-f';
+update spaces set surface=23, equipment=array['Point d''eau','Connexion WiFi haut débit','Fauteuils premium','Accès kitchenette partagée'], usage_types=array['Extensions de cils','Brow lift'] where slug='demo-planning-salle-g';
