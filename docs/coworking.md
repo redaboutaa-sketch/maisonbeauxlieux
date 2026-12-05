@@ -28,7 +28,7 @@ Admin       ─┘    (mêmes règles : assessRental, checkSchedule, findConflic
   - `COWORKING_APP_PATH=enabled` : prévisualisation sous `/app` (environnement protégé uniquement).
   - Sans ces variables : aucun changement pour le site.
 - **Même origine** pour le web (pas de CORS, pas de sous-domaine `api.`). Cookie de session propre à chaque hôte (pas de cookie de domaine partagé avec l’administration). Même compte que le site.
-- **Natif** : bundle local (Capacitor 9.1, `webDir` = `dist/coworking`), requêtes natives `CapacitorHttp` vers `https://app.maisonbeauxlieux.com` (cookie de session httpOnly dans le stockage natif, aucun secret dans le bundle), **pas de `server.url`**.
+- **Natif** : bundle local (Capacitor 9.1, `webDir` = `dist/coworking`), requêtes natives `CapacitorHttp` vers `https://app.maisonbeauxlieux.com` (cookie de session httpOnly dans le stockage natif, aucun secret dans le bundle), **pas de `server.url`**. Les origines des applications installées (`https://localhost` Android, `capacitor://localhost` iOS, réglables par `COWORKING_NATIVE_ORIGINS`) sont acceptées pour les écritures **uniquement sur l’hôte de l’application** ; le site et l’administration gardent leur contrôle d’origine strict.
 - **Aucune seconde base**, aucune synchronisation périodique, aucune administration parallèle.
 
 ## 3. API ajoutée (`/api/coworking`, contrat v1, en-tête `X-Coworking-Api: 1`)
@@ -140,7 +140,7 @@ npx cap open ios       # macOS + Xcode : Product > Archive (compte Apple Develop
 ```
 
 État réel :
-- **Android : compilé** le 05/12/2026 (APK de test signé avec une clé de débogage, `com.maisonbeauxlieux.coworking`, SDK 37, permission Internet seule), via `script/coworking-android-build.sh` dans un conteneur jetable (licence du SDK Android acceptée sur accord de la direction). **Non testé** sur émulateur ni appareil. Version Play Store : à signer avec la clé de publication de la Maison (Android Studio ou `bundleRelease`).
+- **Android : compilé** le 05/12/2026 (version a08ba82 ; bundle vérifié par `script/browser-coworking-native.mjs`, 8 contrôles) (APK de test signé avec une clé de débogage, `com.maisonbeauxlieux.coworking`, SDK 37, permission Internet seule), via `script/coworking-android-build.sh` dans un conteneur jetable (licence du SDK Android acceptée sur accord de la direction). **Non testé** sur émulateur ni appareil. Version Play Store : à signer avec la clé de publication de la Maison (Android Studio ou `bundleRelease`).
 - **iOS : non compilé** (pas de macOS/Xcode). **Non testés** sur simulateur ni sur appareil. Le natif ne fonctionnera qu’une fois `app.maisonbeauxlieux.com` publié.
 
 À préparer pour les stores (aucune soumission ni compte créé) :

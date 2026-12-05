@@ -7,6 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const hosts = () => (process.env.COWORKING_APP_HOSTS ?? "").split(",").map(h => h.trim().toLowerCase()).filter(Boolean);
+/** Origines des applications natives (Capacitor : iOS capacitor://localhost, Android https://localhost). */
+export const nativeOrigins = () => (process.env.COWORKING_NATIVE_ORIGINS ?? "capacitor://localhost,https://localhost").split(",").map(o => o.trim()).filter(Boolean);
 export const isAppHost = (req: Request) => hosts().includes((req.hostname ?? "").toLowerCase());
 const pathMode = () => process.env.COWORKING_APP_PATH === "enabled";
 // Ressources du site vitrine également servies sur l'hôte de l'application (photos des espaces, icônes).
