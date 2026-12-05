@@ -5,11 +5,12 @@ import { ApiError, asset, type Space } from "./api";
 import { euro, formulaNames, unitNames, useFavorites, useMe, useOnline } from "./lib";
 import { optimizedImageSource } from "@shared/images";
 
+/** Logo intégré au bundle (web et natif) : toujours local, jamais chargé depuis le serveur. */
 export const LOGO = "/coworking-assets/logo-maison-beauxlieux.png";
 export const icon = { size: 22, strokeWidth: 1.5 } as const;
 
 export function Logo({ height = 64 }: { height?: number }) {
-  return <img src={asset(LOGO)} alt="Maison Beauxlieux" style={{ height, width: "auto" }} />;
+  return <img src={LOGO} alt="Maison Beauxlieux" style={{ height, width: "auto" }} />;
 }
 export const photo = (space: Pick<Space, "image">) => asset(optimizedImageSource(space.image));
 

@@ -10,7 +10,7 @@ export function Welcome() {
   return <main className="welcome" id="contenu">
     <div className="photo">
       <img src={asset("/images/section-cabin.webp")} alt="Cabine de soin lumineuse de la Maison Beauxlieux" />
-      <div className="logo-wrap"><img src={asset(LOGO)} alt="Maison Beauxlieux" /></div>
+      <div className="logo-wrap"><img src={LOGO} alt="Maison Beauxlieux" /></div>
     </div>
     <div className="content">
       <h1 className="tagline">Réservez votre espace beauté, quand vous en avez besoin.</h1>
