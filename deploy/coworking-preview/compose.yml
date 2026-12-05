@@ -1,10 +1,9 @@
 # Prévisualisation de l'application coworking — ENTIÈREMENT ISOLÉE de la production et de la préproduction :
 # base PostgreSQL propre (données fictives uniquement), aucun e-mail (SUPPORT_MAIL_MODE=disabled), pages non indexées,
 # accès protégé par le mot de passe de la préproduction (MBL_PREPROD_BASICAUTH de compose.env, jamais affiché).
-#   APP_TAG=<image> docker compose -f deploy/coworking-preview/compose.yml --env-file /opt/maisonbeauxlieux/env/compose.env up -d
-# Hôtes sslip.io (aucune modification DNS) :
-#   application : https://mbl-app-preview.76-13-44-177.sslip.io/
-#   site + administration de la même base fictive : https://mbl-site-preview.76-13-44-177.sslip.io/admin
+#   APP_TAG=<image> docker compose -f deploy/coworking-preview/compose.yml --env-file /opt/maisonbeauxlieux/env/compose.env \
+#     --env-file /opt/maisonbeauxlieux/env/coworking-preview-hosts.env up -d
+# Hôtes (hors Git, comme MBL_PREPROD_HOST) : MBL_CW_APP_HOST (application), MBL_CW_SITE_HOST (site + administration de la même base fictive).
 name: mbl-coworking-preview
 
 networks:
@@ -42,8 +41,8 @@ services:
       SUPPORT_MAIL_MODE: disabled
       REVIEW_INVITES_MODE: disabled
       SMTP_HOST: ""
-      COWORKING_APP_HOSTS: mbl-app-preview.76-13-44-177.sslip.io
-      PUBLIC_APP_ORIGIN: https://mbl-site-preview.76-13-44-177.sslip.io
+      COWORKING_APP_HOSTS: ${MBL_CW_APP_HOST:?}
+      PUBLIC_APP_ORIGIN: https://${MBL_CW_SITE_HOST:?}
     depends_on:
       db: { condition: service_healthy }
     networks: [previewdb, traefik-public]
@@ -51,7 +50,7 @@ services:
       - traefik.enable=true
       - traefik.docker.network=traefik-public
       - traefik.http.routers.mbl-cw-preview.entrypoints=websecure
-      - traefik.http.routers.mbl-cw-preview.rule=Host(`mbl-app-preview.76-13-44-177.sslip.io`) || Host(`mbl-site-preview.76-13-44-177.sslip.io`)
+      - traefik.http.routers.mbl-cw-preview.rule=Host(`${MBL_CW_APP_HOST:?}`) || Host(`${MBL_CW_SITE_HOST:?}`)
       - traefik.http.routers.mbl-cw-preview.tls.certresolver=letsencrypt
       - traefik.http.routers.mbl-cw-preview.middlewares=mbl-cw-preview-headers,mbl-cw-preview-auth
       - traefik.http.routers.mbl-cw-preview.service=mbl-cw-preview

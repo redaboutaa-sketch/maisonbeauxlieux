@@ -8,7 +8,7 @@
 |---|---|
 | Dépôt | `redaboutaa-sketch/maisonbeauxlieux`, branche déployée `vps-migration`, copie de déploiement `/opt/maisonbeauxlieux/repo` (même dépôt que le site en ligne, image `maisonbeauxlieux:6e05279`). Aucun workflow GitHub. |
 | Pile | Node 20 (image), Express 5, React 18 + Vite 7 (rendu serveur SEO du site), Drizzle ORM, PostgreSQL 16 (`mbl-db`, base `mbl_prod`). Médias : fichiers `client/public/images` et images saisies dans l’administration (contenu du site). |
-| Hébergement | VPS Hostinger (IPv4 vérifiée 76.13.44.177, IPv6 2a02:4780:7:f4ca::1). Traefik partagé (réseau `traefik-public`, Let’s Encrypt). DNS chez Hostinger (`dns-parking.com`), domaine racine : enregistrement A seulement, pas d’AAAA. |
+| Hébergement | VPS Hostinger (IPv4 vérifiée 76.13.44.177, celle du domaine racine ; IPv6 présente sur le serveur mais non publiée dans le DNS). Traefik partagé (réseau `traefik-public`, Let’s Encrypt). DNS chez Hostinger (`dns-parking.com`), domaine racine : enregistrement A seulement, pas d’AAAA. |
 | Administration | `/admin` du site, comptes `users.role = admin` (direction), rôles d’équipe `planning` / `accueil` (planning d’accueil), session `express-session` en base, cookie hôte `SameSite=Lax`, `Secure` en production, en-tête `X-Site-Request` contre la falsification de requête. |
 | Moteur de réservation existant | **Déjà complet côté serveur** : demandes de location (`agenda_dossiers` + fils de messagerie), devis serveur avec empreinte, règles par espace (plages, marges 15/15 min, délai 2 h, pas de 15 min, durées 1 h+30 / 4 h / 8 h, dimanche sur rendez-vous), occupations (`agenda_occupations` : locations confirmées, formations, blocages, fermetures), verrous d’espace (`pg_advisory_xact_lock`), confirmation transactionnelle, propositions de créneau (72 h), forfaits d’heures (solde unique, débit à la confirmation, restitution, validité 12 mois), saisie téléphone/accueil, saisie rétroactive, état des e-mails et relance. |
 | Paiement | Stripe présent mais désactivé (`ONLINE_PAYMENTS_ENABLED` faux, mode catalogue). Non touché. |
@@ -90,12 +90,11 @@ Variables (aucune valeur secrète dans le dépôt) : `COWORKING_APP_HOSTS`, `COW
 
 ## 7. Prévisualisation isolée (active)
 
-- Application : `https://mbl-app-preview.76-13-44-177.sslip.io/`
-- Site et administration de la même base fictive : `https://mbl-site-preview.76-13-44-177.sslip.io/admin`
+- Deux hôtes protégés, définis hors Git dans `env/coworking-preview-hosts.env` : application (`MBL_CW_APP_HOST`) ; site et administration de la même base fictive (`MBL_CW_SITE_HOST`).
 - Accès : identifiant et mot de passe de la préproduction. Comptes fictifs : `/opt/maisonbeauxlieux/secrets/coworking-preview-accounts.json` (600).
 - Base PostgreSQL dédiée (`mbl-coworking-preview-db`, réseau interne), données fictives uniquement, **aucun e-mail** (`SUPPORT_MAIL_MODE=disabled`), `noindex`.
-- Démarrage : `APP_TAG=coworking-<sha> docker compose -f deploy/coworking-preview/compose.yml --env-file /opt/maisonbeauxlieux/env/compose.env up -d` puis `bash deploy/coworking-preview/seed.sh <dépôt> <comptes.json>`.
-- Arrêt et suppression : `docker compose -f deploy/coworking-preview/compose.yml --env-file /opt/maisonbeauxlieux/env/compose.env down -v`.
+- Démarrage : `APP_TAG=coworking-<sha> docker compose -f deploy/coworking-preview/compose.yml --env-file /opt/maisonbeauxlieux/env/compose.env --env-file /opt/maisonbeauxlieux/env/coworking-preview-hosts.env up -d` puis `bash deploy/coworking-preview/seed.sh <dépôt> <comptes.json>`.
+- Arrêt et suppression : même commande avec `down -v`.
 
 ## 8. Mise en production (préparée, non exécutée — accord explicite requis)
 
