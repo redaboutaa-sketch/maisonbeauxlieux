@@ -139,7 +139,9 @@ npx cap open android   # Android Studio : Build > Generate Signed Bundle
 npx cap open ios       # macOS + Xcode : Product > Archive (compte Apple Developer)
 ```
 
-État réel : projets **générés et synchronisés**. **Non compilés** : pas de SDK Android sur le VPS (son installation impose d’accepter la licence du SDK Android de Google, non acceptée sans accord), pas de macOS/Xcode. **Non testés** sur simulateur ni sur appareil. Le natif ne fonctionnera qu’une fois `app.maisonbeauxlieux.com` publié.
+État réel :
+- **Android : compilé** le 05/12/2026 (APK de test signé avec une clé de débogage, `com.maisonbeauxlieux.coworking`, SDK 37, permission Internet seule), via `script/coworking-android-build.sh` dans un conteneur jetable (licence du SDK Android acceptée sur accord de la direction). **Non testé** sur émulateur ni appareil. Version Play Store : à signer avec la clé de publication de la Maison (Android Studio ou `bundleRelease`).
+- **iOS : non compilé** (pas de macOS/Xcode). **Non testés** sur simulateur ni sur appareil. Le natif ne fonctionnera qu’une fois `app.maisonbeauxlieux.com` publié.
 
 À préparer pour les stores (aucune soumission ni compte créé) :
 - comptes Apple Developer et Google Play Console ;
