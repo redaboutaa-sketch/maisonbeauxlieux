@@ -60,7 +60,7 @@ export function Register() {
       <div className="field"><label htmlFor="ph">Téléphone</label><input id="ph" className="input" type="tel" autoComplete="tel" value={f.phone} onChange={set("phone")} /></div>
       <div className="field"><label htmlFor="pw">Mot de passe</label><input id="pw" className="input" type="password" autoComplete="new-password" minLength={10} required value={f.password} onChange={set("password")} aria-describedby="pw-help" />
         <span className="help" id="pw-help">10 caractères minimum.</span></div>
-      <p className="help">Vos données servent à traiter vos demandes de location. <a href={`${basePath ? "" : "https://maisonbeauxlieux.com"}/confidentialite`} target="_blank" rel="noopener">Politique de confidentialité</a></p>
+      <p className="help">Vos données servent à traiter vos demandes de location. <a href={`${basePath ? "" : "https://maisonbeauxlieux.com"}/confidentialite#application`} target="_blank" rel="noopener">Politique de confidentialité</a></p>
       <ErrorBox error={submit.error} />
       <button className="btn btn-primary btn-block" disabled={!ok || submit.isPending}>{submit.isPending ? "Création…" : "Créer mon compte"}</button>
     </form></Shell>;
@@ -96,7 +96,7 @@ export function Account() {
   return <Shell><PageHead title="Compte" />
     <p style={{ marginTop: 0 }}><strong>{me.data.firstName} {me.data.lastName}</strong><br /><span className="muted">{me.data.email}</span></p>
     <ul className="list">{links.map(({ href, label, Icon }) => <li key={href}><Link href={href} className="item"><Icon {...icon} aria-hidden /><span className="grow">{label}</span><ChevronRight size={20} aria-hidden /></Link></li>)}
-      <li><a className="item" href="https://maisonbeauxlieux.com/confidentialite" target="_blank" rel="noopener"><FileText {...icon} aria-hidden /><span className="grow">Confidentialité et mentions</span><ChevronRight size={20} aria-hidden /></a></li></ul>
+      <li><a className="item" href="https://maisonbeauxlieux.com/confidentialite#application" target="_blank" rel="noopener"><FileText {...icon} aria-hidden /><span className="grow">Confidentialité et mentions</span><ChevronRight size={20} aria-hidden /></a></li></ul>
     <button type="button" className="btn btn-ghost btn-block" style={{ marginTop: 24 }} disabled={logout.isPending} onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/", { replace: true }) })}>
       <LogOut size={18} aria-hidden /> Se déconnecter</button>
   </Shell>;
