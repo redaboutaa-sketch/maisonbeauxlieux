@@ -77,10 +77,10 @@ function BookingPanel({ space }: { space: Space }) {
           : result?.status === "incomplete" ? "Disponibilités à confirmer par l’équipe pour cet espace."
           : "Aucun créneau libre ce jour-là pour cette durée. Essayez une autre date."}</Notice>}
     </div>
-    {start && minutes && <p className="notice neutral" style={{ marginTop: 14 }}>
-      Créneau choisi : {dayLong(date)}, de {hmToLabel(start)} à {hmToLabel(addMinutes(start, minutes))}{result?.price ? ` · ${euro(result.price)}` : ""}
-    </p>}
     <div className={`cta-bar${start ? " sticky" : ""}`}>
+      {start && minutes && <p className="notice neutral" style={{ margin: "0 0 10px" }} aria-live="polite">
+        Créneau choisi : {dayLong(date)}, de {hmToLabel(start)} à {hmToLabel(addMinutes(start, minutes))}{result?.price ? ` · ${euro(result.price)}` : ""}
+      </p>}
       <button type="button" className="btn btn-primary btn-block" disabled={!start} onClick={submit}>{start ? "Demander ce créneau" : "Choisissez une heure de début"}</button>
       <p className="help" style={{ textAlign: "center", marginTop: 6 }}>Demande soumise à la confirmation de l’équipe. Aucun paiement en ligne.</p>
     </div>
