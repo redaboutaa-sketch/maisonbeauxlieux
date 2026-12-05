@@ -121,12 +121,15 @@ async function findRetry(tx: Tx, key: string, fingerprint: string) {
   const [thread] = await tx.select().from(supportThreads).where(eq(supportThreads.submissionKey, key));
   if (!thread) return null;
   if (thread.submissionHash !== fingerprint) throw new SupportError(409, "Cette référence d’envoi est déjà utilisée.");
-  return receipt(thread.reference, false);
+  return { ...receipt(thread.reference, false), threadId: thread.id };
 }
 
-export async function submitAgenda(kind: "training", form: z.infer<typeof trainingForm>, ip: string): Promise<ReturnType<typeof receipt>>;
-export async function submitAgenda(kind: "rental", form: z.infer<typeof rentalForm>, ip: string): Promise<ReturnType<typeof receipt>>;
-export async function submitAgenda(kind: "training" | "rental", form: z.infer<typeof trainingForm> | z.infer<typeof rentalForm>, ip: string) {
+/** Dépôt par un compte connecté (application coworking) : demande rattachée au compte et marquée par sa provenance. */
+export type SubmitReceipt = ReturnType<typeof receipt> & { threadId: string };
+export type SubmitOrigin = { clientId: number; channel: "app"; extra?: Record<string, string | number | null> };
+export async function submitAgenda(kind: "training", form: z.infer<typeof trainingForm>, ip: string): Promise<SubmitReceipt>;
+export async function submitAgenda(kind: "rental", form: z.infer<typeof rentalForm>, ip: string, origin?: SubmitOrigin): Promise<SubmitReceipt>;
+export async function submitAgenda(kind: "training" | "rental", form: z.infer<typeof trainingForm> | z.infer<typeof rentalForm>, ip: string, origin?: SubmitOrigin): Promise<SubmitReceipt> {
   const fingerprint = digest(JSON.stringify([kind, form]));
   return db.transaction(async tx => {
     // This lock is only for identical HTTP retries. Room and seat decisions use separate locks.
@@ -142,7 +145,8 @@ export async function submitAgenda(kind: "training" | "rental", form: z.infer<ty
       quote = await assessRental(tx, form, slot);
       context = { spaceId: form.spaceId, label: quote.title };
       record = { kind: "rental", spaceId: form.spaceId, current: slot,
-        form: { formula: form.formula, offer: form.offer ?? null, use: form.use, guests: form.guests, needs: form.needs || null, organisation: form.organisation || null } };
+        form: { formula: form.formula, offer: form.offer ?? null, use: form.use, guests: form.guests, needs: form.needs || null, organisation: form.organisation || null,
+          ...(origin ? { channel: origin.channel, ...origin.extra } : {}) } };
     } else {
       const [session] = form.sessionId ? await tx.select().from(agendaSessions).where(eq(agendaSessions.id, form.sessionId)).for("update") : [];
       if (form.sessionId && !session) throw new SupportError(404, "Session indisponible.");
@@ -158,14 +162,14 @@ export async function submitAgenda(kind: "training" | "rental", form: z.infer<ty
       key: form.key, fingerprint, kind: record.kind === "training" ? "training_application" : record.kind === "interest" ? "training_date_interest" : "space_request",
       category: record.kind === "rental" ? "location" : "formation", subject: `${title} · ${quote.title}`,
       name: `${form.firstName} ${form.lastName}`, email: form.email, phone: form.phone, context,
-      message: form.message || `${title} pour ${quote.title}.`,
+      message: form.message || `${title} pour ${quote.title}.`, clientId: origin?.clientId,
     });
-    if (!created.created) return receipt(created.thread.reference, false);
+    if (!created.created) return { ...receipt(created.thread.reference, false), threadId: created.thread.id };
     await limit(tx, "agenda-network", ip, 12, 30 * 60_000);
     await limit(tx, "agenda-address", form.email, 6, 3600_000);
     await tx.insert(agendaDossiers).values({ ...record, threadId: created.thread.id, snapshot: snapshot(quote) });
     await tx.insert(agendaEvents).values({ threadId: created.thread.id, sessionId: record.sessionId, spaceId: record.spaceId, field: "status", to: record.status ?? "received" });
-    return receipt(created.thread.reference, true);
+    return { ...receipt(created.thread.reference, true), threadId: created.thread.id };
   });
 }
 

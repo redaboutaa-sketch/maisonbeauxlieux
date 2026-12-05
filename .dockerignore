@@ -11,3 +11,7 @@ backups
 reports
 .agents
 .canvas
+**/node_modules
+apps/coworking/android
+apps/coworking/ios
+docs/maquettes

@@ -7,6 +7,8 @@ import { registerSeoRoutes } from "./seo";
 import { startSupportMail } from "./support/mail";
 import { startProposalDeadlines } from "./planning/deadlines";
 import { startForfaitNotices } from "./planning/notices";
+import { registerCoworkingHost } from "./coworking/host";
+import path from "node:path";
 
 const app = express();
 const httpServer = createServer(app);
@@ -19,7 +21,7 @@ declare module "http" {
   }
 }
 
-app.use(["/api/contact", "/api/support", "/api/team/support", "/api/agenda", "/api/admin/agenda", "/api/team/agenda", "/api/avis", "/api/admin/avis", "/api/mesure"], express.json({ limit: "32kb" }));
+app.use(["/api/contact", "/api/support", "/api/team/support", "/api/agenda", "/api/admin/agenda", "/api/team/agenda", "/api/avis", "/api/admin/avis", "/api/mesure", "/api/coworking"], express.json({ limit: "32kb" }));
 app.use(
   express.json({
     limit: "10mb",
@@ -75,6 +77,9 @@ async function initStripe() {
 }
 
 (async () => {
+  // Application coworking : hôte dédié ou /app (prévisualisation), avant les routes SEO et le rendu du site. Inactif sans configuration.
+  const production = process.env.NODE_ENV === "production" || process.env.REPLIT_DEPLOYMENT === "1";
+  registerCoworkingHost(app, production ? path.resolve(__dirname, "coworking") : process.env.COWORKING_DIST ? path.resolve(process.env.COWORKING_DIST) : null);
   await registerRoutes(httpServer, app);
   startSupportMail();
   startProposalDeadlines(); // inactif sauf PLANNING_PROPOSAL_DEADLINES=enabled (préproduction)

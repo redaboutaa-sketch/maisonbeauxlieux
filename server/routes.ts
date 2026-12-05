@@ -13,6 +13,7 @@ import { SITE_URL } from "@shared/seo";
 import { shortSpaceName } from "@shared/agenda";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
+import { registerCoworkingRoutes } from "./coworking/routes";
 import { registerPlanningRoutes } from "./planning/routes";
 import { cancelForfaitSlot, recordDebit } from "./planning/credit";
 import { traceLegacyCancel } from "./planning/actions";
@@ -357,6 +358,7 @@ export async function registerRoutes(
   const ticket: typeof issueConversion = (req, conversion) => issueConversion(req, conversion, fixtureAudience?.settings);
   registerSupportRoutes(app, ticket);
   registerAgendaRoutes(app, ticket);
+  registerCoworkingRoutes(app);
   registerPlanningRoutes(app);
   registerReviewRoutes(app);
   registerMeasurement(app, fixtureAudience?.settings, fixtureAudience?.deliver);

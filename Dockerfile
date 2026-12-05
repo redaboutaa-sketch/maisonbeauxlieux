@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+RUN npm run build && COWORKING_BUILD_VERSION=image npm run coworking:build
 
 FROM node:20-bookworm-slim AS deps
 WORKDIR /app

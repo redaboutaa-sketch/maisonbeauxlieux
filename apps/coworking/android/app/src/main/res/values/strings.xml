@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Maison Beauxlieux</string>
+    <string name="title_activity_main">Maison Beauxlieux</string>
+    <string name="package_name">com.maisonbeauxlieux.coworking</string>
+    <string name="custom_url_scheme">com.maisonbeauxlieux.coworking</string>
+</resources>
