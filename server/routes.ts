@@ -14,6 +14,7 @@ import { shortSpaceName } from "@shared/agenda";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
 import { registerCoworkingRoutes } from "./coworking/routes";
+import { isAppHost, nativeOrigins } from "./coworking/host";
 import { registerPlanningRoutes } from "./planning/routes";
 import { cancelForfaitSlot, recordDebit } from "./planning/credit";
 import { traceLegacyCancel } from "./planning/actions";
@@ -47,6 +48,9 @@ export async function registerRoutes(
     const writes = !["GET", "HEAD", "OPTIONS"].includes(req.method);
     if (!writes || req.path === "/stripe/webhook") return next();
     const origin = req.get("origin");
+    // Application native (Capacitor) : origine propre à l'application installée, acceptée seulement sur l'hôte de l'application.
+    // Le cookie de session SameSite=Lax n'est pas envoyé par une page tierce : aucune action authentifiée forgée possible.
+    if (origin && isAppHost(req) && nativeOrigins().includes(origin)) return next();
     if (req.get("sec-fetch-site") === "cross-site") return res.status(403).json({ message: "Origine non autorisée" });
     if (origin) {
       try {

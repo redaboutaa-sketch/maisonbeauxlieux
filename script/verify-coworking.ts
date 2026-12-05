@@ -267,6 +267,20 @@ try {
   await clientA("/api/support/claim", "POST", { reference: site.reference, code }, 400);
   ok("Demande du site : rattachement seulement avec la référence, le code personnel et le compte à la même adresse ; visible ensuite dans l’application ; code à usage unique");
 
+  const originUrl = origin;
+  // ——— Application native : origine Capacitor acceptée seulement sur l'hôte de l'application ———
+  const loginAs = (from: string) => fetch(`${originUrl}/api/auth/login`, { method: "POST",
+    headers: { "Content-Type": "application/json", ...(from === "none" ? {} : { Origin: from }) }, body: JSON.stringify({ email: "client-a@example.invalid", password }) }).then(r => r.status);
+  await resetLimits();
+  assert.equal(await loginAs("https://localhost"), 403, "Origine native refusée hors de l’hôte de l’application");
+  process.env.COWORKING_APP_HOSTS = "127.0.0.1";
+  assert.equal(await loginAs("https://localhost"), 200, "Android (https://localhost) accepté sur l’hôte de l’application");
+  assert.equal(await loginAs("capacitor://localhost"), 200, "iOS (capacitor://localhost) accepté sur l’hôte de l’application");
+  assert.equal(await loginAs("https://evil.example"), 403, "Autre origine toujours refusée");
+  assert.equal(await loginAs("none"), 200, "Requête native sans en-tête Origin acceptée");
+  delete process.env.COWORKING_APP_HOSTS;
+  ok("Application native : origines Capacitor (Android, iOS) acceptées sur l’hôte de l’application uniquement ; toute autre origine refusée");
+
   // ——— Hôte de l'application : site vitrine non servi, API partagée, robots exclus ———
   const dist = path.join(process.env.MAISON_FIXTURE_DIR ?? "/tmp", "coworking-dist");
   await mkdir(path.join(dist, "coworking-assets"), { recursive: true });
