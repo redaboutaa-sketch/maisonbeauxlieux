@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { AlertCircle, Armchair, CalendarDays, CheckCircle2, ChevronLeft, Coffee, Droplets, Heart, Home, Info, LayoutGrid, ShowerHead, Sparkles, Tag, User, Wifi, X } from "lucide-react";
-import { asset, type Space } from "./api";
-import { euro, formulaNames, unitNames, useFavorites, useOnline } from "./lib";
+import { ApiError, asset, type Space } from "./api";
+import { euro, formulaNames, unitNames, useFavorites, useMe, useOnline } from "./lib";
 import { optimizedImageSource } from "@shared/images";
 
 export const LOGO = "/coworking-assets/logo-maison-beauxlieux.png";
@@ -25,10 +25,12 @@ const activeTab = (loc: string) => tabs.slice(1).find(t => loc === t.href || loc
 export function Shell({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
   const [loc] = useLocation();
   const online = useOnline();
+  const me = useMe();
+  const unreachable = me.error instanceof ApiError && me.error.status === 0;
   const current = activeTab(loc);
   return <div className="app">
     <a className="skip" href="#contenu">Aller au contenu</a>
-    {!online && <div className="offline" role="status">Hors connexion : les disponibilités et l’envoi d’une demande nécessitent une connexion.</div>}
+    {(!online || unreachable) && <div className="offline" role="status">Hors connexion : les disponibilités et l’envoi d’une demande nécessitent une connexion.</div>}
     <header className="deskbar"><div className="in">
       <Link href="/" aria-label="Accueil Maison Beauxlieux"><Logo height={54} /></Link>
       <nav aria-label="Navigation principale"><ul>{tabs.map(({ href, label, Icon }) =>
@@ -157,3 +159,8 @@ export function StatusBadge({ status, end }: { status: string; end?: string | nu
   return <span className={`badge ${s.tone}`}>{s.label}</span>;
 }
 export { formulaNames };
+
+/** Session illisible (hors connexion, service indisponible) : erreur explicite plutôt qu'une invitation trompeuse à se connecter. */
+export function SessionError({ title, error, retry }: { title: string; error: unknown; retry: () => void }) {
+  return <Shell><PageHead title={title} /><ErrorBox error={error} retry={retry} /></Shell>;
+}

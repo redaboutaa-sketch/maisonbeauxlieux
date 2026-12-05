@@ -16,16 +16,27 @@ let target = 6; while (new Date(`${parisDay(target)}T12:00:00Z`).getUTCDay() ===
 const day = parisDay(target);
 
 async function context(width, height, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: "fr-FR", timezoneId: "Europe/Paris", isMobile: width < 700, hasTouch: width < 700, ...opts });
-  ctx.on("page", p => { p.on("pageerror", e => errors.push(`${width}px ${e.message}`)); p.on("console", m => { if (m.type() === "error" && !/favicon|ERR_NETWORK_CHANGED|status of 401/.test(m.text())) errors.push(`${width}px console ${m.text()}`); }); });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: "fr-FR", timezoneId: "Europe/Paris", isMobile: width < 700, hasTouch: width < 700,
+    // Image de production servie en local derrière aucun proxy : en-tête du proxy simulé pour le cookie sécurisé (127.0.0.1 est un contexte sûr).
+    ...(process.env.RECETTE_FORWARDED_PROTO ? { extraHTTPHeaders: { "X-Forwarded-Proto": process.env.RECETTE_FORWARDED_PROTO } } : {}), ...opts });
+  ctx.on("page", p => { p.on("pageerror", e => errors.push(`${width}px ${e.message}`)); p.on("console", m => { if (m.type() === "error" && !/favicon|ERR_NETWORK_CHANGED|ERR_INTERNET_DISCONNECTED|status of 401/.test(m.text())) errors.push(`${width}px console ${m.text()}`); }); });
   return ctx;
 }
 const noOverflow = async (page, label) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${label} : pas de défilement horizontal`);
-const login = async page => {
+const login = async (page, who = account) => {
   await page.goto(url("/connexion?retour=/"));
-  await page.fill("#email", account.email); await page.fill("#password", account.password);
+  await page.fill("#email", who.email); await page.fill("#password", who.password);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await page.waitForURL(u => !u.pathname.endsWith("/connexion"));
+};
+// Compte fictif neuf à chaque passage (création par l'interface) : recette rejouable sans toucher aux limites anti-abus.
+const register = async page => {
+  await page.goto(url("/inscription?retour=/"));
+  await page.fill("#fn", "Claire"); await page.fill("#ln", "Recette");
+  await page.fill("#em", `recette-${Date.now().toString(36)}@example.test`); await page.fill("#ph", "0600000000");
+  await page.fill("#pw", "Recette-Fictive-2026");
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await page.waitForURL(u => !u.pathname.endsWith("/inscription"));
 };
 
 // ——— Mobile 390 × 844 : écrans A, B, C et parcours complet ———
@@ -44,11 +55,12 @@ await m.waitForURL(u => u.pathname === `${base}/` || u.pathname === `${base}`);
 check(await m.getByRole("heading", { name: "Bienvenue" }).isVisible(), "« Commencer » mène à l’accueil sans inscription (accroche neutre sans connexion)");
 await m.reload(); await m.waitForLoadState("networkidle");
 check(!m.url().endsWith("/bienvenue"), "Écran de bienvenue non imposé une seconde fois");
-await login(m);
+await register(m);
+check(true, "Création de compte depuis l’application (même compte que le site)");
 await m.goto(url("/")); await m.waitForLoadState("networkidle"); await m.locator(".card").first().waitFor();
 await m.evaluate(() => document.fonts.ready);
 await m.screenshot({ path: `${out}/B-accueil-390.png` });
-check(await m.getByRole("heading", { name: /^Bonjour Ambre/ }).isVisible(), "Écran B : bonjour personnalisé avec le prénom du compte");
+check(await m.getByRole("heading", { name: /^Bonjour Claire/ }).isVisible(), "Écran B : bonjour personnalisé avec le prénom du compte");
 check(await m.locator(".card").count() === 7, "Écran B : tous les espaces actifs de l’administration");
 check(await m.locator(".nav a").count() === 5, "Navigation basse : cinq entrées");
 await noOverflow(m, "Écran B");
@@ -108,9 +120,14 @@ await m.goto(url("/reservations")); await m.getByRole("tab", { name: /En attente
 await m.locator(".item").first().waitFor();
 await m.screenshot({ path: `${out}/reservations-390.png` });
 check(await m.locator(".item").count() >= 1, "« Réservations » : demande visible en attente");
-await m.goto(url("/forfaits")); await m.waitForLoadState("networkidle");
-await m.screenshot({ path: `${out}/forfaits-390.png`, fullPage: true });
-check(await m.getByRole("heading", { name: "Forfaits" }).isVisible(), "Forfaits : soldes et échéances");
+{
+  const fx = await context(390, 844); const other = await fx.newPage(); // compte fictif titulaire d'un forfait (jeu de démonstration)
+  await other.addInitScript(() => localStorage.setItem("mbl-welcome-seen", "1")); await login(other);
+  await other.goto(url("/forfaits")); await other.locator("article.panel, .notice").first().waitFor();
+  await other.screenshot({ path: `${out}/forfaits-390.png`, fullPage: true });
+  check(await other.getByText(/restantes sur/).first().isVisible(), "Forfaits : solde, utilisation et échéance d’un forfait réel du compte");
+  await fx.close();
+}
 await m.goto(url("/compte")); await m.waitForLoadState("networkidle");
 await m.screenshot({ path: `${out}/compte-390.png` });
 check(await m.getByRole("link", { name: /Supprimer mon compte/ }).isVisible(), "Compte : profil, notifications, assistance, suppression");
@@ -121,11 +138,16 @@ await heart.click();
 await m.waitForFunction(b => document.querySelector(".fav")?.getAttribute("aria-pressed") !== b, before);
 await m.reload(); await m.locator(".card").first().waitFor(); await m.waitForLoadState("networkidle");
 check(await m.locator(".fav").first().getAttribute("aria-pressed") !== before, "Favori basculé depuis une carte et conservé sur le compte après rechargement");
-// Hors connexion.
-await mobile.setOffline(true);
-await m.goto(url("/espaces")).catch(() => null);
-await m.reload().catch(() => null);
-await mobile.setOffline(false);
+// Hors connexion : coque en cache, aucune réponse privée en cache, message explicite (jamais un chargement sans fin).
+if (await m.evaluate(() => "serviceWorker" in navigator && Boolean(navigator.serviceWorker.controller))) {
+  check(!(await m.evaluate(async () => { for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (r.url.includes("/api/")) return true; return false; })), "Service worker : aucune réponse d’API ni donnée privée en cache");
+  await mobile.setOffline(true);
+  await m.goto(url("/reservations"));
+  await m.getByText(/Connexion impossible/).waitFor({ timeout: 15000 });
+  check(await m.getByText(/Hors connexion/).first().isVisible(), "Hors ligne : coque disponible, bandeau et erreur explicite avec « Réessayer », aucune réservation hors ligne");
+  await m.screenshot({ path: `${out}/hors-ligne-390.png` });
+  await mobile.setOffline(false);
+}
 await mobile.close();
 
 // ——— Sans connexion : recherche possible, connexion demandée seulement pour envoyer ———

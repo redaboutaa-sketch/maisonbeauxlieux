@@ -69,7 +69,7 @@ export function RequestScreen() {
         {(quote.error as ApiError).status === 409 || (quote.error as ApiError).status === 400 ? <Link href={space ? `/espaces/${space.slug}` : "/"}>Choisir un autre créneau</Link> : null}</Notice>}
       <Notice tone="info">Le montant est calculé par la Maison Beauxlieux. Aucun paiement en ligne : la réservation est confirmée par l’équipe, puis réglée selon ses modalités habituelles.</Notice>
 
-      {!me.data ? <div className="panel" style={{ padding: 18 }}>
+      {me.error ? <ErrorBox error={me.error} retry={() => me.refetch()} /> : !me.data ? <div className="panel" style={{ padding: 18 }}>
         <p style={{ marginTop: 0 }}><strong>Connectez-vous pour envoyer votre demande.</strong> Votre sélection est conservée.</p>
         <div className="row" style={{ flexWrap: "wrap" }}>
           <Link href="/connexion?retour=/demande" className="btn btn-primary btn-sm">Se connecter</Link>

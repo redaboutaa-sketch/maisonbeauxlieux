@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { endpoints } from "../api";
 import { dayLong, dayOfIso, durationLabel, timeParis, useMe } from "../lib";
-import { ErrorBox, Notice, PageHead, Shell, Skeleton } from "../ui";
+import { ErrorBox, Notice, PageHead, Shell, Skeleton, SessionError } from "../ui";
 import { LoginPrompt } from "./account";
 
 const hours = (minutes: number) => minutes % 60 ? durationLabel(minutes) : `${minutes / 60} h`;
@@ -11,6 +11,7 @@ export function Forfaits() {
   const me = useMe();
   const list = useQuery({ queryKey: ["forfaits"], queryFn: endpoints.forfaits, enabled: Boolean(me.data) });
   if (me.isLoading) return <Shell><PageHead title="Forfaits" /><Skeleton height={160} /></Shell>;
+  if (me.error) return <SessionError title="Forfaits" error={me.error} retry={() => me.refetch()} />;
   if (!me.data) return <Shell><PageHead title="Forfaits" /><LoginPrompt reason="Connectez-vous pour consulter vos forfaits d’heures et leur solde." retour="/forfaits" /></Shell>;
   const rows = list.data?.rows ?? [];
   return <Shell><PageHead title="Forfaits" />

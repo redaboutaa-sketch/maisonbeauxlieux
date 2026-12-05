@@ -16,15 +16,19 @@ export const offline = () => typeof navigator !== "undefined" && navigator.onLin
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   if (offline()) throw new ApiError(0, "Vous êtes hors connexion. Les disponibilités et les demandes nécessitent une connexion.");
   let res: Response;
+  // Délai maximal : une requête bloquée (réseau instable) devient une erreur explicite, jamais un chargement sans fin.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
   try {
     res = await fetch(`${origin}${path}`, {
-      method, credentials: "include", cache: "no-store",
+      method, credentials: "include", cache: "no-store", signal: controller.signal,
       headers: { Accept: "application/json", ...(method !== "GET" ? { "Content-Type": "application/json", "X-Site-Request": "1" } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "Connexion impossible. Vérifiez votre réseau puis réessayez.");
-  }
+    throw new ApiError(0, method === "GET" ? "Connexion impossible. Vérifiez votre réseau puis réessayez."
+      : "Connexion interrompue. Votre demande a peut-être été reçue : réessayez, elle ne sera pas envoyée deux fois.");
+  } finally { clearTimeout(timer); }
   const text = await res.text();
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* réponse non JSON */ }

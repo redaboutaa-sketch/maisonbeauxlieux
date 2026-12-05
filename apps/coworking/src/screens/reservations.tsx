@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, MessageCircle, RotateCcw } from "lucide-react";
 import { api, endpoints, origin, type AppReservation } from "../api";
 import { dayLong, dayOfIso, euro, formulaNames, timeParis, useMe, uuid } from "../lib";
-import { ErrorBox, Notice, PageHead, photo, Shell, Skeleton, StatusBadge, statusInfo } from "../ui";
+import { ErrorBox, Notice, PageHead, photo, Shell, Skeleton, StatusBadge, statusInfo, SessionError } from "../ui";
 import { useCatalog } from "./home";
 import { LoginPrompt } from "./account";
 
@@ -18,6 +18,7 @@ export function Reservations() {
   const [tab, setTab] = useState<"upcoming" | "pending" | "history">("upcoming");
   const list = useQuery({ queryKey: ["reservations"], queryFn: endpoints.reservations, enabled: Boolean(me.data), refetchInterval: 60_000 });
   if (me.isLoading) return <Shell><PageHead title="Réservations" /><Skeleton height={120} count={2} /></Shell>;
+  if (me.error) return <SessionError title="Réservations" error={me.error} retry={() => me.refetch()} />;
   if (!me.data) return <Shell><PageHead title="Réservations" /><LoginPrompt reason="Connectez-vous pour retrouver vos demandes et réservations." retour="/reservations" /></Shell>;
   const rows = list.data?.rows ?? [];
   const groups = {
@@ -68,6 +69,7 @@ export function ReservationScreen() {
     mutationFn: (accept: boolean) => api(`/api/agenda/my/${id}/proposal`, "POST", { version: String(proposalEvent?.id), accept }),
     onSuccess: refresh,
   });
+  if (me.error) return <SessionError title="Réservation" error={me.error} retry={() => me.refetch()} />;
   if (!me.data && !me.isLoading) return <Shell><PageHead title="Réservation" back="/reservations" /><LoginPrompt reason="Connectez-vous pour consulter cette réservation." retour={`/reservations/${id}`} /></Shell>;
   if (detail.isLoading || me.isLoading) return <Shell><PageHead title="Réservation" back="/reservations" /><Skeleton height={240} /></Shell>;
   if (detail.error || !d) return <Shell><PageHead title="Réservation" back="/reservations" /><ErrorBox error={detail.error ?? new Error("Réservation introuvable.")} retry={() => detail.refetch()} /></Shell>;

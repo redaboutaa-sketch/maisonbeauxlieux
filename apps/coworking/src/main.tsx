@@ -9,8 +9,8 @@ import "./styles.css";
 const client = new QueryClient({
   defaultOptions: {
     // Actualisation à la reprise (retour au premier plan, réseau retrouvé) : le planning affiché n'est jamais figé.
-    queries: { refetchOnWindowFocus: true, refetchOnReconnect: true, retry: (n, e) => !(e instanceof ApiError && e.status > 0 && e.status < 500) && n < 2 },
-    mutations: { retry: false },
+    queries: { networkMode: "always", retryOnMount: false, refetchOnWindowFocus: true, refetchOnReconnect: true, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 },
+    mutations: { retry: false, networkMode: "always" },
   },
 });
 createRoot(document.getElementById("root")!).render(<StrictMode><QueryClientProvider client={client}><SearchProvider><App /></SearchProvider></QueryClientProvider></StrictMode>);

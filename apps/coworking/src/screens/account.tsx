@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, ChevronRight, FileText, HelpCircle, LogOut, Mail, Phone, Trash2, UserRound } from "lucide-react";
 import { api } from "../api";
 import { basePath, useLogout, useMe, uuid } from "../lib";
-import { ErrorBox, icon, Notice, PageHead, Shell, Skeleton } from "../ui";
+import { ErrorBox, icon, Notice, PageHead, Shell, Skeleton, SessionError } from "../ui";
 
 type Meta = { contact: { address: string; phone: string; email: string }; instantBooking: boolean };
 export const useMeta = () => useQuery({ queryKey: ["meta"], queryFn: () => api<Meta>("/api/coworking/meta"), staleTime: 30 * 60_000 });
@@ -83,6 +83,7 @@ export function Account() {
   const logout = useLogout();
   const [, navigate] = useLocation();
   if (me.isLoading) return <Shell><PageHead title="Compte" /><Skeleton height={200} /></Shell>;
+  if (me.error) return <SessionError title="Compte" error={me.error} retry={() => me.refetch()} />;
   if (!me.data) return <Shell><PageHead title="Compte" /><LoginPrompt reason="Connectez-vous pour gérer votre profil, vos réservations et vos forfaits." retour="/compte" />
     <div style={{ marginTop: 20 }}><Link href="/compte/assistance" className="item"><HelpCircle {...icon} aria-hidden /><span className="grow">Assistance et contact</span><ChevronRight size={20} aria-hidden /></Link></div></Shell>;
   const links = [
@@ -107,6 +108,7 @@ export function Profile() {
   const [f, setF] = useState<{ firstName: string; lastName: string; phone: string } | null>(null);
   const form = f ?? (user.data ? { firstName: user.data.firstName, lastName: user.data.lastName, phone: user.data.phone ?? "" } : null);
   const save = useMutation({ mutationFn: () => api("/api/users/me", "PATCH", form), onSuccess: () => { client.invalidateQueries(); setF(null); } });
+  if (me.error) return <SessionError title="Profil" error={me.error} retry={() => me.refetch()} />;
   if (!me.data) return <Shell><PageHead title="Profil" back="/compte" /><LoginPrompt reason="Connectez-vous pour modifier votre profil." retour="/compte/profil" /></Shell>;
   if (!form) return <Shell><PageHead title="Profil" back="/compte" /><Skeleton height={200} /></Shell>;
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setF({ ...form, [k]: e.target.value });
@@ -160,6 +162,7 @@ export function Deletion() {
   const [reason, setReason] = useState("");
   const [key] = useState(uuid);
   const send = useMutation({ mutationFn: () => api<{ reference: string }>("/api/coworking/account/deletion-request", "POST", { key, reason: reason.trim() || undefined }) });
+  if (me.error) return <SessionError title="Supprimer mon compte" error={me.error} retry={() => me.refetch()} />;
   if (!me.data) return <Shell><PageHead title="Supprimer mon compte" back="/compte" /><LoginPrompt reason="Connectez-vous pour demander la suppression de votre compte." retour="/compte/suppression" /></Shell>;
   return <Shell><PageHead title="Supprimer mon compte" back="/compte" />
     <div className="stack" style={{ maxWidth: 560 }}>
