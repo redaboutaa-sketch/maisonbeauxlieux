@@ -11,6 +11,8 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Save, Upload, Trash2, Image, Type, Phone, Building2, GraduationCap, Euro } from "lucide-react";
 import type { Space, Training } from "@shared/schema";
+import { shortSpaceName } from "@shared/agenda";
+import { spaceImage } from "@shared/seo";
 
 type ContentItem = { id: number; section: string; key: string; value: string; label: string };
 
@@ -173,6 +175,86 @@ function ImageUploader({ imageKey, label, staticPath }: { imageKey: string; labe
   );
 }
 
+
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+/**
+ * Photo individuelle d'un espace : seule la ligne de cet espace est modifiée (référence unique par envoi, côté serveur).
+ * La réussite n'est annoncée qu'après la réponse du serveur ; en cas d'échec, l'ancienne photo reste affichée et enregistrée.
+ */
+function SpacePhotoEditor({ space }: { space: Space }) {
+  const { toast } = useToast();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const name = shortSpaceName(space.name);
+  const custom = Boolean(space.imageUrl);
+  const [alt, setAlt] = useState(space.imageAlt ?? "");
+  useEffect(() => { setAlt(space.imageAlt ?? ""); }, [space.imageAlt, space.imageUrl]);
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/spaces"] });
+    queryClient.invalidateQueries({ predicate: q => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/spaces") });
+  };
+  const fail = (title: string) => (err: any) => toast({ title, description: `${String(err?.message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"(.*)"\}$/, "$1") || "Réessayez."} La photo actuelle est conservée.`, variant: "destructive" });
+  const upload = useMutation({
+    mutationFn: (imageData: string) => apiRequest("POST", `/api/admin/spaces/${space.id}/photo`, { imageData, alt: alt.trim() || `Photo de l’${name.replace(/^Espace\s+/i, "espace ")}` }),
+    onSuccess: () => { refresh(); toast({ title: "Photo enregistrée ✓", description: `${name} : nouvelle photo en ligne. Les autres espaces ne changent pas.` }); },
+    onError: fail("Photo non enregistrée"),
+  });
+  const remove = useMutation({
+    mutationFn: () => apiRequest("DELETE", `/api/admin/spaces/${space.id}/photo`),
+    onSuccess: () => { refresh(); toast({ title: "Photo personnalisée retirée", description: `${name} utilise de nouveau le visuel par défaut.` }); },
+    onError: fail("Retrait impossible"),
+  });
+  const saveAlt = useMutation({
+    mutationFn: () => apiRequest("PUT", `/api/admin/spaces/${space.id}/photo-alt`, { alt: alt.trim() }),
+    onSuccess: () => { refresh(); toast({ title: "Texte alternatif enregistré ✓", description: name }); },
+    onError: fail("Texte non enregistré"),
+  });
+  const busy = upload.isPending || remove.isPending || saveAlt.isPending;
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) { toast({ title: "Format non accepté", description: "JPG, PNG ou WebP uniquement.", variant: "destructive" }); return; }
+    if (file.size > 5 * 1024 * 1024) { toast({ title: "Fichier trop volumineux", description: "Maximum 5 Mo.", variant: "destructive" }); return; }
+    const reader = new FileReader();
+    reader.onload = () => upload.mutate(reader.result as string);
+    reader.onerror = () => toast({ title: "Fichier illisible", variant: "destructive" });
+    reader.readAsDataURL(file);
+  }
+  return (
+    <div className="space-y-3 rounded-lg border bg-card p-4" data-testid={`space-photo-${space.slug}`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold leading-tight">{name}</p>
+        <Badge variant={custom ? "default" : "secondary"} className="text-xs shrink-0" data-testid={`space-photo-state-${space.slug}`}>{custom ? "Photo personnalisée" : "Visuel par défaut"}</Badge>
+      </div>
+      <div className="relative aspect-[4/3] overflow-hidden rounded border bg-muted">
+        <img src={spaceImage(space)} alt={custom && space.imageAlt ? space.imageAlt : `Photo actuelle de ${name}`} className="h-full w-full object-cover" data-testid={`space-photo-preview-${space.slug}`} />
+        {busy && <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white text-xs font-medium" role="status">{upload.isPending ? "Envoi en cours…" : "Enregistrement…"}</div>}
+      </div>
+      <div className="space-y-1">
+        <label className="text-xs font-medium" htmlFor={`alt-${space.id}`}>Texte alternatif (description de la photo)</label>
+        <div className="flex gap-2">
+          <Input id={`alt-${space.id}`} value={alt} maxLength={300} onChange={e => setAlt(e.target.value)} placeholder={`Ex. : cabine de soin lumineuse de ${name}`} className="h-8 text-xs" />
+          {custom && alt.trim() !== (space.imageAlt ?? "") && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={busy} onClick={() => saveAlt.mutate()}>Enregistrer</Button>}
+        </div>
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <Button size="sm" variant="outline" className="text-xs h-8" onClick={() => inputRef.current?.click()} disabled={busy} data-testid={`space-photo-upload-${space.slug}`}>
+          <Upload className="h-3 w-3 mr-1.5" />
+          Changer la photo de cet espace
+        </Button>
+        {custom && (
+          <Button size="sm" variant="ghost" className="text-xs h-8 text-destructive hover:text-destructive" onClick={() => remove.mutate()} disabled={busy} data-testid={`space-photo-remove-${space.slug}`}>
+            <Trash2 className="h-3 w-3 mr-1.5" />
+            Retirer la photo personnalisée
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">JPG, PNG, WebP — max 5 Mo. Ne modifie que {name}.</p>
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFile} data-testid={`space-photo-input-${space.slug}`} />
+    </div>
+  );
+}
+
 type LocalSpace = {
   name: string; description: string; surface: string; capacity: string;
   halfDayPrice: string; dayPrice: string; price10h: string; price30h: string;
@@ -252,6 +334,7 @@ function SpaceEditor({ space }: { space: Space }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="sm:max-w-sm"><SpacePhotoEditor space={space} /></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nom</label>
@@ -585,6 +668,15 @@ export function AdminContentTab() {
           <ImageUploader imageKey="section-accueil"   label="Bannière contact (accueil)"  staticPath="/images/section-accueil.png" />
           <ImageUploader imageKey="section-studio"    label="Section studio"              staticPath="/images/section-studio.png" />
         </div>
+        <div className="mt-8 mb-4" id="photos-des-espaces">
+          <h3 className="font-semibold">Photos des espaces</h3>
+          <p className="text-sm text-muted-foreground">Une photo par espace, utilisée sur la liste et la fiche de l’espace, les cartes du site et l’application de réservation. Changer la photo d’un espace ne modifie ni les autres espaces ni les images générales ci-dessus.</p>
+        </div>
+        {spacesLoading ? <Skeleton className="h-48" /> : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="space-photos">
+            {(spaces ?? []).map(space => <SpacePhotoEditor key={space.id} space={space} />)}
+          </div>
+        )}
       </TabsContent>
 
       {/* ── ESPACES ─────────────────────────────────────────────────────── */}

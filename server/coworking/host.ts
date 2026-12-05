@@ -12,7 +12,7 @@ export const nativeOrigins = () => (process.env.COWORKING_NATIVE_ORIGINS ?? "cap
 export const isAppHost = (req: Request) => hosts().includes((req.hostname ?? "").toLowerCase());
 const pathMode = () => process.env.COWORKING_APP_PATH === "enabled";
 // Ressources du site vitrine également servies sur l'hôte de l'application (photos des espaces, icônes).
-const shared = /^\/(?:api\/|images\/|favicon\.png$|apple-touch-icon\.png$)/;
+const shared = /^\/(?:api\/|images\/|media\/espaces\/|favicon\.png$|apple-touch-icon\.png$)/;
 
 /** Doit être appelé avant les routes SEO et le rendu du site : sur l'hôte de l'application, seules l'API et les ressources partagées passent. */
 export function registerCoworkingHost(app: Express, distDir: string | null) {

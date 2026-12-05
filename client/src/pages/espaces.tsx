@@ -6,15 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, Maximize } from "lucide-react";
 import type { Space } from "@shared/schema";
-import { spaceImage } from "@shared/seo";
+import { spaceImage, spaceImageAlt } from "@shared/seo";
 import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
 
-const spaceImages: Record<string, string> = {
-  "espace-essentiel": "/images/section-cabin.png",
-  "studio-beaute": "/images/section-studio.png",
-  "salle-formation": "/images/section-formation.png",
-};
 
 function SpaceCard({ space }: { space: Space }) {
   const imgSrc = spaceImage(space);
@@ -25,7 +20,7 @@ function SpaceCard({ space }: { space: Space }) {
       <div className="relative aspect-[4/3] overflow-hidden">
         <OptimizedImage
           src={imgSrc}
-          alt={`Illustration de ${name} — location espace beauté professionnel à Vendeville`}
+          alt={spaceImageAlt(space, `Illustration de ${name} — location espace beauté professionnel à Vendeville`)}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           loading="lazy"
           sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"

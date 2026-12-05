@@ -14,6 +14,7 @@ import { shortSpaceName } from "@shared/agenda";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
 import { registerCoworkingRoutes } from "./coworking/routes";
+import { registerSpacePhotoRoutes } from "./space-photos";
 import { isAppHost, nativeOrigins } from "./coworking/host";
 import { registerPlanningRoutes } from "./planning/routes";
 import { cancelForfaitSlot, recordDebit } from "./planning/credit";
@@ -363,6 +364,7 @@ export async function registerRoutes(
   registerSupportRoutes(app, ticket);
   registerAgendaRoutes(app, ticket);
   registerCoworkingRoutes(app);
+  registerSpacePhotoRoutes(app);
   registerPlanningRoutes(app);
   registerReviewRoutes(app);
   registerMeasurement(app, fixtureAudience?.settings, fixtureAudience?.deliver);

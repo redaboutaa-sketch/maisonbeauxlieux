@@ -21,10 +21,12 @@
     "db:planning": "tsx script/sync-support-dev.ts planning",
     "db:credit": "tsx script/sync-support-dev.ts credit",
     "db:coworking": "tsx script/sync-support-dev.ts coworking",
+    "db:media": "tsx script/sync-support-dev.ts media",
     "planning:check": "bash script/verify-support-isolated.sh --planning",
     "coworking:build": "node script/coworking-build.mjs",
     "coworking:dev": "vite --config apps/coworking/vite.config.ts",
-    "coworking:check": "bash script/verify-support-isolated.sh --coworking"
+    "coworking:check": "bash script/verify-support-isolated.sh --coworking",
+    "photos:check": "bash script/verify-support-isolated.sh --photos"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

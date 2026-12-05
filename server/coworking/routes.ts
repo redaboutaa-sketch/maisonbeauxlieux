@@ -7,7 +7,7 @@ import { z } from "zod";
 import { agendaDossiers, agendaPolicies, bookings, coworkingFavorites, creditUses, FORFAIT_TYPES, spaces, supportNotifications, supportThreads, users } from "@shared/schema";
 import { agendaId, formulas, rentalForm, scheduleGaps, shortSpaceName } from "@shared/agenda";
 import { appRequestInput, availabilityQuery, COWORKING_API_VERSION, deletionRequestInput, type AppReservation } from "@shared/coworking";
-import { contentValue, spaceImage } from "@shared/seo";
+import { contentValue, spaceImage, spaceImageAlt } from "@shared/seo";
 import { storage } from "../storage";
 import { db } from "../db";
 import { dossierDetail, submitAgenda } from "../agenda/dossiers";
@@ -54,7 +54,7 @@ export async function catalog() {
       : policy?.hourlyOffer ? room.hourlyPrice : null;
     return {
       id: room.id, slug: room.slug, name: shortSpaceName(room.name), description: room.description, surface: room.surface,
-      equipment: room.equipment, uses: room.usageTypes, image: spaceImage(room),
+      equipment: room.equipment, uses: room.usageTypes, image: spaceImage(room), imageAlt: spaceImageAlt(room, `${shortSpaceName(room.name)} : photographie de l’espace`),
       // Formats publiés : règles de l'espace (durées) et prix catalogue ; « à l'heure » sans prix tant qu'aucune offre horaire n'est publiée.
       formats: (policy?.rates ?? []).map(rate => ({ formula: rate.formula, label: formulas[rate.formula], min: rate.min, max: rate.max, step: rate.step ?? null, price: price(rate.formula) })),
       forfaits: [[10, room.price10h], [30, room.price30h], [60, room.price60h], [90, room.price90h]].filter(([, p]) => p != null).map(([hours, p]) => ({ hours: hours as number, price: p as string })),

@@ -38,7 +38,7 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 
 export type Format = { formula: "hour" | "half_day" | "full_day"; label: string; min: number; max: number; step: number | null; price: string | null };
 export type Space = {
-  id: number; slug: string; name: string; description: string; surface: number; equipment: string[]; uses: string[]; image: string;
+  id: number; slug: string; name: string; description: string; surface: number; equipment: string[]; uses: string[]; image: string; imageAlt: string;
   formats: Format[]; forfaits: { hours: number; price: string }[]; rulesComplete: boolean; startStep: number | null; appointmentDays: number[];
   openings: { day: number; start: string; end: string }[]; margins: { before: number | null; after: number | null }; leadMinutes: number | null; capacity: number | null;
 };

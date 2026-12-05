@@ -9,15 +9,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, Maximize, CheckCircle2, ArrowLeft } from "lucide-react";
 import type { Space } from "@shared/schema";
-import { spaceImage } from "@shared/seo";
+import { spaceImage, spaceImageAlt } from "@shared/seo";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
 
-const spaceImages: Record<string, string> = {
-  "cabine-essentielle": "/images/section-cabin.png",
-  "studio-beaute": "/images/section-studio.png",
-  "salle-formation": "/images/section-formation.png",
-};
 
 import { useAudienceView } from "@/lib/audience";
 
@@ -61,7 +56,7 @@ export default function SpaceDetail() {
         <div className="absolute inset-0">
           <OptimizedImage
             src={imgSrc}
-            alt={`Illustration de ${shortSpaceName(space.name)} — espace beauté professionnel à louer à Vendeville`}
+            alt={spaceImageAlt(space, `Illustration de ${shortSpaceName(space.name)} — espace beauté professionnel à louer à Vendeville`)}
             className="h-full w-full object-cover"
             fetchPriority="high"
           />
