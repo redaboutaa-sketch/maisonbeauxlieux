@@ -51,6 +51,8 @@ export const spaces = pgTable("spaces", {
   equipment: text("equipment").array().notNull(),
   usageTypes: text("usage_types").array().notNull(),
   imageUrl: text("image_url"),
+  /** Texte alternatif propre à la photo de l'espace (facultatif ; à défaut, texte construit avec le nom de l'espace). */
+  imageAlt: text("image_alt"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -224,3 +226,4 @@ export * from "./review-db";
 export * from "./planning-db";
 export * from "./credit-db";
 export * from "./coworking-db";
+export * from "./media-db";

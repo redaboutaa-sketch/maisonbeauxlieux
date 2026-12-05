@@ -119,7 +119,7 @@ export function SpaceScreen() {
   const name = space.name.replace(/^Espace\s+/i, "");
   const head = <>
     <div className="hero">
-      <img src={photo(space)} alt={`${space.name} : photographie de l’espace`} />
+      <img src={photo(space)} alt={space.imageAlt} />
       <div className="actions"><BackButton to="/espaces" onPhoto /><FavoriteButton space={space} className="icon-btn on-photo fav-detail" /></div>
     </div>
   </>;

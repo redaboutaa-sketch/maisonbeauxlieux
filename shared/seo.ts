@@ -108,7 +108,12 @@ export function absoluteUrl(url: string) {
   return url.startsWith("data:") ? `${SITE_URL}/images/hero-main.webp` : new URL(optimizedImageSource(url), SITE_URL).href;
 }
 
-export function spaceImage(space: Space) {
+/**
+ * Photo d'un espace, règle commune au site, au référencement et à l'application :
+ * 1. photo individuelle de l'espace (spaces.image_url, administrée dans « Contenu du site ») ;
+ * 2. sinon, visuel de repli existant (fichier statique, indépendant des images générales des pages).
+ */
+export function spaceImage(space: Pick<Space, "imageUrl" | "slug">) {
   return space.imageUrl || ({
     "espace-essentiel": "/images/section-cabin.png",
     "cabine-essentielle": "/images/section-cabin.png",
@@ -116,6 +121,9 @@ export function spaceImage(space: Space) {
     "salle-formation": "/images/section-formation.png",
   } as Record<string, string>)[space.slug] || "/images/section-cabin.png";
 }
+/** Texte alternatif : celui saisi pour la photo de l'espace, sinon un texte qui nomme cet espace. */
+export const spaceImageAlt = (space: Pick<Space, "imageAlt" | "imageUrl" | "name">, fallback: string) =>
+  (space.imageUrl && space.imageAlt?.trim()) || fallback;
 
 export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
   const address = contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
