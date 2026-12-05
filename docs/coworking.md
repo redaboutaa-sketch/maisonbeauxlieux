@@ -45,8 +45,9 @@ Admin       ─┘    (mêmes règles : assessRental, checkSchedule, findConflic
 | `GET/PUT/DELETE /favorites/:space` | compte | favoris (table `coworking_favorites`) |
 | `GET /forfaits` | compte | solde unique, échéance, mouvements |
 | `POST /account/deletion-request` | compte | demande tracée à l’équipe, aucun effacement automatique |
+| `/.well-known/assetlinks.json`, `/.well-known/apple-app-site-association` | hôte de l’application | liens d’application, publiés seulement si `COWORKING_ANDROID_PACKAGE` + `COWORKING_ANDROID_CERT_SHA256` ou `COWORKING_IOS_APP_ID` sont fournis (404 sinon) |
 
-Réutilisées telles quelles : `/api/auth/*`, `/api/agenda/rental/quote`, `/api/agenda/my/:id/proposal`, `/api/support/threads/:id` (+ `/reply`), `/api/contact`, `/api/users/me`.
+Réutilisées telles quelles : `/api/support/claim` et `/reissue` (écran « Rattacher une demande faite sur le site »), `/api/auth/*`, `/api/agenda/rental/quote`, `/api/agenda/my/:id/proposal`, `/api/support/threads/:id` (+ `/reply`), `/api/contact`, `/api/users/me`.
 
 Modifications additives du code existant : `createSupportThread` accepte `clientId` ; `submitAgenda` accepte une provenance (compte + `channel=app`) et renvoie `threadId` (retiré des réponses publiques du site) ; la fiche du planning affiche « Provenance : application » et le souhait de forfait.
 
@@ -80,8 +81,8 @@ Encore à décider (paramètres absents, parcours de demande à l’équipe util
 ```sh
 npm run coworking:build        # bundle web/PWA (dist/coworking), distinct du site (npm run build)
 npm run coworking:dev          # Vite sur :5174, API proxifiée vers :5000
-npm run coworking:check        # recette serveur sur PostgreSQL jetable (14 groupes)
-node script/browser-coworking.mjs <origine> <comptes.json> <captures> [/app]   # recette navigateur (39 contrôles)
+npm run coworking:check        # recette serveur sur PostgreSQL jetable (15 groupes)
+node script/browser-coworking.mjs <origine> <comptes.json> <captures> [/app]   # recette navigateur (40 contrôles)
 ```
 
 L’image Docker construit les deux bundles (`Dockerfile` : `npm run build && npm run coworking:build`).
@@ -128,6 +129,7 @@ Variables (aucune valeur secrète dans le dépôt) : `COWORKING_APP_HOSTS`, `COW
 - Permissions : Android `INTERNET` seulement ; aucune caméra, aucun contact, aucune localisation.
 - Icônes et écrans de lancement générés depuis le logo officiel (`node script/coworking-native-assets.mjs`).
 - Bouton retour Android → historique de l’application ; reprise → actualisation des données.
+- Liens d’application : filtre Android `autoVerify` sur `https://app.maisonbeauxlieux.com` (`/reservations`, `/espaces`, `/forfaits`, `/compte`), fichier `ios/App/App/App.entitlements` (Associated Domains, à activer dans Xcode) ; ouverture traitée par `appUrlOpen` (origine de l’application uniquement). Fichiers de vérification servis dès que l’empreinte de signature Android et l’identifiant d’équipe Apple sont connus.
 
 Construction (Node ≥ 24 pour la CLI Capacitor 9) :
 ```sh
@@ -137,7 +139,7 @@ npx cap open android   # Android Studio : Build > Generate Signed Bundle
 npx cap open ios       # macOS + Xcode : Product > Archive (compte Apple Developer)
 ```
 
-État réel : projets **générés et synchronisés**. **Non compilés** : pas de SDK Android sur le VPS, pas de macOS/Xcode. **Non testés** sur simulateur ni sur appareil. Le natif ne fonctionnera qu’une fois `app.maisonbeauxlieux.com` publié.
+État réel : projets **générés et synchronisés**. **Non compilés** : pas de SDK Android sur le VPS (son installation impose d’accepter la licence du SDK Android de Google, non acceptée sans accord), pas de macOS/Xcode. **Non testés** sur simulateur ni sur appareil. Le natif ne fonctionnera qu’une fois `app.maisonbeauxlieux.com` publié.
 
 À préparer pour les stores (aucune soumission ni compte créé) :
 - comptes Apple Developer et Google Play Console ;
@@ -150,7 +152,7 @@ npx cap open ios       # macOS + Xcode : Product > Archive (compte Apple Develop
 
 ## 10. Recette (preuves)
 
-- `npm run coworking:check` — **14 groupes** :
+- `npm run coworking:check` — **15 groupes** :
   - catalogue ;
   - règles de disponibilité ;
   - changement d’heure ;
@@ -164,9 +166,10 @@ npx cap open ios       # macOS + Xcode : Product > Archive (compte Apple Develop
   - blocage et formation ;
   - **forfait : deux confirmations simultanées sans dépasser le solde, restitution unique** ;
   - favoris et suppression ;
-  - hôte dédié.
+  - rattachement d’une demande du site (référence + code personnel, compte à la même adresse, code à usage unique) ;
+  - hôte dédié et liens d’application.
 - Non-régression : `planning:check` 26/26, suites agenda, messagerie, avis et indicateurs vertes.
-- `script/browser-coworking.mjs` — **39 contrôles, 0 erreur JavaScript**, sur serveur isolé et sur l’image de production :
+- `script/browser-coworking.mjs` — **40 contrôles, 0 erreur JavaScript**, sur serveur isolé et sur l’image de production :
   - écrans A, B et C ;
   - parcours complet jusqu’à « Demande envoyée » ;
   - visiteur sans compte ;

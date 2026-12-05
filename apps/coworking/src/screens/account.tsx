@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch as useQueryString } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, ChevronRight, FileText, HelpCircle, LogOut, Mail, Phone, Trash2, UserRound } from "lucide-react";
+import { Bell, ChevronRight, FileText, HelpCircle, Link2, LogOut, Mail, Phone, Trash2, UserRound } from "lucide-react";
 import { api } from "../api";
 import { basePath, useLogout, useMe, uuid } from "../lib";
 import { ErrorBox, icon, Notice, PageHead, Shell, Skeleton, SessionError } from "../ui";
@@ -89,6 +89,7 @@ export function Account() {
   const links = [
     { href: "/compte/profil", label: "Profil", Icon: UserRound },
     { href: "/compte/notifications", label: "Notifications", Icon: Bell },
+    { href: "/compte/rattacher", label: "Rattacher une demande faite sur le site", Icon: Link2 },
     { href: "/compte/assistance", label: "Assistance et contact", Icon: HelpCircle },
     { href: "/compte/suppression", label: "Supprimer mon compte", Icon: Trash2 },
   ];

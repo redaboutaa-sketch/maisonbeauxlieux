@@ -43,6 +43,20 @@ export function registerCoworkingHost(app: Express, distDir: string | null) {
     const prefixed = pathMode() && !appHost && (req.path === "/app" || req.path.startsWith("/app/"));
     if (!appHost && !prefixed && !(pathMode() && req.path.startsWith("/coworking-assets/"))) return next();
     if (appHost && shared.test(req.path)) return next();
+    // Liens d'application (ouverture de l'app native depuis un lien https) : publiés seulement quand les identifiants de signature
+    // sont fournis (empreinte du certificat Android, identifiant d'équipe Apple). Sinon 404 : aucun lien revendiqué par défaut.
+    if (appHost && req.path === "/.well-known/assetlinks.json") {
+      const pkg = process.env.COWORKING_ANDROID_PACKAGE, prints = (process.env.COWORKING_ANDROID_CERT_SHA256 ?? "").split(",").map(v => v.trim()).filter(Boolean);
+      if (!pkg || !prints.length) return res.status(404).type("text/plain").send("Introuvable.");
+      return res.set("Cache-Control", "public, max-age=3600").json([{ relation: ["delegate_permission/common.handle_all_urls"],
+        target: { namespace: "android_app", package_name: pkg, sha256_cert_fingerprints: prints } }]);
+    }
+    if (appHost && req.path === "/.well-known/apple-app-site-association") {
+      const appId = process.env.COWORKING_IOS_APP_ID;
+      if (!appId) return res.status(404).type("text/plain").send("Introuvable.");
+      return res.set("Cache-Control", "public, max-age=3600").type("application/json")
+        .send(JSON.stringify({ applinks: { details: [{ appIDs: [appId], components: [{ "/": "/reservations/*" }, { "/": "/espaces/*" }, { "/": "/forfaits" }, { "/": "/compte/*" }] }] } }));
+    }
     if (req.path.startsWith("/coworking-assets/")) {
       if (!assets) return res.status(404).end();
       req.url = req.url.slice("/coworking-assets".length);

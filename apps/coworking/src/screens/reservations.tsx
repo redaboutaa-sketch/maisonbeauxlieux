@@ -37,7 +37,7 @@ export function Reservations() {
     <div style={{ marginTop: 16 }}>
       {list.isLoading ? <Skeleton height={100} count={3} /> : list.error ? <ErrorBox error={list.error} retry={() => list.refetch()} />
         : shown.length === 0 ? <Notice tone="neutral">{tab === "upcoming" ? "Aucune réservation confirmée à venir." : tab === "pending" ? "Aucune demande en attente." : "Aucun historique pour le moment."}{" "}
-          <Link href="/espaces">Réserver un espace</Link></Notice>
+          <Link href="/espaces">Réserver un espace</Link>{tab !== "upcoming" ? null : <> · <Link href="/compte/rattacher">Rattacher une demande faite sur le site</Link></>}</Notice>
         : <ul className="list">{shown.map(r => <li key={r.threadId}><Link href={`/reservations/${r.threadId}`} className="item">
           {r.spaceId && images.get(r.spaceId) ? <img src={images.get(r.spaceId)} alt="" /> : null}
           <div className="grow">

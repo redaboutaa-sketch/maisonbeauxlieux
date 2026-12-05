@@ -131,6 +131,10 @@ check(await m.locator(".item").count() >= 1, "« Réservations » : demande visi
 await m.goto(url("/compte")); await m.waitForLoadState("networkidle");
 await m.screenshot({ path: `${out}/compte-390.png` });
 check(await m.getByRole("link", { name: /Supprimer mon compte/ }).isVisible(), "Compte : profil, notifications, assistance, suppression");
+await m.getByRole("link", { name: /Rattacher une demande/ }).click();
+await m.getByRole("heading", { name: "Rattacher une demande" }).waitFor();
+check(await m.getByRole("button", { name: "Rattacher à mon compte" }).isDisabled(), "Rattachement d’une demande du site : référence et code exigés (bouton inactif sinon)");
+await m.screenshot({ path: `${out}/rattacher-390.png` });
 // Favori depuis une carte : rattaché au compte.
 await m.goto(url("/espaces")); await m.locator(".card").first().waitFor(); await m.waitForLoadState("networkidle");
 const heart = m.locator(".fav").first(); const before = await heart.getAttribute("aria-pressed");
@@ -153,7 +157,7 @@ await mobile.close();
 // ——— Sans connexion : recherche possible, connexion demandée seulement pour envoyer ———
 const anon = await context(375, 812);
 const a = await anon.newPage();
-await a.addInitScript(() => localStorage.setItem("mbl-welcome-seen", "1"));
+await a.addInitScript(d => { localStorage.setItem("mbl-welcome-seen", "1"); if (!sessionStorage.getItem("mbl-search")) sessionStorage.setItem("mbl-search", JSON.stringify({ date: d, formula: "half_day", minutes: 240, spaceId: null })); }, day);
 await a.goto(url("/espaces/demo-planning-salle-d")); await a.locator(".chip").first().waitFor();
 await a.locator(".chip").first().click(); await a.getByRole("button", { name: "Demander ce créneau" }).click();
 await a.getByText("Connectez-vous pour envoyer votre demande.").waitFor();

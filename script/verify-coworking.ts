@@ -246,6 +246,27 @@ try {
   assert.equal((await db.select().from(S.users).where(eq(S.users.id, userB.id))).length, 1, "Aucun effacement automatique");
   ok("Favoris rattachés au compte (idempotents, espace désactivé refusé, isolés par compte) ; suppression de compte = demande tracée à l’équipe, sans effacement arbitraire");
 
+  // ——— Demande faite sur le site sans compte : rattachement par référence + code reçu par e-mail ———
+  await resetLimits();
+  const { claimCode } = await import("../server/support/service");
+  const W5 = workday(17);
+  const siteSlot = { start: `${W5}T10:00`, end: `${W5}T14:00` };
+  const sq = await visitor("/api/agenda/rental/quote", "POST", { spaceId: eq2.id, slot: siteSlot, formula: "half_day", guests: 1 });
+  const site = await visitor("/api/agenda/rental", "POST", { key: randomUUID(), firstName: "Ambre", lastName: "Fixture", email: "client-a@example.invalid", phone: "0600000000",
+    spaceId: eq2.id, slot: siteSlot, formula: "half_day", guests: 1, use: "Soins (site)", quote: sq.fingerprint });
+  assert.equal(site.threadId, undefined, "Réponse publique du site inchangée (aucun identifiant interne)");
+  const [siteThread] = await db.select().from(S.supportThreads).where(eq(S.supportThreads.reference, site.reference));
+  assert.equal(siteThread.clientId, null, "Aucun rattachement sur la seule adresse déclarée");
+  assert.ok(!(await clientA(`${C}/reservations`)).rows.some((r: any) => r.reference === site.reference));
+  const [claimRow] = await db.select().from(S.supportClaims).where(and(eq(S.supportClaims.threadId, siteThread.id), isNull(S.supportClaims.revokedAt)));
+  const code = claimCode(claimRow.id);
+  await clientB("/api/support/claim", "POST", { reference: site.reference, code }, 400);
+  await clientA("/api/support/claim", "POST", { reference: site.reference, code: code.slice(0, -1) + (code.endsWith("A") ? "B" : "A") }, 400);
+  await clientA("/api/support/claim", "POST", { reference: site.reference, code });
+  assert.ok((await clientA(`${C}/reservations`)).rows.some((r: any) => r.reference === site.reference), "Demande du site visible dans l’application après rattachement");
+  await clientA("/api/support/claim", "POST", { reference: site.reference, code }, 400);
+  ok("Demande du site : rattachement seulement avec la référence, le code personnel et le compte à la même adresse ; visible ensuite dans l’application ; code à usage unique");
+
   // ——— Hôte de l'application : site vitrine non servi, API partagée, robots exclus ———
   const dist = path.join(process.env.MAISON_FIXTURE_DIR ?? "/tmp", "coworking-dist");
   await mkdir(path.join(dist, "coworking-assets"), { recursive: true });
@@ -273,6 +294,11 @@ try {
   assert.match((await get("/robots.txt", "app.example.test")).text, /Disallow: \//);
   assert.equal((await get("/api/ping", "app.example.test")).text, '{"ok":true}');
   assert.equal((await get("/sw.js", "app.example.test")).sw, "/");
+  assert.equal((await get("/.well-known/assetlinks.json", "app.example.test")).status, 404, "Aucun lien d’application revendiqué sans empreinte de signature");
+  process.env.COWORKING_ANDROID_PACKAGE = "com.example.fixture"; process.env.COWORKING_ANDROID_CERT_SHA256 = "AA:BB";
+  assert.match((await get("/.well-known/assetlinks.json", "app.example.test")).text, /com\.example\.fixture/);
+  assert.equal((await get("/.well-known/assetlinks.json", "maisonbeauxlieux.example")).text, "SITE", "Liens d’application jamais publiés sur l’hôte du site");
+  delete process.env.COWORKING_ANDROID_PACKAGE; delete process.env.COWORKING_ANDROID_CERT_SHA256;
   process.env.COWORKING_APP_PATH = "enabled";
   const pv = await get("/app/reservations/x", "preprod.example");
   assert.match(pv.text, /coworking-base" content="\/app"/); assert.match(pv.robots ?? "", /noindex/);

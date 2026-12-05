@@ -22,3 +22,11 @@ if (!native && "serviceWorker" in navigator && import.meta.env.PROD) {
 const plugins = window.Capacitor?.Plugins;
 plugins?.App?.addListener?.("backButton", ({ canGoBack }: { canGoBack: boolean }) => { if (canGoBack || window.history.length > 1) window.history.back(); else plugins.App.exitApp?.(); });
 plugins?.App?.addListener?.("resume", () => client.invalidateQueries());
+// Lien https ouvert dans l'application native (e-mail, site) : seule l'origine de l'application est acceptée, chemin interne uniquement.
+plugins?.App?.addListener?.("appUrlOpen", ({ url }: { url: string }) => {
+  try {
+    const target = new URL(url);
+    if (target.origin !== new URL(import.meta.env.VITE_API_ORIGIN ?? "https://app.maisonbeauxlieux.com").origin) return;
+    window.history.pushState(null, "", `${target.pathname}${target.search}`);
+  } catch { /* lien invalide ignoré */ }
+});

@@ -22,6 +22,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Liens d'application : vérifiés par /.well-known/assetlinks.json (publié quand l'empreinte de signature est fournie). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/reservations" />
+                <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/espaces" />
+                <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/forfaits" />
+                <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/compte" />
+            </intent-filter>
+
         </activity>
 
         <provider
