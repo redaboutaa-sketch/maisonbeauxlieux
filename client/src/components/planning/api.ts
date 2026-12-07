@@ -20,7 +20,7 @@ export type Entry = {
   status?: string; proposalKind?: "initial" | "move"; concurrent?: number; blocked?: boolean; conflict?: boolean; note?: string | null; room?: string; day?: string;
 };
 export type DayState = { date: string; state: "open" | "closed" | "unknown" | "appointment"; ranges: { start: string; end: string }[] };
-export type Room = { id: number; name: string; active: boolean; rules: null | { capacity: number | null; before: number | null; after: number | null; lead: number | null; hasOpenings: boolean }; gaps: string[]; days: DayState[] };
+export type Room = { id: number; name: string; active: boolean; rules: null | { capacity: number | null; before: number | null; after: number | null; lead: number | null; edgeMargins?: boolean; hasOpenings: boolean }; gaps: string[]; days: DayState[] };
 export type Board = { now: string; today: string; permissions: Permissions; rooms: Room[]; days: { date: string; hours: number; dst: string | null }[]; entries: Entry[];
   conflicts: { spaceId: number; a: ConflictSide; b: ConflictSide }[] };
 export type ConflictSide = { id: string; label: string; start: string; end: string; threadId: string | null };

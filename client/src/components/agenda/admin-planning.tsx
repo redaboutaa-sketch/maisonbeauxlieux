@@ -35,6 +35,8 @@ export function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule 
       <Field id="policy-lead" label="Délai minimum (min) · vide = à compléter" value={data.lead ?? ""} change={v => update({ lead: num(v) })} type="number" min={0} max={10080} />
     </div>
     <p className="text-sm text-muted-foreground">Un champ vide reste « à compléter » : il n’est jamais compté comme zéro, et la disponibilité en ligne reste « à confirmer » tant qu’il manque.</p>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.edgeMargins === false} onChange={e => update({ edgeMargins: e.target.checked ? false : undefined })} />
+      Horaires d’ouverture = temps client : préparation et nettoyage seulement entre deux occupations (pas à l’ouverture ni à la fermeture)</label>
     <fieldset className="space-y-1"><legend className="font-medium">Jours sur rendez-vous uniquement</legend>
       <div className="flex flex-wrap gap-3">{days.map(([value, label]) => <label key={value} className="flex items-center gap-1 text-sm">
         <input type="checkbox" checked={data.appointmentDays?.includes(Number(value)) ?? false}

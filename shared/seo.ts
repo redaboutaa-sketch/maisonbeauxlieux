@@ -3,6 +3,7 @@ import { trainingPriceLabel, trainingPriceOptions } from "./training-pricing";
 import type { SiteContent, Space, Training } from "./schema";
 import { optimizedImageSource } from "./images";
 import { shortSpaceName } from "./agenda";
+import { durationText, type PublicTarifs, type TarifFormat } from "./tarif";
 
 export const SITE_URL = "https://maisonbeauxlieux.com";
 export const PUBLIC_PAGES = {
@@ -26,7 +27,7 @@ export const PUBLIC_PAGES = {
   },
   "/tarifs": {
     title: "Tarifs des espaces beauté et formations | Maison Beauxlieux",
-    description: "Consultez les tarifs des espaces professionnels de Maison Beauxlieux à Vendeville : demi-journées, journées, forfaits d’heures et prix des formations esthétiques.",
+    description: "Consultez les tarifs TTC des espaces professionnels de Maison Beauxlieux à Vendeville : location à l’heure, à la demi-journée ou à la journée, packs d’heures et prix des formations esthétiques.",
     label: "Tarifs",
     image: "/images/hero-spaces.png",
   },
@@ -85,9 +86,28 @@ export const TRAINING_SESSION_DISPLAY_LIMIT = 4;
 export interface SeoData {
   content?: Pick<SiteContent, "section" | "key" | "value">[];
   space?: Space | null;
+  /** Grille publique servie (/api/tarifs) : prix TTC et durées réelles des formules. */
+  tarifs?: PublicTarifs | null;
   training?: Training | null;
   trainings?: Training[];
   sessions?: import("./agenda").PublicSession[];
+}
+
+const eur = (v: string) => `${Number(v).toLocaleString("fr-FR")} €`;
+const offerName = (f: TarifFormat) => f.formula === "hour" ? (f.min === 60 ? "1 heure" : "À l’heure") : `${f.formula === "half_day" ? "Demi-journée" : "Journée"} (${durationText(f.min)})`;
+/** Formules publiées d'un espace (grille servie) ; à défaut, demi-journée et journée du catalogue sans durée supposée. */
+function spaceOffers(space: Space, tarifs?: PublicTarifs | null): [string, string][] {
+  const published = tarifs?.spaces.find(t => t.id === space.id);
+  if (published) return [
+    ...published.formats.filter(f => f.price != null).map(f => [offerName(f), f.price!] as [string, string]),
+    ...published.packs.map(p => [`Pack ${p.hours} h`, p.price] as [string, string]),
+  ];
+  return ([["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice], ["Forfait 10 h", space.price10h], ["Forfait 30 h", space.price30h],
+    ["Forfait 60 h", space.price60h], ["Forfait 90 h", space.price90h]] as [string, string | null][]).filter((o): o is [string, string] => o[1] != null);
+}
+function spacePriceSentence(space: Space, tarifs?: PublicTarifs | null) {
+  const formats = spaceOffers(space, tarifs).filter(([name]) => !/^(Pack|Forfait) /.test(name));
+  return formats.length ? `Tarifs TTC, sans supplément le week-end : ${formats.map(([name, price]) => `${name.toLowerCase()} ${eur(price)}`).join(", ")}.` : "Les tarifs sont confirmés par l’équipe.";
 }
 
 export interface FaqAnswer {
@@ -147,7 +167,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
     return [
       { question: `À quels usages convient ${shortSpaceName(s.name)} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m².` },
       { question: "Quel matériel est indiqué pour cet espace ?", answer: `Les équipements publiés sont : ${s.equipment.join(", ")}. Consultez l’équipe si votre activité nécessite d’autres équipements.` },
-      { question: "Comment connaître le tarif et réserver ?", answer: `Le tarif de la demi-journée est de ${Number(s.halfDayPrice).toLocaleString("fr-FR")} € et celui de la journée de ${Number(s.dayPrice).toLocaleString("fr-FR")} €. Les forfaits sont présentés sur cette fiche et sur la page Tarifs. Utilisez « Demander ce créneau » pour soumettre vos horaires à l’équipe. Aucun paiement n’est demandé en ligne.` },
+      { question: "Comment connaître le tarif et réserver ?", answer: `${spacePriceSentence(s, data.tarifs)} Les packs d’heures sont présentés sur cette fiche et sur la page Tarifs. Utilisez « Demander ce créneau » pour soumettre vos horaires à l’équipe. Aucun paiement n’est demandé en ligne.` },
     ];
   }
   if (data.training) {
@@ -213,12 +233,9 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       "@type": "Service", "@id": `${canonical}#service`, name: shortSpaceName(space.name),
       description: space.description, url: canonical, image, provider: { "@id": orgId },
       serviceType: "Location d’espace professionnel beauté",
-      offers: [
-        ["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice],
-        ["Forfait 10 h", space.price10h], ["Forfait 30 h", space.price30h],
-        ["Forfait 60 h", space.price60h], ["Forfait 90 h", space.price90h],
-      ].filter(([, price]) => price !== null && price !== undefined).map(([name, price]) => ({
+      offers: spaceOffers(space, data.tarifs).map(([name, price]) => ({
         "@type": "Offer", name, price, priceCurrency: "EUR", url: canonical,
+        priceSpecification: { "@type": "PriceSpecification", price, priceCurrency: "EUR", valueAddedTaxIncluded: true },
       })),
     });
     const instances = training ? data.sessions?.slice(0, TRAINING_SESSION_DISPLAY_LIMIT)

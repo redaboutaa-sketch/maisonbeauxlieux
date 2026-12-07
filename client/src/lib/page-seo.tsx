@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useSearch, Link } from "wouter";
+import type { PublicTarifs } from "@shared/tarif";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import type { SiteContent, Space, Training } from "@shared/schema";
@@ -16,7 +17,8 @@ export function useSeoData(): { path: string; data: SeoData } {
   const { data: training } = useQuery<Training>({ queryKey: ["/api/trainings", trainingSlug], enabled: !!trainingSlug });
   const { data: trainings } = useQuery<Training[]>({ queryKey: ["/api/trainings"], enabled: path === "/formations" });
   const { data: sessions } = useQuery<PublicSession[]>({ queryKey: [`/api/agenda/training/${training?.id}`], enabled: !!training?.id, staleTime: 0 });
-  return { path, data: { content, space, training, trainings, sessions } };
+  const { data: tarifs } = useQuery<PublicTarifs>({ queryKey: ["/api/tarifs"], enabled: path === "/espaces" || path === "/tarifs" || !!spaceSlug });
+  return { path, data: { content, space, tarifs, training, trainings, sessions } };
 }
 
 export function PageSeo() {

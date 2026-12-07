@@ -8,7 +8,7 @@ import { DatePicker, DurationPicker, SpacePicker, searchSummary } from "../picke
 import { ErrorBox, icon, Logo, Shell, Skeleton, SpaceCard } from "../ui";
 
 export function useCatalog() {
-  return useQuery({ queryKey: ["catalog"], queryFn: endpoints.catalog, staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: ["catalog"], queryFn: endpoints.catalog, staleTime: 60_000 });
 }
 
 export function SearchPanel({ onSearch }: { onSearch: () => void }) {
@@ -31,7 +31,8 @@ export function SearchPanel({ onSearch }: { onSearch: () => void }) {
       </button>
     </div>
     <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 16 }} onClick={() => missing ? setOpen(missing) : onSearch()}>Rechercher</button>
-    {open === "date" && <DatePicker value={search.date} onPick={date => setSearch({ date })} onClose={() => setOpen(null)} />}
+    {open === "date" && <DatePicker value={search.date} onPick={date => setSearch({ date })} onClose={() => setOpen(null)}
+      appointmentDays={(search.spaceId ? spaces.filter(s => s.id === search.spaceId) : spaces).flatMap(s => s.appointmentDays)} />}
     {open === "space" && <SpacePicker spaces={spaces} value={search.spaceId} onPick={spaceId => setSearch({ spaceId })} onClose={() => setOpen(null)} />}
     {open === "duration" && <DurationPicker spaces={spaces} value={search} onPick={v => setSearch(v)} onClose={() => setOpen(null)} />}
   </>;

@@ -37,7 +37,7 @@ async function roomsWithRules(spaceId?: number) {
     .leftJoin(agendaPolicies, eq(agendaPolicies.spaceId, spaces.id))
     .where(spaceId ? eq(spaces.id, spaceId) : eq(spaces.isActive, true)).orderBy(asc(spaces.id));
   return rows.map(r => ({ id: r.id, name: shortSpaceName(r.name), active: r.active, policy: r.policy ?? null,
-    rules: r.policy ? { capacity: r.policy.capacity, before: r.policy.before, after: r.policy.after, lead: r.policy.lead,
+    rules: r.policy ? { capacity: r.policy.capacity, before: r.policy.before, after: r.policy.after, lead: r.policy.lead, edgeMargins: r.policy.edgeMargins !== false,
       hasOpenings: r.policy.openings.length > 0 || Boolean(r.policy.appointmentDays?.length) } : null,
     gaps: scheduleGaps(r.policy).map(g => scheduleGapLabels[g]) }));
 }

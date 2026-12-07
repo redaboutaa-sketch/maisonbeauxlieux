@@ -5,6 +5,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from 
 import { Menu, MessageSquareText, UserRound } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { useSiteContent } from "@/lib/site-content";
+import { LAUNCH_OFFER_KEY, launchOfferHidden } from "@shared/tarif";
 import logoMbl from "@assets/image_1776263779059.png";
 
 const navLinks = [
@@ -25,6 +27,8 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { user } = useAuth();
+  const { c } = useSiteContent();
+  const links = launchOfferHidden(c(LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, "visible")) ? navLinks.filter(l => l.href !== "/offre-lancement") : navLinks;
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -67,7 +71,7 @@ export function Navbar() {
         </Link>
 
         <nav className="hidden items-center gap-0.5 min-[1440px]:flex 2xl:gap-1" aria-label="Navigation principale" data-testid="nav-desktop">
-          {navLinks.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.href} href={link.href} aria-current={location === link.href ? "page" : undefined}
               className={`${navType} inline-flex min-h-10 items-center whitespace-nowrap rounded-md px-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c4997b] ${quiet} ${
@@ -108,7 +112,7 @@ export function Navbar() {
             <SheetTitle className="mb-3 font-sans text-sm font-semibold uppercase tracking-[.12em] text-[#493831]">Navigation</SheetTitle>
             <SheetDescription className="sr-only">Parcourir le site ou accéder à votre compte.</SheetDescription>
             <nav aria-label="Navigation principale" className="grid gap-0.5">
-              {navLinks.map((link) => (
+              {links.map((link) => (
                 <Link key={link.href} href={link.href} onClick={() => setOpen(false)} aria-current={location === link.href ? "page" : undefined}
                   className={`flex min-h-11 items-center rounded-md px-3 text-sm font-semibold transition-colors ${location === link.href ? "bg-[#f4e9df] text-[#784735]" : "text-[#493831] hover:bg-[#f4ece4]"}`}
                   data-testid={`link-mobile-${link.href.replace("/", "") || "home"}`}

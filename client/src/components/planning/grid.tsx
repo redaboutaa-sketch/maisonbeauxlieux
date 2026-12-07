@@ -124,7 +124,8 @@ export function MonthView({ data, onDay }: { data: Month; onDay: (day: string) =
 const shift = (hm: string, delta: number) => { const t = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + delta; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 function clientWindows(room: Board["rooms"][number]) {
   const day = room.days[0];
-  if (day?.state !== "open" || !day.ranges.length || room.rules?.before == null || room.rules?.after == null || (!room.rules.before && !room.rules.after)) return null;
+  // Horaires = temps client (marges seulement entre deux occupations) : la plage affichée est déjà celle du client.
+  if (day?.state !== "open" || !day.ranges.length || room.rules?.edgeMargins === false || room.rules?.before == null || room.rules?.after == null || (!room.rules.before && !room.rules.after)) return null;
   return <span className="text-xs text-[color:var(--pl-muted)]" data-testid="client-window"> (créneaux client {day.ranges.map(r => `${shift(r.start, room.rules!.before!)}–${shift(r.end, -room.rules!.after!)}`).join(", ")})</span>;
 }
 

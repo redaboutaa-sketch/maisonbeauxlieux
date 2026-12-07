@@ -9,11 +9,17 @@ import type { Space } from "@shared/schema";
 import { spaceImage, spaceImageAlt } from "@shared/seo";
 import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
+import { fromPrice } from "@shared/tarif";
+import { euros, useTarifs } from "@/lib/tarifs";
 
 
 function SpaceCard({ space }: { space: Space }) {
   const imgSrc = spaceImage(space);
   const name = shortSpaceName(space.name);
+  // Prix « à partir de » : formule publiée la moins chère, avec son unité (grille servie par /api/tarifs).
+  const tarifs = useTarifs();
+  const published = tarifs.data?.spaces.find(s => s.id === space.id);
+  const from = published ? fromPrice(published.formats) : null;
 
   return (
     <div className="group" data-testid={`card-space-${space.id}`}>
@@ -40,11 +46,11 @@ function SpaceCard({ space }: { space: Space }) {
         <p className="mt-2 text-sm text-[#888] line-clamp-2 leading-relaxed">
           {space.description}
         </p>
-        <div className="mt-4 flex items-baseline gap-1">
+        {from && <div className="mt-4 flex items-baseline gap-1" data-testid={`text-space-from-${space.id}`}>
           <span className="text-sm text-[#888]">À partir de</span>
-          <span className="text-2xl font-bold text-primary">{Number(space.halfDayPrice).toLocaleString("fr-FR")} €</span>
-          <span className="text-sm text-[#888]">la demi-journée</span>
-        </div>
+          <span className="text-2xl font-bold text-primary">{euros(from.price)}</span>
+          <span className="text-sm text-[#888]">{from.unit === "heure" ? "l’heure" : from.unit === "demi-journée" ? "la demi-journée" : "la journée"} TTC</span>
+        </div>}
         <div className="mt-5 flex gap-3">
           <Link href={`/espaces/${space.slug}`}>
             <Button variant="outline" size="sm" className="uppercase tracking-widest text-[10px]" data-testid={`button-space-detail-${space.id}`}>

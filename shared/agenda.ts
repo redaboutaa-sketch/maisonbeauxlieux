@@ -63,6 +63,11 @@ export const scheduleInput = z.object({
   startStep: z.number().int().min(1).max(60).optional(),
   /** Offre horaire publiée au catalogue. Absent ou faux : aucun prix horaire n'est calculé (tarif à valider ou forfait). */
   hourlyOffer: z.boolean().optional(),
+  /**
+   * Marges aux bornes d'ouverture. Absent ou vrai : préparation et nettoyage tiennent dans la plage (09:00–20:00 ⇒ client 09:15–19:45).
+   * Faux (décision du 07/12/2026) : les horaires sont ceux du client ; les marges ne s'appliquent qu'entre deux occupations.
+   */
+  edgeMargins: z.boolean().optional(),
   rates: z.array(z.object({
     formula: z.enum(keys(formulas)), min: z.number().int().min(1).max(1440), max: z.number().int().min(1).max(1440),
     /** Pas de durée au-delà du minimum (ex. 30 : 60, 90, 120 min…). Absent : toute durée entre les bornes. */
@@ -114,6 +119,8 @@ export function scheduleGaps(policy: Schedule | null | undefined): (keyof typeof
   ].filter(Boolean) as (keyof typeof scheduleGapLabels)[];
 }
 export const margins = (policy: Schedule | null | undefined) => ({ before: policy?.before ?? 0, after: policy?.after ?? 0 });
+/** Marges comptées contre les horaires d'ouverture (aucune si edgeMargins est faux). Les marges entre occupations restent `margins`. */
+export const edgeMargins = (policy: Schedule | null | undefined) => policy?.edgeMargins === false ? { before: 0, after: 0 } : margins(policy);
 export type SlotInput = z.infer<typeof slotInput>;
 export type Slot = { start: string; end: string };
 export type PublicSession = {

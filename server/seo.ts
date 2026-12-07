@@ -7,6 +7,7 @@ import { validLocal } from "./agenda/rooms";
 import { reviewApiKey, reviewPageLocation } from "../shared/reviews";
 import { publicReviews } from "./reviews/service";
 import type { SeoData } from "../shared/seo";
+import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
 
 export type RenderModule = {
   renderPage: (url: string, queries: { queryKey: string[]; data: unknown }[]) => { html: string; state: unknown };
@@ -26,8 +27,9 @@ export function registerSeoRoutes(app: Express) {
   app.get("/index.html", (_req, res) => res.redirect(308, "/"));
   app.get("/sitemap.xml", async (_req, res, next) => {
     try {
-      const [spaces, trainings] = await Promise.all([storage.getSpaces(), storage.getTrainings()]);
-      const paths = [...Object.keys(PUBLIC_PAGES), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`)];
+      const [spaces, trainings, content] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent()]);
+      const launchHidden = launchOfferHidden(content.find(c => c.section === LAUNCH_OFFER_KEY.section && c.key === LAUNCH_OFFER_KEY.key)?.value);
+      const paths = [...Object.keys(PUBLIC_PAGES).filter(p => !(launchHidden && p === "/offre-lancement")), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`)];
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Array.from(new Set(paths)).map(path => `  <url><loc>${escapeHtml(`${SITE_URL}${path}`)}</loc></url>`).join("\n")}\n</urlset>\n`;
       // No lastmod: createdAt does not prove when pricing/programs last changed.
       res.set("Cache-Control", "no-cache").type("application/xml").send(xml);
@@ -87,6 +89,12 @@ export async function respondWithPage(req: Request, res: Response, template: str
     queries.push({ queryKey: ["/api/content"], data: data.content });
     if (path === "/espaces" || path === "/tarifs") {
       queries.push({ queryKey: ["/api/spaces"], data: await storage.getSpaces() });
+    }
+    if (path === "/espaces" || path === "/tarifs" || spaceSlug) {
+      // Grille servie, rendue côté serveur : mêmes prix et durées que l'application, sans attendre le navigateur.
+      const { publicTarifs } = await import("./tarif/grid");
+      data.tarifs = await publicTarifs().catch(() => null);
+      if (data.tarifs) queries.push({ queryKey: ["/api/tarifs"], data: data.tarifs });
     }
     if (path === "/formations" || path === "/tarifs" || path === "/calendrier") {
       data.trainings = await storage.getTrainings();
