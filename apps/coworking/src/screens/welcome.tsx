@@ -1,15 +1,16 @@
 import { Link, useLocation } from "wouter";
 import { CalendarDays, Flower2, Users } from "lucide-react";
-import { asset } from "../api";
 import { LOGO } from "../ui";
 
+// Photo embarquée dans l’application (disponible hors ligne et dans les applications natives).
+const WELCOME_PHOTO = "/coworking-assets/accueil-reception.jpg";
 export const WELCOME_KEY = "mbl-welcome-seen";
 export function Welcome() {
   const [, navigate] = useLocation();
   const start = () => { try { localStorage.setItem(WELCOME_KEY, "1"); } catch { /* */ } navigate("/", { replace: true }); };
   return <main className="welcome" id="contenu">
     <div className="photo">
-      <img src={asset("/images/section-cabin.webp")} alt="Cabine de soin lumineuse de la Maison Beauxlieux" />
+      <img src={WELCOME_PHOTO} alt="Accueil de la Maison Beauxlieux : comptoir lumineux et salon d’attente" />
       <div className="logo-wrap"><img src={LOGO} alt="Maison Beauxlieux" /></div>
     </div>
     <div className="content">
