@@ -190,7 +190,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 /* ——— Bienvenue ——— */
 .welcome { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
 .welcome .photo { position: relative; flex: 1 1 52vh; min-height: 300px; overflow: hidden; }
-.welcome .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 40%; position: absolute; inset: 0; }
+.welcome .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; position: absolute; inset: 0; }
 .welcome .photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(251, 243, 238, 0) 55%, var(--bg) 100%); }
 .welcome .logo-wrap { position: absolute; top: calc(28px + var(--safe-t)); left: 0; right: 0; display: flex; justify-content: center; z-index: 1; }
 .welcome .logo-wrap img { position: static; width: 190px; height: auto; background: rgba(255, 252, 248, .86); padding: 14px 18px; border-radius: 20px; }
