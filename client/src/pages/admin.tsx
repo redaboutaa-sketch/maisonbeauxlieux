@@ -23,6 +23,7 @@ import { TeamInbox } from "@/components/support/team-inbox";
 import { SessionsAdmin } from "@/components/agenda/admin-sessions";
 import { AdminReviews } from "@/components/reviews/admin-reviews";
 import { AdminShell, useSection } from "@/components/planning/shell";
+import { Payments } from "@/components/planning/payments";
 import { PlanningHome } from "@/components/planning/home";
 import { RequestsView } from "@/components/planning/requests";
 import { Reservations, Spaces, TeamAccess } from "@/components/planning/sections";
@@ -727,6 +728,7 @@ export default function Admin() {
       {section === "demandes" && <RequestsView rooms={roomList.length ? roomList : []} />}
       {section === "reservations" && !legacyTab && <Reservations open={id => setLocation(`/admin?section=demandes&filtre=all&fiche=t:${id}`)} />}
       {section === "espaces" && !legacyTab && <Spaces overview={overview} />}
+      {section === "paiements" && <Payments />}
       {section === "clients" && !admin && <p>Section réservée à la direction.</p>}
       <Tabs value={legacyTab ?? "__none"} key={`${section}:${legacyTab}`}>
 

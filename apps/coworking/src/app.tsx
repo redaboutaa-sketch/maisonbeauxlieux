@@ -3,6 +3,7 @@ import { Redirect, Route, Router, Switch, useLocation } from "wouter";
 import { Assistance, Account, Deletion, Forgot, Login, Notifications, Profile, Register } from "./screens/account";
 import { Claim } from "./screens/claim";
 import { Forfaits } from "./screens/forfaits";
+import { PaymentReturn } from "./screens/payment";
 import { Home } from "./screens/home";
 import { RequestScreen } from "./screens/request";
 import { ReservationScreen, Reservations } from "./screens/reservations";
@@ -30,7 +31,7 @@ function Titles() {
   const [loc] = useLocation();
   useEffect(() => {
     const name = loc === "/" ? "Accueil" : loc.startsWith("/espaces/") ? "Espace" : ({ "/espaces": "Espaces", "/reservations": "Réservations", "/forfaits": "Forfaits", "/compte": "Compte",
-      "/recherche": "Disponibilités", "/demande": "Récapitulatif", "/connexion": "Connexion", "/inscription": "Créer un compte", "/bienvenue": "Bienvenue" } as Record<string, string>)[loc] ?? "Maison Beauxlieux";
+      "/recherche": "Disponibilités", "/demande": "Récapitulatif", "/connexion": "Connexion", "/paiement/retour": "Paiement", "/inscription": "Créer un compte", "/bienvenue": "Bienvenue" } as Record<string, string>)[loc] ?? "Maison Beauxlieux";
     document.title = `${name} · Maison Beauxlieux`;
   }, [loc]);
   return null;
@@ -49,6 +50,7 @@ export function App() {
       <Route path="/reservations" component={Reservations} />
       <Route path="/reservations/:id" component={ReservationScreen} />
       <Route path="/forfaits" component={Forfaits} />
+      <Route path="/paiement/retour" component={PaymentReturn} />
       <Route path="/compte" component={Account} />
       <Route path="/compte/profil" component={Profile} />
       <Route path="/compte/notifications" component={Notifications} />
