@@ -1,8 +1,9 @@
 # Grille tarifaire — décembre 2026
 
-Source : `MBL_Grille_tarifaire.pdf` (2 pages), attendu sur le serveur dans `docs/tarifs/MBL_Grille_tarifaire.pdf`.
-Il était **absent** lors de la préparation (07/12/2026) : la grille a été saisie à partir de la transcription du cadrage.
-Il reste à comparer les 42 montants avec le PDF avant l'activation.
+Source : `MBL_Grille_tarifaire.pdf` (2 pages), conservé sur le serveur dans `docs/tarifs/MBL_Grille_tarifaire.pdf` (hors Git).
+La grille a d'abord été saisie à partir de la transcription du cadrage. Le 08/12/2026, les 42 montants, les durées (4 h, 7 h), les horaires et les validités proposées ont été comparés au PDF : tout est identique.
+
+Le PDF annonce aussi un accès autonome par serrure connectée, un accès 7 j/7 et un paiement à la réservation. Ces points ne sont pas en place : ils ne sont pas affichés sur le site ni dans l'application.
 
 ## Une seule source de prix
 
