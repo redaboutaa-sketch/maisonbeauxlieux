@@ -77,6 +77,7 @@ export const PRIVATE_PAGES: Record<string, string> = {
   "/donner-un-avis": "Donner votre avis",
   "/paiement": "Paiement",
   "/paiement-succes": "Confirmation du paiement",
+  "/paiement/retour": "Paiement",
   "/reinitialiser-mot-de-passe": "Réinitialisation du mot de passe",
   "/mon-compte": "Mon compte",
   "/admin": "Administration",

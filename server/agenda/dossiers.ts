@@ -12,11 +12,20 @@ import { appointmentCovers, checkConflict, checkSchedule, clientWindow, lockRoom
 import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quoteWithFingerprint, snapshot, type Session } from "./sessions";
 import { queueReviewInvitation } from "../reviews/invitations";
 import { adjustForfaitUse, releaseForfaitUse, useForfait } from "../planning/credit";
+import { holdRental } from "../payment/service";
+import { paymentConfig } from "../payment/config";
+
+/** Libellé de l'achat (Checkout, Dashboard) : espace, format et créneau, sans donnée personnelle. */
+function paymentLabel(row: Dossier, quote: { title?: string | null; duration?: string | null }, slot: Slot) {
+  const day = parisLocal(new Date(slot.start));
+  return `Location ${quote.title ?? "espace"} · ${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)} ${day.slice(11, 16)}–${parisLocal(new Date(slot.end)).slice(11, 16)}${quote.duration ? ` (${quote.duration})` : ""}`.slice(0, 200);
+}
 
 type Dossier = typeof agendaDossiers.$inferSelect;
 type Rental = z.infer<typeof rentalQuoteInput>;
-const live = ["received", "review", "incomplete", "waitlist", "confirmed", "proposed"];
-const desired = ["review", "incomplete", "waitlist", "confirmed", "refused", "cancelled", "completed", "proposed"] as const;
+const live = ["received", "review", "incomplete", "waitlist", "confirmed", "proposed", "payment"];
+/** payment : location acceptée sous réserve du paiement en ligne (option temporaire exclusive, confirmée par le serveur après paiement). */
+const desired = ["review", "incomplete", "waitlist", "confirmed", "refused", "cancelled", "completed", "proposed", "payment"] as const;
 export const agreementInput = z.object({
   date: dateKey, channel: z.enum(["phone", "email", "onsite", "other"]), note: z.string().trim().min(4).max(300),
 }).strict();
@@ -37,6 +46,8 @@ export const decisionInput = z.object({
   internalReason: z.string().trim().max(700).optional(),
   /** Accord daté du client pour un montant différent (D3). */
   agreement: agreementInput.optional(),
+  /** Proposition : acceptée par le client, elle passe en « paiement attendu » au lieu d'être confirmée directement. */
+  payOnline: z.boolean().optional(),
 }).strict().refine(data => data.status || data.fundingStatus);
 
 /** Validation humaine d'un créneau : note de rendez-vous (D1) ou dérogation (désactivée tant qu'elle n'est pas validée). */
@@ -275,6 +286,9 @@ async function occupy(tx: Tx, row: Dossier, slot: Slot) {
 
 function validateTransition(row: Dossier, next: string) {
   if (row.status === next) return;
+  // Paiement attendu : la suite dépend de l'état réel du paiement (confirmation par le serveur, retrait de l'option depuis Paiements).
+  if (row.status === "payment") throw new SupportError(409, "Un paiement en ligne est attendu pour cette demande : retirez d’abord l’option depuis « Paiements » (la session Stripe est close avant toute libération).");
+  if (next === "payment" && (row.kind !== "rental" || !["received", "review"].includes(row.status))) throw new SupportError(409, "Ce changement d’état n’est pas autorisé.");
   if (!live.includes(row.status) || (row.status === "confirmed" && !["cancelled", "completed"].includes(next))
       || (row.status !== "confirmed" && next === "completed")
       || (row.kind === "interest" && ["confirmed", "waitlist", "proposed", "completed"].includes(next))
@@ -301,7 +315,8 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
     validateTransition(row, next);
     if (next !== row.status) {
       if (next === "cancelled" && row.status === "confirmed" && !perms.cancelConfirmed) throw new SupportError(403, "L’annulation d’une réservation confirmée est réservée au responsable planning et à la direction.");
-      if (next === "confirmed" && perms.confirm === "never") throw new SupportError(403, "Votre rôle ne permet pas de confirmer : proposez le créneau ou transmettez au responsable planning.");
+      if ((next === "confirmed" || next === "payment") && perms.confirm === "never") throw new SupportError(403, "Votre rôle ne permet pas de confirmer : proposez le créneau ou transmettez au responsable planning.");
+      if (next === "payment" && (form.forfait != null || isRetro(row))) throw new SupportError(400, "Une réservation réglée par forfait ou saisie a posteriori ne passe pas par le paiement en ligne.");
     }
     if (!perms.manualPrice && (form.price != null || form.priceReason || form.scheduleReason || form.agreement)) {
       throw new SupportError(403, "Les montants manuels, dérogations et accords tarifaires relèvent du responsable planning.");
@@ -319,7 +334,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
       let agreement: z.infer<typeof agreementInput> | undefined;
       let catalogPrice: string | null | undefined;
       let forfaitTrace: Record<string, unknown> | undefined;
-      if (row.kind === "rental" && ["confirmed", "proposed", "cancelled"].includes(next)) {
+      if (row.kind === "rental" && ["confirmed", "proposed", "cancelled", "payment"].includes(next)) {
         await lockRooms(tx, [row.spaceId]);
         if (next === "cancelled") {
           const released = await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)))
@@ -335,7 +350,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           const retro = next === "confirmed" && isRetro(row);
           if (retro && !perms.retroactive) throw new SupportError(403, "Une réservation rétroactive est confirmée par le responsable planning ou la direction.");
           const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointment, retro }).catch(error => {
-            if (next === "confirmed" && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
+            if ((next === "confirmed" || next === "payment") && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
               throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
             }
             throw error;
@@ -353,12 +368,12 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           const acceptedPrice = form.price != null ? normalizedPrice(form.price) : quote.price;
           if (acceptedPrice == null) throw new SupportError(400, "Le tarif doit être validé avant confirmation ou contre-proposition.");
           if (form.price != null && acceptedPrice !== quote.price && (!form.priceReason || form.priceReason.length < 4)) throw new SupportError(400, "Motivez le montant validé hors des règles de prix.");
-          if (next === "confirmed" && row.snapshot.price !== acceptedPrice) {
+          if ((next === "confirmed" || next === "payment") && row.snapshot.price !== acceptedPrice) {
             // D3 : exception tarifaire seulement si la direction l'a activée et avec un accord daté du client.
             if (!perms.priceException || !form.agreement) throw new SupportError(409, "Le montant diffère de la demande initiale. Soumettez d’abord une proposition au client.");
             agreement = form.agreement;
           }
-          if (next === "confirmed" && perms.confirm === "catalog" && (quote.availability !== "checked" || form.scheduleReason || acceptedPrice !== quote.price || row.snapshot.price !== quote.price)) {
+          if ((next === "confirmed" || next === "payment") && perms.confirm === "catalog" && (quote.availability !== "checked" || form.scheduleReason || acceptedPrice !== quote.price || row.snapshot.price !== quote.price)) {
             throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
           }
           // Renvoi d'une proposition identique (même créneau, même montant) : aucun nouvel événement ni e-mail.
@@ -370,8 +385,14 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           changes.validatedPrice = acceptedPrice;
           changes.validatedReason = form.priceReason || null;
           if (next === "proposed") {
+            if (form.payOnline && !paymentConfig().enabled) throw new SupportError(409, "Le paiement en ligne n’est pas ouvert : proposez le créneau sans paiement en ligne.");
             changes.proposal = slot;
             changes.proposalQuote = { ...snapshot(quote), price: acceptedPrice };
+          } else if (next === "payment") {
+            if (agreement) throw new SupportError(400, "Un montant convenu hors catalogue se confirme directement, sans paiement en ligne.");
+            const order = await holdRental(tx, { threadId, clientId: owner.clientId, spaceId: row.spaceId!, slot, price: acceptedPrice, formula: String(row.form.formula ?? ""),
+              label: paymentLabel(row, quote, slot), actorId: actor.id, now });
+            outcome = { ...outcome, payment: { order: order.id, reference: order.reference, holdUntil: order.holdUntil?.toISOString() } };
           } else {
             await occupy(tx, row, slot);
           }
@@ -387,7 +408,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
       changes.status = next;
       const [event] = await tx.insert(agendaEvents).values({
         threadId, actorId: actor.id, sessionId: row.sessionId, spaceId: row.spaceId, field: "status", from: row.status, to: next,
-        reason: form.reason, data: { scheduleReason: form.scheduleReason, appointment: form.appointment, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
+        reason: form.reason, data: { ...(form.payOnline && next === "proposed" ? { payOnline: true } : {}), ...(outcome.payment ? { payment: outcome.payment } : {}), scheduleReason: form.scheduleReason, appointment: form.appointment, priceReason: form.priceReason, proposal: changes.proposal, price: changes.validatedPrice,
           // D3 : montant catalogue et montant convenu distingués (auteur = actorId, date = createdAt de l'événement).
           ...(catalogPrice !== undefined && changes.validatedPrice !== undefined && catalogPrice !== changes.validatedPrice ? { catalogPrice, agreedPrice: changes.validatedPrice } : {}),
           internalReason: form.internalReason || undefined, agreement, ...(outcome.released ? { released: outcome.released } : {}), ...(forfaitTrace ? { forfait: forfaitTrace } : {}) },
@@ -483,13 +504,22 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
       await notifyAgendaClient(tx, threadId, `event:${event.id}`);
       return { ok: true };
     }
-    if (accept) await occupy(tx, row, row.proposal);
-    const next = accept ? "confirmed" : "review";
+    const payOnline = accept && Boolean((proposalEvent.data as { payOnline?: boolean } | null)?.payOnline);
+    if (payOnline && !paymentConfig().enabled) throw new SupportError(409, "Le paiement en ligne est momentanément indisponible : l’équipe revient vers vous pour confirmer ce créneau.");
+    let payment: Record<string, unknown> | undefined;
+    if (payOnline) {
+      // Proposition « à régler en ligne » : option temporaire et paiement attendu, confirmation par le serveur après paiement.
+      const order = await holdRental(tx, { threadId, clientId: thread.clientId, spaceId: row.spaceId!, slot: row.proposal, price: row.proposalQuote.price!,
+        formula: String(row.form.formula ?? ""), label: paymentLabel(row, row.proposalQuote, row.proposal), actorId: actor.id, now });
+      payment = { order: order.id, reference: order.reference, holdUntil: order.holdUntil?.toISOString() };
+    } else if (accept) await occupy(tx, row, row.proposal);
+    const next = payOnline ? "payment" : accept ? "confirmed" : "review";
     await tx.update(agendaDossiers).set({ status: next, updatedAt: now, current: accept ? row.proposal : row.current,
       proposal: null, proposalQuote: null, validatedPrice: accept ? row.proposalQuote.price : null,
     }).where(eq(agendaDossiers.threadId, threadId));
     const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: row.spaceId, field: "status", from: "proposed", to: next,
-      reason: accept ? "Proposition acceptée par le client" : "Proposition refusée par le client" }).returning();
+      reason: payOnline ? "Proposition acceptée par le client : paiement en ligne attendu" : accept ? "Proposition acceptée par le client" : "Proposition refusée par le client",
+      ...(payment ? { data: { payment } } : {}) }).returning();
     await notifyTeam(tx, thread, "message", `proposal:${event.id}`);
     await notifyAgendaClient(tx, threadId, `event:${event.id}`);
     return { ok: true };

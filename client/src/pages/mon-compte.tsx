@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { SigningModal } from "@/components/signing-modal";
 import { ForfaitSlotModal } from "@/components/forfait-slot-modal";
+import { PackPurchase } from "@/components/payment";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, isFuture, isPast, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -843,6 +844,7 @@ export default function MonCompte() {
 
         {/* Forfaits */}
         <TabsContent value="forfaits">
+          <div className="mb-6"><PackPurchase /></div>
           {forfaitsLoading ? (
             <div className="space-y-4">{[1, 2].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
           ) : forfaits.length === 0 ? (

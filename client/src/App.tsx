@@ -29,6 +29,7 @@ const MonCompte = lazy(() => import("@/pages/mon-compte"));
 const Admin = lazy(() => import("@/pages/admin"));
 const Paiement = lazy(() => import("@/pages/paiement"));
 const PaiementSucces = lazy(() => import("@/pages/paiement-succes"));
+const PaiementRetour = lazy(() => import("@/pages/paiement-retour"));
 const ReinitialiserMotDePasse = lazy(() => import("@/pages/reinitialiser-mot-de-passe"));
 import OffreLancement from "@/pages/offre-lancement";
 import NotFound from "@/pages/not-found";
@@ -56,6 +57,7 @@ function Router() {
       <Route path="/reservation-espace" component={ReservationEspace} />
       <Route path="/connexion" component={Connexion} />
       <Route path="/reservation" component={ONLINE_PAYMENTS_ENABLED ? Reservation : OnlineBookingUnavailable} />
+      <Route path="/paiement/retour" component={PaiementRetour} />
       <Route path="/paiement" component={ONLINE_PAYMENTS_ENABLED ? Paiement : OnlineBookingUnavailable} />
       <Route path="/paiement-succes" component={ONLINE_PAYMENTS_ENABLED ? PaiementSucces : OnlineBookingUnavailable} />
       <Route path="/reinitialiser-mot-de-passe" component={ReinitialiserMotDePasse} />

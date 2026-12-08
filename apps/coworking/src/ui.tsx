@@ -148,6 +148,7 @@ export const statusInfo = (status: string, end?: string | null): { label: string
     case "received": return { label: "Demande envoyée", tone: "wait", help: "En attente de confirmation par l’équipe. Le créneau n’est pas encore réservé." };
     case "review": return { label: "En étude", tone: "wait", help: "L’équipe étudie votre demande. Le créneau n’est pas encore réservé." };
     case "proposed": return { label: "Créneau proposé", tone: "info", help: "L’équipe vous propose un créneau : votre réponse est attendue." };
+    case "payment": return { label: "Paiement attendu", tone: "info", help: "Demande acceptée : le créneau vous est réservé temporairement, la réservation est confirmée dès réception du paiement." };
     case "confirmed": return past ? { label: "Passée", tone: "neutral", help: "Réservation passée." } : { label: "Confirmée", tone: "ok", help: "Réservation confirmée par l’équipe." };
     case "completed": return { label: "Passée", tone: "neutral", help: "Réservation terminée." };
     case "refused": return { label: "Refusée", tone: "bad", help: "L’équipe n’a pas pu accepter cette demande." };

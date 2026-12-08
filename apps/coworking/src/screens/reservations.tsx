@@ -7,9 +7,10 @@ import { dayLong, dayOfIso, euro, formulaNames, timeParis, useMe, uuid } from ".
 import { ErrorBox, Notice, PageHead, photo, Shell, Skeleton, StatusBadge, statusInfo, SessionError } from "../ui";
 import { useCatalog } from "./home";
 import { LoginPrompt } from "./account";
+import { PayPanel } from "./payment";
 
 const when = (slot: { start: string; end: string } | null) => slot ? `${dayLong(dayOfIso(slot.start))} · ${timeParis(slot.start)} – ${timeParis(slot.end)}` : "Créneau à préciser";
-const pending = (r: AppReservation) => ["received", "review", "proposed"].includes(r.status);
+const pending = (r: AppReservation) => ["received", "review", "proposed", "payment"].includes(r.status);
 const upcoming = (r: AppReservation) => r.status === "confirmed" && r.slot && Date.parse(r.slot.end) >= Date.now();
 
 export function Reservations() {
@@ -76,7 +77,7 @@ export function ReservationScreen() {
   const info = statusInfo(d.status, d.current?.end);
   const proposal = d.proposalQuote && proposalEvent && (d.status === "proposed" || d.status === "confirmed") ? d.proposalQuote : null;
   const price = d.validatedPrice ?? d.snapshot?.price ?? null;
-  const active = ["received", "review", "proposed", "confirmed"].includes(d.status) && !(d.current && Date.parse(d.current.end) < Date.now());
+  const active = ["received", "review", "proposed", "payment", "confirmed"].includes(d.status) && !(d.current && Date.parse(d.current.end) < Date.now());
   return <Shell>
     <PageHead title={d.space?.name ?? d.snapshot?.title ?? "Réservation"} back="/reservations" />
     <div className="stack" style={{ maxWidth: 680 }}>
@@ -89,6 +90,7 @@ export function ReservationScreen() {
         {d.form.forfaitWish ? <div className="line"><dt>Règlement souhaité</dt><dd>Forfait d’heures</dd></div> : null}
         <div className="line"><dt>Adresse</dt><dd>21 Bis Rue de Faches, 59175 Vendeville</dd></div>
       </dl></div>
+      {d.status === "payment" && <PayPanel threadId={d.threadId} />}
       {proposal && <section className="panel" style={{ padding: 18 }} aria-labelledby="prop">
         <h2 id="prop" className="h2" style={{ fontSize: "1.1rem" }}>{d.status === "confirmed" ? "Déplacement proposé par l’équipe" : "Créneau proposé par l’équipe"}</h2>
         <p>{proposal.dateSlots?.[0] ? when(proposal.dateSlots[0]) : ""}{proposal.price ? ` · ${euro(proposal.price)}` : ""}</p>

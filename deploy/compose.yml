@@ -51,6 +51,8 @@ services:
       - path: /opt/maisonbeauxlieux/env/preprod.env   # SMTP = Mailpit (capture locale) : aucun envoi réel depuis la préproduction
       - path: /opt/maisonbeauxlieux/env/preprod-demo.env  # DATABASE_URL → mbl_demo : recette partageable, données et comptes fictifs uniquement
         required: false                                   # absent = retour à mbl_recette (copie de la production)
+      - path: /opt/maisonbeauxlieux/env/payments-preprod.env  # Stripe en mode TEST uniquement (docs/paiements/STRIPE_SETUP.md)
+        required: false                                       # absent = paiement en ligne fermé
     environment:
       NODE_EXTRA_CA_CERTS: /tls/ca.crt
       SMTP_HOST: mailpit                              # imposé : tout e-mail de préproduction est capturé par Mailpit, jamais envoyé
@@ -76,6 +78,14 @@ services:
       - traefik.http.middlewares.mbl-preprod-auth.basicauth.realm=Preproduction Maison Beauxlieux
       - traefik.http.middlewares.mbl-preprod-auth.basicauth.removeheader=true
       - traefik.http.middlewares.mbl-preprod-headers.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow
+      # Webhook Stripe de recette : seule route de la préproduction sans authentification HTTP (Stripe ne peut pas la fournir) ;
+      # chaque requête est authentifiée par sa signature (secret propre à l'endpoint de test).
+      - traefik.http.routers.mbl-preprod-stripe.entrypoints=websecure
+      - traefik.http.routers.mbl-preprod-stripe.rule=Host(`${MBL_PREPROD_HOST:?}`) && Path(`/api/payments/stripe/webhook`) && Method(`POST`)
+      - traefik.http.routers.mbl-preprod-stripe.priority=1000
+      - traefik.http.routers.mbl-preprod-stripe.tls.certresolver=letsencrypt
+      - traefik.http.routers.mbl-preprod-stripe.middlewares=mbl-preprod-headers
+      - traefik.http.routers.mbl-preprod-stripe.service=mbl-preprod
 
   # Production : démarrée uniquement au moment de la bascule (profil « prod »).
   app-prod:
@@ -86,6 +96,8 @@ services:
     env_file:
       - path: /opt/maisonbeauxlieux/env/prod.env
       - path: /opt/maisonbeauxlieux/env/smtp.env      # SMTP Hostinger validé en recette (prioritaire sur prod.env)
+      - path: /opt/maisonbeauxlieux/env/payments-prod.env  # Stripe live : seulement après la bascule réelle demandée
+        required: false                                    # absent = paiement en ligne fermé
     environment:
       NODE_EXTRA_CA_CERTS: /tls/ca.crt
       SUPPORT_MAIL_MODE: ${MBL_PROD_MAIL_MODE:-disabled}   # prioritaire sur env_file

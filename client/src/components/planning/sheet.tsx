@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, X } from "lucide-react";
 import { formulas, parisLocal, rentalStates, trainingStates, fundingStates, type PublicSession } from "@shared/agenda";
 import { supportApi, supportDate, supportError } from "@/lib/support-api";
+import { usePaymentConfig } from "@/components/payment";
 import { Conversation, type Thread } from "@/components/support/conversation";
 import { MailRow } from "@/components/support/team-inbox";
 import {
@@ -88,6 +89,11 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     status: "confirmed", key, version: d.version,
     ...(price && { price, priceReason }), ...(derogation && scheduleReason && { scheduleReason }), ...(rules?.state === "appointment" && { appointment }), ...(withPrice && !forfait && { agreement }), ...(forfait && { forfait: Number(forfait) }),
   }), () => done("Réservation confirmée : elle apparaît dans le planning."));
+  const payments = usePaymentConfig();
+  const payable = d.kind === "rental" && Boolean(payments.data?.enabled) && ["received", "review"].includes(d.status) && !forfait && !price && d.snapshot.price != null && !d.form?.retro;
+  const hold = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
+    status: "payment", key, version: d.version, ...(rules?.state === "appointment" && { appointment }),
+  }), () => done("Demande acceptée sous réserve du paiement : le créneau est en option, le client peut payer en ligne."));
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     {d.kind === "rental" && d.current && <p className="text-sm">Créneau : <strong>{slotText(d.current)}</strong> · {fiche.thread.spaceName}</p>}
     {rules?.state === "incomplete" && <p className="pl-alert" data-testid="rules-blocked">Règles de l’espace à compléter ({rules.gaps.join(", ")}) : confirmation impossible. Un motif ne remplace pas ces règles ; {fiche.permissions.rules ? "renseignez-les dans « Règles des espaces »" : "le responsable planning doit d’abord les renseigner"}.</p>}
@@ -121,6 +127,11 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     </>}
     <Err error={action.error} />
     <button type="submit" className="pl-btn pl-btn-primary" disabled={action.isPending || blocked || (rules?.state === "appointment" && !appointmentReady(appointment))}>{action.isPending ? "Confirmation…" : "Confirmer la réservation"}</button>
+    {payable && <>
+      <p className="pl-note" data-testid="payment-accept-help">Ou acceptez sous réserve du paiement en ligne : le créneau est bloqué (option), le client paie depuis son compte et la réservation est confirmée automatiquement à réception du paiement.{payments.data?.test ? " Mode test : aucun paiement réel." : ""}</p>
+      <Err error={hold.error} />
+      <button type="button" className="pl-btn" data-testid="button-accept-payment" disabled={hold.isPending || blocked || (rules?.state === "appointment" && !appointmentReady(appointment))} onClick={hold.submit}>{hold.isPending ? "Enregistrement…" : "Accepter sous réserve du paiement en ligne"}</button>
+    </>}
   </form>;
 }
 
@@ -133,10 +144,12 @@ function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
   const [price, setPrice] = useState("");
   const [priceReason, setPriceReason] = useState("");
   const [appointment, setAppointment] = useState(blankAppointment);
+  const [payOnline, setPayOnline] = useState(false);
+  const payments = usePaymentConfig();
   const sunday = slot.start ? new Date(`${slot.start.slice(0, 10)}T12:00:00Z`).getUTCDay() === 0 : false;
   const action = useDecision(key => supportApi(`/api/team/agenda/dossiers/${fiche.thread.id}`, "PATCH", {
     status: "proposed", key, version: d.version, proposal: slot, reason: message, ...(internal && { internalReason: internal }),
-    ...(price && { price, priceReason }), ...(sunday && { appointment }),
+    ...(price && { price, priceReason }), ...(sunday && { appointment }), ...(payOnline && { payOnline: true }),
   }), (r: { unchanged?: boolean }) => done(r?.unchanged ? "Proposition identique déjà envoyée : aucun nouvel envoi." : "Proposition envoyée : elle apparaît en pointillés et ne bloque pas la salle."));
   return <form className="space-y-2" onSubmit={e => { e.preventDefault(); action.submit(); }}>
     <p className="pl-note">Une proposition ne bloque pas la salle. Si le créneau est pris avant l’acceptation, le dossier repasse « En étude » et une alerte apparaît.</p>
@@ -149,6 +162,7 @@ function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
       <Field id="p-price" label="Montant (EUR), s’il diffère ou manque"><input id="p-price" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
       <Field id="p-price-reason" label="Motif du montant (interne)"><input id="p-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} /></Field>
     </div>}
+    {d.kind === "rental" && payments.data?.enabled && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={payOnline} onChange={e => setPayOnline(e.target.checked)} /> À régler en ligne : à l’acceptation, option sur le créneau et paiement pour confirmer</label>}
     <Field id="p-message" label="Message au client *"><textarea id="p-message" rows={3} required value={message} onChange={e => setMessage(e.target.value)} maxLength={700} /></Field>
     <Field id="p-internal" label="Motif interne (jamais montré au client)"><input id="p-internal" value={internal} onChange={e => setInternal(e.target.value)} maxLength={700} /></Field>
     <Err error={action.error} />

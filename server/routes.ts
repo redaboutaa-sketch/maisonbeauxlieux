@@ -14,6 +14,7 @@ import { shortSpaceName } from "@shared/agenda";
 import { registerSupportRoutes } from "./support/routes";
 import { registerAgendaRoutes } from "./agenda/routes";
 import { registerCoworkingRoutes } from "./coworking/routes";
+import { registerPaymentRoutes, startPaymentReconciler } from "./payment/routes";
 import { registerSpacePhotoRoutes } from "./space-photos";
 import { isAppHost, nativeOrigins } from "./coworking/host";
 import { registerPlanningRoutes } from "./planning/routes";
@@ -47,7 +48,8 @@ export async function registerRoutes(
       res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
     }
     const writes = !["GET", "HEAD", "OPTIONS"].includes(req.method);
-    if (!writes || req.path === "/stripe/webhook") return next();
+    // Webhooks Stripe : sans session ni origine navigateur, authentifiés par leur signature (vérifiée dans la route).
+    if (!writes || req.path === "/stripe/webhook" || req.path === "/payments/stripe/webhook") return next();
     const origin = req.get("origin");
     // Application native (Capacitor) : origine propre à l'application installée, acceptée seulement sur l'hôte de l'application.
     // Le cookie de session SameSite=Lax n'est pas envoyé par une page tierce : aucune action authentifiée forgée possible.
@@ -105,8 +107,9 @@ export async function registerRoutes(
     next();
   }
 
-  // Reject payment/webhook requests before any credential access or data writes.
-  app.use(["/api/payments", "/api/stripe"], requireOnlinePayments);
+  // Ancien parcours Replit (paiement de l'ancienne table de réservations) : toujours fermé. Le paiement en ligne actuel
+  // (server/payment) a ses propres routes et sa propre configuration.
+  app.use(["/api/payments/publishable-key", "/api/payments/create-checkout", "/api/payments/verify", "/api/stripe"], requireOnlinePayments);
 
   async function requireAdmin(req: any, res: any, next: any) {
     if (!req.session.userId) {
@@ -364,6 +367,8 @@ export async function registerRoutes(
   registerSupportRoutes(app, ticket);
   registerAgendaRoutes(app, ticket);
   registerCoworkingRoutes(app);
+  registerPaymentRoutes(app);
+  if (process.env.NODE_ENV !== "test") startPaymentReconciler();
   registerSpacePhotoRoutes(app);
   // Grille publique commune (site et application) : prix TTC, durées des formules, horaires, version servie.
   app.get("/api/tarifs", async (_req, res) => {
@@ -777,7 +782,6 @@ export async function registerRoutes(
 
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
-        payment_method_types: ["card"],
         line_items: [{
           price_data: {
             currency: "eur",

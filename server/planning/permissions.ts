@@ -14,12 +14,14 @@ import { SupportError, type Actor, type TeamRole, type Tx } from "../support/ser
 export const settingKeys = {
   priceExceptionAgreement: "price_exception_agreement",
   rulesDerogation: "rules_derogation",
+  packOnlineSales: "pack_online_sales",
 } as const;
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
-export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false };
+export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
   rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
+  pack_online_sales: "Packs d’heures (non validée, désactivée) · Vente en ligne des packs avec paiement Stripe. À activer seulement quand la validité des packs est confirmée : la validité appliquée est celle de la grille si elle est confirmée, sinon la règle de 12 mois en vigueur",
 };
 /** Décisions arrêtées, affichées en lecture seule. */
 export const fixedDecisions = [
@@ -38,7 +40,7 @@ export type Permissions = {
 export async function readSettings(store: typeof db | Tx = db) {
   const rows = await store.select().from(planningSettings).where(inArray(planningSettings.key, Object.values(settingKeys)));
   const enabled = (key: SettingKey) => rows.find(row => row.key === key)?.enabled ?? settingDefaults[key];
-  return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), rows };
+  return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), packOnlineSales: enabled(settingKeys.packOnlineSales), rows };
 }
 
 export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement: boolean }): Permissions {
