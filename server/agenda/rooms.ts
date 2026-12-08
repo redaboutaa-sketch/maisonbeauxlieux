@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { agendaEvents, agendaOccupations, agendaPolicies, agendaSessions, bookings, forfaitSlots, spaces, supportThreads, trainings } from "@shared/schema";
-import { margins as marginsOf, parseParis, parisLocal, RETRO_DAYS, type Schedule, type Slot, type SlotInput } from "@shared/agenda";
+import { edgeMargins, margins as marginsOf, parseParis, parisLocal, RETRO_DAYS, type Schedule, type Slot, type SlotInput } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, type Tx } from "../support/service";
 
@@ -113,16 +113,16 @@ export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date, re
   // Jour « sur rendez-vous » (D1) : demande acceptée, jamais réservable automatiquement ; plage convenue contrôlée à la confirmation.
   if (policy?.appointmentDays?.includes(day)) return "appointment";
   if (!policy?.openings.length) return "unknown";
-  const { before, after } = marginsOf(policy);
+  const { before, after } = edgeMargins(policy);
   const from = minutesOf(startLocal.slice(11)) - before;
   const to = (endLocal.slice(0, 10) === startLocal.slice(0, 10) ? minutesOf(endLocal.slice(11)) : 24 * 60) + after;
   return policy.openings.some(o => o.day === day && startLocal.slice(0, 10) === endLocal.slice(0, 10)
     && minutesOf(o.start) <= from && minutesOf(o.end) >= to) ? "available" : "outside";
 }
 
-/** Fenêtre client d'une plage d'ouverture, marges déduites (ex. 09:00–20:00 → 09:15–19:45). */
+/** Fenêtre client d'une plage d'ouverture, marges déduites (ex. 09:00–20:00 → 09:15–19:45) ; plage entière si edgeMargins est faux. */
 export function clientWindow(policy: Schedule | null, range: { start: string; end: string }) {
-  const { before, after } = marginsOf(policy);
+  const { before, after } = edgeMargins(policy);
   return { start: hm(minutesOf(range.start) + before), end: hm(minutesOf(range.end) - after) };
 }
 

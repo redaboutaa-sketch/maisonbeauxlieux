@@ -2,6 +2,8 @@ import { Link } from "wouter";
 import { rentalHref } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Gift, Users, GraduationCap, CheckCircle2 } from "lucide-react";
+import { useSiteContent } from "@/lib/site-content";
+import { LAUNCH_OFFER_KEY, launchOfferHidden } from "@shared/tarif";
 
 const packs = [
   {
@@ -31,6 +33,17 @@ const packs = [
 ];
 
 export default function OffreLancement() {
+  const { c } = useSiteContent();
+  // Retirée à la bascule de la grille 2026-12 (« packs sans remise supplémentaire ») ; les packs déjà vendus gardent leurs conditions.
+  if (launchOfferHidden(c(LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, "visible"))) return (
+    <section className="py-32 text-center" data-testid="section-offre-terminee">
+      <div className="mx-auto max-w-xl px-6">
+        <h1 className="font-serif text-3xl font-bold text-[#2c2c2c]">L’offre de lancement est terminée</h1>
+        <p className="mt-4 text-sm text-[#666]">Consultez la grille tarifaire en vigueur. Les packs déjà achetés conservent leurs conditions.</p>
+        <Link href="/tarifs"><Button className="mt-8 uppercase tracking-widest text-xs">Voir les tarifs<ArrowRight className="ml-2 h-3.5 w-3.5" /></Button></Link>
+      </div>
+    </section>
+  );
   return (
     <div>
       <section className="relative py-28 bg-[#2c2c2c] text-center" data-testid="section-offre-hero">

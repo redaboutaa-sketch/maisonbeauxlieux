@@ -40,6 +40,8 @@ export function RequestScreen() {
     }),
     // Clé d'idempotence conservée jusqu'à la réussite : un nouvel essai après une coupure réseau renvoie la même demande, jamais une seconde.
     onSuccess: data => { setSent(data); saveDraft(null); client.invalidateQueries({ queryKey: ["reservations"] }); },
+    // Tarif, durée ou disponibilité modifiés depuis le récapitulatif : nouveau devis serveur affiché et nouvel accord demandé.
+    onError: error => { if (error instanceof ApiError && error.status === 409) { setAccepted(false); client.invalidateQueries({ queryKey: ["quote"] }); client.invalidateQueries({ queryKey: ["catalog"] }); } },
   });
 
   if (sent) return <Shell>
@@ -63,7 +65,7 @@ export function RequestScreen() {
         <div className="line"><dt>Date</dt><dd>{dayLong(draft.date)}</dd></div>
         <div className="line"><dt>Horaire</dt><dd>{hmToLabel(draft.start)} – {hmToLabel(addMinutes(draft.start, draft.minutes))}</dd></div>
         <div className="line"><dt>Format</dt><dd>{formulaNames[draft.formula]} · {durationLabel(draft.minutes)}</dd></div>
-        <div className="line"><dt>Montant</dt><dd>{quote.isLoading ? "Calcul…" : quote.data?.price != null ? euro(quote.data.price) : "À confirmer par l’équipe"}</dd></div>
+        <div className="line"><dt>Montant</dt><dd>{quote.isLoading ? "Calcul…" : quote.data?.price != null ? `${euro(quote.data.price)} TTC` : "À confirmer par l’équipe"}</dd></div>
       </dl></div>
       {quote.error && <Notice tone="error">{(quote.error as Error).message}{" "}
         {(quote.error as ApiError).status === 409 || (quote.error as ApiError).status === 400 ? <Link href={space ? `/espaces/${space.slug}` : "/"}>Choisir un autre créneau</Link> : null}</Notice>}
@@ -91,6 +93,7 @@ export function RequestScreen() {
         <label className="check"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
           <span>J’ai compris que cette demande doit être confirmée par l’équipe avant d’être réservée.</span></label>
         <ErrorBox error={send.error} />
+        {send.error instanceof ApiError && send.error.status === 409 && <p className="help" role="status">Le récapitulatif a été actualisé : vérifiez le montant affiché, puis confirmez à nouveau votre accord avant l’envoi.</p>}
         {send.error && (send.error as ApiError).status === 0 && <p className="help">Votre demande a peut-être déjà été reçue : renvoyer avec le même bouton ne crée pas de doublon.</p>}
         <button type="submit" className="btn btn-primary btn-block" disabled={!valid || send.isPending}>{send.isPending ? "Envoi…" : "Envoyer ma demande"}</button>
         <button type="button" className="btn-text" onClick={() => navigate(space ? `/espaces/${space.slug}` : "/")}>Modifier le créneau</button>

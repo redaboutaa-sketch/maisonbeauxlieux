@@ -42,6 +42,7 @@ npm run db:planning
 npm run db:credit
 npm run db:coworking
 npm run db:media
+npm run db:tarif
 if [[ "${1:-}" == "--planning-demo" ]]; then
   # Aperçu de démonstration isolé : jeu synthétique puis serveur local, pour les tests navigateur.
   PLANNING_DEMO_TARGET=fixture ./node_modules/.bin/tsx script/seed-planning-demo.ts > "${3:?Indiquer le fichier de sortie du jeu de démonstration}"
@@ -62,6 +63,9 @@ elif [[ "${1:-}" == "--reviews" ]]; then
 elif [[ "${1:-}" == "--photos" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-space-photos.ts "$@"
+elif [[ "${1:-}" == "--tarifs" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-tarifs.ts "$@"
 elif [[ "${1:-}" == "--coworking" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-coworking.ts "$@"

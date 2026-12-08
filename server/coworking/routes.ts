@@ -84,7 +84,10 @@ export function registerCoworkingRoutes(app: Express) {
   const base = "/api/coworking";
   app.get(`${base}/meta`, api(async () => {
     const data = { content: await storage.getSiteContent() };
+    const { currentTarif } = await import("../tarif/grid");
     return { version: COWORKING_API_VERSION, minClientVersion: 1,
+      // Version de grille servie (même valeur que /api/tarifs sur le site) : contrôle après publication.
+      tarif: await currentTarif(),
       // Réservation immédiate : non activée (validation par l'équipe en V1). Paiement en ligne : hors périmètre.
       instantBooking: false, onlinePayment: false, timezone: "Europe/Paris",
       contact: { address: contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville"),

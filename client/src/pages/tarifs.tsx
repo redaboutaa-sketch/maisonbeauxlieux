@@ -4,14 +4,25 @@ import { rentalHref, shortSpaceName } from "@shared/agenda";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, CheckCircle2, Clock, Info } from "lucide-react";
-import type { Training, Space } from "@shared/schema";
+import type { Training } from "@shared/schema";
 import { useSiteContent } from "@/lib/site-content";
 import { OptimizedImage } from "@/components/optimized-image";
 import { TrainingPrice } from "@/components/training-price";
+import { euros, formatLabel, useTarifs } from "@/lib/tarifs";
 
-function fmt(val: string | null | undefined) {
-  if (!val) return "—";
-  return Number(val).toLocaleString("fr-FR") + " €";
+/** Affichage mobile des grilles : une carte par espace, montants lisibles sans défilement horizontal. */
+function PriceCards({ rows, testId }: { testId: string; rows: { key: string; name: string; sub?: string; cells: { label: string; value: string }[] }[] }) {
+  return <ul className="space-y-3 sm:hidden" data-testid={testId}>
+    {rows.map(row => <li key={row.key} className="rounded-sm border border-[#eee] p-4">
+      <p className="font-medium text-[#2c2c2c]">{row.name}{row.sub && <span className="ml-2 text-[11px] text-[#bbb]">{row.sub}</span>}</p>
+      <dl className={`mt-3 grid gap-2 ${row.cells.length > 3 ? "grid-cols-2" : "grid-cols-3"}`}>
+        {row.cells.map(cell => <div key={cell.label} className="rounded-sm bg-[#fdfaf7] px-2 py-2 text-center">
+          <dt className="text-[11px] leading-tight text-[#888]">{cell.label}</dt>
+          <dd className="mt-1 font-bold text-[#2c2c2c]">{cell.value}</dd>
+        </div>)}
+      </dl>
+    </li>)}
+  </ul>;
 }
 
 export default function Tarifs() {
@@ -39,9 +50,26 @@ export default function Tarifs() {
   const { data: trainings, isLoading: trainingsLoading } = useQuery<Training[]>({
     queryKey: ["/api/trainings"],
   });
-  const { data: spaces, isLoading: spacesLoading } = useQuery<Space[]>({
-    queryKey: ["/api/spaces"],
+  const tarifs = useTarifs();
+  const sortedSpaces = [...(tarifs.data?.spaces ?? [])].sort((a, b) => {
+    const min = (s: typeof a) => Math.min(...s.formats.filter(f => f.price != null).map(f => Number(f.price)), Infinity);
+    return min(a) - min(b) || a.id - b.id;
   });
+  // Colonnes « Location à la carte » : formules publiées ; durée dans l'en-tête quand elle est identique pour tous les espaces.
+  const rentalColumns = (["hour", "half_day", "full_day"] as const).flatMap(formula => {
+    const all = sortedSpaces.flatMap(s => s.formats.filter(f => f.formula === formula && f.price != null));
+    if (!all.length) return [];
+    const labels = new Set(all.map(formatLabel));
+    const mixed = labels.size > 1;
+    return [{ formula, mixed, label: mixed ? (formula === "hour" ? "À l’heure" : formula === "half_day" ? "Demi-journée" : "Journée") : Array.from(labels)[0].replace(" · ", " — ") }];
+  });
+  const packHours = Array.from(new Set(sortedSpaces.flatMap(s => s.packs.map(p => p.hours)))).sort((a, b) => a - b);
+  const conditions = [
+    c("tarifs", "cond_0", "Montants TTC, aucun supplément le week-end"),
+    c("tarifs", "cond_1", "Sans engagement mensuel ni frais d’inscription"),
+    c("tarifs", "cond_2", "Eau, électricité et Wi-Fi inclus"),
+    c("tarifs", "cond_3", "Demande en ligne (site ou application), confirmée par l’équipe : aucun paiement en ligne"),
+  ];
 
   return (
     <div>
@@ -72,48 +100,79 @@ export default function Tarifs() {
           <div className="mb-10">
             <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
             <div className="mt-3 h-px w-16 bg-primary" />
-            <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Tarifs par espace</h2>
-            <p className="mt-3 text-sm text-[#888] max-w-xl">Chaque espace dispose de tarifs adaptés à sa superficie. Les forfaits en heures sont valables 12 mois calendaires à compter de leur achat validé.</p>
+            <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Location à la carte</h2>
+            <p className="mt-3 text-sm text-[#888] max-w-2xl">Tous les montants sont TTC, sans supplément le week-end. Les formules demi-journée et journée correspondent à des heures consécutives sur un créneau choisi dans les horaires d’ouverture.{tarifs.data?.hours ? <> Horaires : {tarifs.data.hours}.</> : null}</p>
           </div>
 
-          {spacesLoading ? (
+          {tarifs.isLoading ? (
             <div className="space-y-3">{[1,2,3,4,5].map(i => <Skeleton key={i} className="h-14" />)}</div>
+          ) : !tarifs.data ? (
+            <p className="text-sm text-[#888]" role="status">Les tarifs sont momentanément indisponibles. <Link href="/contact" className="text-primary underline">Contactez l’équipe.</Link></p>
           ) : (
-            <div className="overflow-x-auto" data-testid="table-prestation-tarifs">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[#e8e2dc]">
-                    <th className="text-left py-3 pr-4 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold w-44">Espace</th>
-                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">½ journée</th>
-                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">Journée</th>
-                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">10 h</th>
-                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">30 h</th>
-                    <th className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">60 h</th>
-                    <th className="text-right py-3 pl-3 text-[10px] uppercase tracking-[0.2em] text-primary/60 font-semibold">90 h</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f0ebe6]">
-                  {[...(spaces ?? [])].sort((a, b) => Number(a.halfDayPrice) - Number(b.halfDayPrice)).map((space, i) => (
-                    <tr key={space.id} className={i % 2 === 0 ? "" : "bg-[#fdfaf7]"} data-testid={`row-prestation-${space.id}`}>
-                      <td className="py-4 pr-4">
-                        <Link href={`/espaces/${space.slug}`}>
-                          <span className="font-medium text-[#2c2c2c] hover:text-primary transition-colors cursor-pointer leading-tight">
-                            {shortSpaceName(space.name)}
-                          </span>
-                        </Link>
-                        <span className="block text-[11px] text-[#bbb]">{space.surface} m²</span>
-                      </td>
-                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.halfDayPrice)}</td>
-                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.dayPrice)}</td>
-                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.price10h)}</td>
-                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.price30h)}</td>
-                      <td className="py-4 px-3 text-right font-bold text-[#2c2c2c]">{fmt(space.price60h)}</td>
-                      <td className="py-4 pl-3 text-right font-bold text-primary">{fmt(space.price90h)}</td>
+            <>
+              {/* Mobile : une carte par espace ; écrans plus larges : tableau (défilement local, jamais sur toute la page). */}
+              <PriceCards testId="cards-location-tarifs" rows={sortedSpaces.map(space => ({ key: space.slug, name: shortSpaceName(space.name), sub: `${space.surface} m²`,
+                cells: rentalColumns.map(col => { const f = space.formats.find(x => x.formula === col.formula && x.price != null); return { label: f ? formatLabel(f) : col.label, value: f ? euros(f.price!) : "—" }; }) }))} />
+              <div className="hidden overflow-x-auto sm:block" data-testid="table-location-tarifs">
+                <table className="w-full min-w-[520px] text-sm">
+                  <caption className="sr-only">Location à la carte, montants TTC</caption>
+                  <thead>
+                    <tr className="border-b border-[#e8e2dc]">
+                      <th scope="col" className="text-left py-3 pr-4 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold w-44">Espace</th>
+                      {rentalColumns.map(col => <th key={col.formula} scope="col" className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">{col.label}</th>)}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#f0ebe6]">
+                    {sortedSpaces.map((space, i) => (
+                      <tr key={space.id} className={i % 2 === 0 ? "" : "bg-[#fdfaf7]"} data-testid={`row-location-${space.slug}`}>
+                        <th scope="row" className="py-4 pr-4 text-left font-normal">
+                          <Link href={`/espaces/${space.slug}`}>
+                            <span className="font-medium text-[#2c2c2c] hover:text-primary transition-colors cursor-pointer leading-tight">{shortSpaceName(space.name)}</span>
+                          </Link>
+                          <span className="block text-[11px] text-[#bbb]">{space.surface} m²</span>
+                        </th>
+                        {rentalColumns.map(col => {
+                          const f = space.formats.find(x => x.formula === col.formula && x.price != null);
+                          return <td key={col.formula} className="py-4 px-3 text-right font-bold text-[#2c2c2c]" data-testid={`price-${space.slug}-${col.formula}`}>
+                            {f ? euros(f.price!) : "—"}{f && col.mixed ? <span className="block text-[11px] font-normal text-[#999]">{formatLabel(f)}</span> : null}
+                          </td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <h2 className="mt-14 font-serif text-2xl font-bold text-[#2c2c2c]" data-testid="title-packs">Packs d’heures prépayés</h2>
+              <p className="mt-2 mb-6 text-sm text-[#888] max-w-2xl">Montants TTC. Les packs sont valables 12 mois calendaires à compter de leur achat validé et s’achètent auprès de l’équipe.</p>
+              <PriceCards testId="cards-packs-tarifs" rows={sortedSpaces.map(space => ({ key: space.slug, name: shortSpaceName(space.name),
+                cells: packHours.map(h => { const p = space.packs.find(x => x.hours === h); return { label: `Pack ${h} h`, value: p ? euros(p.price) : "—" }; }) }))} />
+              <div className="hidden overflow-x-auto sm:block" data-testid="table-packs-tarifs">
+                <table className="w-full min-w-[520px] text-sm">
+                  <caption className="sr-only">Packs d’heures prépayés, montants TTC</caption>
+                  <thead>
+                    <tr className="border-b border-[#e8e2dc]">
+                      <th scope="col" className="text-left py-3 pr-4 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold w-44">Espace</th>
+                      {packHours.map(h => <th key={h} scope="col" className="text-right py-3 px-3 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold">Pack {h} h</th>)}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f0ebe6]">
+                    {sortedSpaces.map((space, i) => (
+                      <tr key={space.id} className={i % 2 === 0 ? "" : "bg-[#fdfaf7]"} data-testid={`row-packs-${space.slug}`}>
+                        <th scope="row" className="py-4 pr-4 text-left font-medium text-[#2c2c2c]">{shortSpaceName(space.name)}</th>
+                        {packHours.map(h => {
+                          const p = space.packs.find(x => x.hours === h);
+                          return <td key={h} className="py-4 px-3 text-right font-bold text-[#2c2c2c]" data-testid={`price-${space.slug}-pack${h}`}>{p ? euros(p.price) : "—"}</td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ul className="mt-8 grid gap-2 text-sm text-[#555] sm:grid-cols-2" data-testid="list-conditions">
+                {conditions.map((item, i) => <li key={i} className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{item}</li>)}
+              </ul>
+            </>
           )}
 
           <div className="mt-10 grid gap-16 lg:grid-cols-2">

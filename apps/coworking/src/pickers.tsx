@@ -32,10 +32,13 @@ export function Calendar({ value, onChange, closedDays = [] }: { value: string |
   </div>;
 }
 
-export function DatePicker({ value, onPick, onClose }: { value: string | null; onPick: (d: string) => void; onClose: () => void }) {
+const weekdayNames = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+/** Jours « sur rendez-vous » : issus des règles publiées (aucune mention si aucun jour ne l'est). */
+export function DatePicker({ value, onPick, onClose, appointmentDays = [] }: { value: string | null; onPick: (d: string) => void; onClose: () => void; appointmentDays?: number[] }) {
+  const days = Array.from(new Set(appointmentDays)).sort().map(d => weekdayNames[d]);
   return <Modal title="Quelle date ?" onClose={onClose}>
-    <Calendar value={value} onChange={d => { onPick(d); onClose(); }} />
-    <p className="help" style={{ marginTop: 12 }}>Le dimanche est sur rendez-vous : la demande est possible, l’équipe vous recontacte.</p>
+    <Calendar value={value} onChange={d => { onPick(d); onClose(); }} closedDays={appointmentDays} />
+    {days.length > 0 && <p className="help" style={{ marginTop: 12 }}>{days.length === 1 ? `Le ${days[0]} est` : `Les ${days.join(", ")} sont`} sur rendez-vous : la demande est possible, l’équipe vous recontacte.</p>}
   </Modal>;
 }
 

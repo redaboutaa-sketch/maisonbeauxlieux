@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningDecisions, supportThreads } from "@shared/schema";
-import { appointmentInput, dateKey, durationFits, formulas, margins, parisLocal, type Appointment, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGapLabels, shortSpaceName, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
+import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, planningAlerts, planningDecisions, siteContent, supportThreads } from "@shared/schema";
+import { LAUNCH_OFFER_KEY, launchOfferHidden } from "@shared/tarif";
+import { appointmentInput, dateKey, durationFits, edgeMargins, formulas, margins, parisLocal, type Appointment, fundingStates, keys, money, rentalForm, rentalQuoteInput, scheduleGapLabels, shortSpaceName, scheduleGaps, slotInput, trainingForm, type AgendaQuote, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
@@ -58,6 +59,12 @@ export async function slotRules(store: Executor, spaceId: number, slot: Slot, re
 export async function assessRental(store: Executor, input: Rental, slot: Slot, committing = false, excludeThread?: string, human: HumanCheck = {}, originated = false): Promise<AgendaQuote> {
   const { room, policy } = await roomConfiguration(store, input.spaceId);
   if (!room.isActive) throw new SupportError(404, "Cet espace n’est plus disponible.");
+  // Offre de lancement retirée à la bascule de grille : jamais cumulée avec la grille en vigueur.
+  if (input.offer === "lancement" && !committing) { // nouveaux devis et dépôts ; une demande déjà reçue reste traitée par l’équipe
+    const [flag] = await store.select({ value: siteContent.value }).from(siteContent)
+      .where(and(eq(siteContent.section, LAUNCH_OFFER_KEY.section), eq(siteContent.key, LAUNCH_OFFER_KEY.key)));
+    if (launchOfferHidden(flag?.value)) throw new SupportError(409, "L’offre de lancement n’est plus proposée : le tarif en vigueur s’applique. Faites une demande sans l’offre.");
+  }
   // Capacité totale : toutes les personnes présentes (professionnel·le, formateur·rice, assistant·e·s, client·e·s).
   if (policy?.capacity != null && input.guests > policy.capacity) {
     throw new SupportError(400, `Capacité dépassée : ${input.guests} personnes pour ${policy.capacity} au total dans cet espace (professionnel·le et intervenant·e·s compris).`);
@@ -69,9 +76,10 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
   if (open === "outside" && !derogation) {
     const day = new Date(`${parisLocal(slot.start).slice(0, 10)}T12:00:00Z`).getUTCDay();
     const windows = (policy?.openings ?? []).filter(o => o.day === day).map(o => clientWindow(policy, o)).map(w => `${w.start}–${w.end}`);
-    const { before, after } = margins(policy);
+    const { before, after } = edgeMargins(policy);
     throw new SupportError(409, windows.length
-      ? `Hors des plages d’ouverture : avec la préparation (${before} min) et le nettoyage (${after} min), le créneau client doit tenir entre ${windows.join(" ou ")}.`
+      ? before || after ? `Hors des plages d’ouverture : avec la préparation (${before} min) et le nettoyage (${after} min), le créneau client doit tenir entre ${windows.join(" ou ")}.`
+        : `Hors des horaires d’ouverture : le créneau doit tenir entre ${windows.join(" ou ")}.`
       : "Le créneau est hors des plages d’ouverture validées.");
   }
   if (committing && gaps.length && !derogation) {

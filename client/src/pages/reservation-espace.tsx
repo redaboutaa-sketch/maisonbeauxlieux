@@ -1,3 +1,5 @@
+import { useSiteContent } from "@/lib/site-content";
+import { LAUNCH_OFFER_KEY, launchOfferHidden } from "@shared/tarif";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "wouter";
@@ -11,7 +13,9 @@ import { Area, blankPerson, Choice, Coordinates, Dates, ErrorText, Field, Privac
 export default function ReservationEspace() {
   const p = new URLSearchParams(useSearch());
   const [spaceId, setSpace] = useState(p.get("espace") ?? "");
-  const [offer] = useState(p.get("offre") === "lancement" ? "lancement" : undefined);
+  const { c } = useSiteContent();
+  // Offre de lancement retirée : le lien historique « ?offre=lancement » ouvre une demande au tarif en vigueur.
+  const [offer] = useState(p.get("offre") === "lancement" && !launchOfferHidden(c(LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, "visible")) ? "lancement" : undefined);
   const spaces = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
   const [slot, setSlot] = useState<Slot>({ start: "", end: "" });
   const [formula, setFormula] = useState("");

@@ -65,7 +65,7 @@ function BookingPanel({ space }: { space: Space }) {
       <p style={{ fontWeight: 600, margin: "0 0 8px" }} id="duree">Durée</p>
       <div className="chips" role="group" aria-labelledby="duree">{hourDurations(format).map(m =>
         <button key={m} type="button" className="chip" aria-pressed={minutes === m} onClick={() => setSearch({ formula: "hour", minutes: m })}>{durationLabel(m)}</button>)}</div>
-      <p className="help" style={{ marginTop: 8 }}>Aucun tarif horaire n’est publié : l’équipe confirme le montant, ou la réservation est réglée avec votre forfait d’heures.</p>
+      {format.price == null && <p className="help" style={{ marginTop: 8 }}>Aucun tarif horaire n’est publié : l’équipe confirme le montant, ou la réservation est réglée avec votre forfait d’heures.</p>}
     </div>}
     <div style={{ marginTop: 18 }} aria-live="polite">
       <p style={{ fontWeight: 600, margin: "0 0 8px" }} id="debut">Heure de début · {dayLong(date)}</p>
@@ -79,12 +79,12 @@ function BookingPanel({ space }: { space: Space }) {
     </div>
     <div className={`cta-bar${start ? " sticky" : ""}`}>
       {start && minutes && <p className="notice neutral" style={{ margin: "0 0 10px" }} aria-live="polite">
-        Créneau choisi : {dayLong(date)}, de {hmToLabel(start)} à {hmToLabel(addMinutes(start, minutes))}{result?.price ? ` · ${euro(result.price)}` : ""}
+        Créneau choisi : {dayLong(date)}, de {hmToLabel(start)} à {hmToLabel(addMinutes(start, minutes))}{result?.price ? ` · ${euro(result.price)} TTC` : ""}
       </p>}
       <button type="button" className="btn btn-primary btn-block" disabled={!start} onClick={submit}>{start ? "Demander ce créneau" : "Choisissez une heure de début"}</button>
       <p className="help" style={{ textAlign: "center", marginTop: 6 }}>Demande soumise à la confirmation de l’équipe. Aucun paiement en ligne.</p>
     </div>
-    {picker && <DatePicker value={date} onPick={pick} onClose={() => setPicker(false)} />}
+    {picker && <DatePicker value={date} onPick={pick} onClose={() => setPicker(false)} appointmentDays={space.appointmentDays} />}
   </section>;
 }
 
@@ -98,9 +98,9 @@ function Details({ space }: { space: Space }) {
     <div><h2 style={{ fontSize: "1.05rem", fontWeight: 700 }}>Tarifs</h2>
       <div className="summary" style={{ marginTop: 8 }}><dl>
         {space.formats.map(f => <div className="line" key={f.formula}><dt>{formulaNames[f.formula]}{f.min === f.max ? ` (${durationLabel(f.min)})` : ""}</dt><dd>{f.price != null ? euro(f.price) : "À confirmer"}</dd></div>)}
-        {space.forfaits.map(f => <div className="line" key={f.hours}><dt>Forfait {f.hours} h</dt><dd>{euro(f.price)}</dd></div>)}
+        {space.forfaits.map(f => <div className="line" key={f.hours}><dt>Pack {f.hours} h</dt><dd>{euro(f.price)}</dd></div>)}
       </dl></div>
-      {space.forfaits.length > 0 && <p className="help" style={{ marginTop: 8 }}>Forfaits valables 12 mois calendaires à compter de leur achat validé, achetés auprès de l’équipe (pas de paiement dans l’application).</p>}
+      <p className="help" style={{ marginTop: 8 }}>Montants TTC, sans supplément le week-end.{space.forfaits.length > 0 ? " Packs d’heures valables 12 mois calendaires à compter de leur achat validé, achetés auprès de l’équipe (pas de paiement dans l’application)." : ""}</p>
     </div>
     <Link href="/compte/assistance" className="btn btn-ghost btn-block">Une question ? Contacter l’équipe</Link>
   </section>;

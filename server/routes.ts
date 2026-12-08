@@ -365,6 +365,15 @@ export async function registerRoutes(
   registerAgendaRoutes(app, ticket);
   registerCoworkingRoutes(app);
   registerSpacePhotoRoutes(app);
+  // Grille publique commune (site et application) : prix TTC, durées des formules, horaires, version servie.
+  app.get("/api/tarifs", async (_req, res) => {
+    try {
+      const { publicTarifs } = await import("./tarif/grid");
+      res.set("Cache-Control", "no-cache").json(await publicTarifs());
+    } catch {
+      res.status(503).set("Cache-Control", "no-store").json({ message: "Tarifs momentanément indisponibles." });
+    }
+  });
   registerPlanningRoutes(app);
   registerReviewRoutes(app);
   registerMeasurement(app, fixtureAudience?.settings, fixtureAudience?.deliver);
@@ -889,17 +898,23 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "ID invalide" });
-      const { name, description, surface, capacity, halfDayPrice, dayPrice, price10h, price30h, price60h, price90h, equipment, usageTypes } = req.body;
+      const { name, description, surface, capacity, hourlyPrice, halfDayPrice, dayPrice, price10h, price30h, price60h, price90h, equipment, usageTypes } = req.body;
+      // Montants TTC exacts (euros, 2 décimales au plus) : jamais de valeur libre enregistrée dans le catalogue.
+      const prices = { hourlyPrice, halfDayPrice, dayPrice, price10h, price30h, price60h, price90h };
+      const invalid = Object.entries(prices).filter(([, v]) => v != null && v !== "" && !/^\d{1,8}(?:[.,]\d{1,2})?$/.test(String(v).trim()));
+      if (invalid.length) return res.status(400).json({ message: "Montant invalide : indiquez un prix en euros TTC (ex. 39 ou 39,50)." });
+      const amount = (v: unknown) => String(v).trim().replace(",", ".");
       const updated = await storage.updateSpace(id, {
         name, description,
         surface: Number(surface),
         capacity,
-        halfDayPrice: halfDayPrice != null && halfDayPrice !== "" ? String(halfDayPrice) : undefined,
-        dayPrice: dayPrice != null && dayPrice !== "" ? String(dayPrice) : undefined,
-        price10h: price10h != null && price10h !== "" ? String(price10h) : null,
-        price30h: price30h != null && price30h !== "" ? String(price30h) : null,
-        price60h: price60h != null && price60h !== "" ? String(price60h) : null,
-        price90h: price90h != null && price90h !== "" ? String(price90h) : null,
+        hourlyPrice: hourlyPrice != null && hourlyPrice !== "" ? amount(hourlyPrice) : undefined,
+        halfDayPrice: halfDayPrice != null && halfDayPrice !== "" ? amount(halfDayPrice) : undefined,
+        dayPrice: dayPrice != null && dayPrice !== "" ? amount(dayPrice) : undefined,
+        price10h: price10h != null && price10h !== "" ? amount(price10h) : null,
+        price30h: price30h != null && price30h !== "" ? amount(price30h) : null,
+        price60h: price60h != null && price60h !== "" ? amount(price60h) : null,
+        price90h: price90h != null && price90h !== "" ? amount(price90h) : null,
         equipment: Array.isArray(equipment) ? equipment : [],
         usageTypes: Array.isArray(usageTypes) ? usageTypes : [],
       });

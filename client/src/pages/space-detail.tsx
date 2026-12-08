@@ -12,6 +12,7 @@ import type { Space } from "@shared/schema";
 import { spaceImage, spaceImageAlt } from "@shared/seo";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
+import { euros, formatLabel, pricedFormats, useTarifs } from "@/lib/tarifs";
 
 
 import { useAudienceView } from "@/lib/audience";
@@ -22,6 +23,7 @@ export default function SpaceDetail() {
     queryKey: ["/api/spaces", params?.slug],
     enabled: !!params?.slug,
   });
+  const tarifs = useTarifs();
 
   useAudienceView("view_espace", space?.id, { spaceId: space?.id });
   useAudienceView("page_view", space?.id, { spaceId: space?.id });
@@ -36,6 +38,13 @@ export default function SpaceDetail() {
       </div>
     );
   }
+
+  // Prix et durées servis par la grille commune ; à défaut (chargement), les prix du catalogue sans durée supposée.
+  const published = space ? tarifs.data?.spaces.find(s => s.id === space.id) : undefined;
+  const priceRows: [string, string][] = !space ? [] : published
+    ? [...pricedFormats(published.formats).map(f => [formatLabel(f), f.price!] as [string, string]), ...published.packs.map(p => [`Pack ${p.hours} h`, p.price] as [string, string])]
+    : ([["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice], ["Pack 10 h", space.price10h], ["Pack 30 h", space.price30h], ["Pack 60 h", space.price60h], ["Pack 90 h", space.price90h]] as [string, string | null][])
+      .filter((row): row is [string, string] => row[1] != null);
 
   if (!space) {
     return (
@@ -122,39 +131,14 @@ export default function SpaceDetail() {
                 <CardContent className="p-8">
                   <h2 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarifs</h2>
                   <div className="mt-6 space-y-2" data-testid="table-space-pricing">
-                    <div className="flex items-center justify-between py-3 border-b border-[#eee]">
-                      <span className="text-sm text-[#888]">½ journée</span>
-                      <span className="text-base font-bold text-[#2c2c2c]">{Number(space.halfDayPrice).toLocaleString("fr-FR")} €</span>
-                    </div>
-                    <div className="flex items-center justify-between py-3 border-b border-[#eee]">
-                      <span className="text-sm text-[#888]">Journée</span>
-                      <span className="text-base font-bold text-[#2c2c2c]">{Number(space.dayPrice).toLocaleString("fr-FR")} €</span>
-                    </div>
-                    {space.price10h && (
-                      <div className="flex items-center justify-between py-3 border-b border-[#eee]">
-                        <span className="text-sm text-[#888]">Forfait 10 h</span>
-                        <span className="text-base font-bold text-[#2c2c2c]">{Number(space.price10h).toLocaleString("fr-FR")} €</span>
+                    {priceRows.map(([label, price], i) => (
+                      <div key={label} className={`flex items-center justify-between py-3 ${i === priceRows.length - 1 ? "" : "border-b border-[#eee]"}`}>
+                        <span className="text-sm text-[#888]">{label}</span>
+                        <span className="text-base font-bold text-[#2c2c2c]">{euros(price)}</span>
                       </div>
-                    )}
-                    {space.price30h && (
-                      <div className="flex items-center justify-between py-3 border-b border-[#eee]">
-                        <span className="text-sm text-[#888]">Forfait 30 h</span>
-                        <span className="text-base font-bold text-[#2c2c2c]">{Number(space.price30h).toLocaleString("fr-FR")} €</span>
-                      </div>
-                    )}
-                    {space.price60h && (
-                      <div className="flex items-center justify-between py-3 border-b border-[#eee]">
-                        <span className="text-sm text-[#888]">Forfait 60 h</span>
-                        <span className="text-base font-bold text-[#2c2c2c]">{Number(space.price60h).toLocaleString("fr-FR")} €</span>
-                      </div>
-                    )}
-                    {space.price90h && (
-                      <div className="flex items-center justify-between py-3 bg-[#f9f6f2] rounded-sm px-3 -mx-1">
-                        <span className="text-sm font-medium text-primary">Forfait 90 h</span>
-                        <span className="text-base font-bold text-primary">{Number(space.price90h).toLocaleString("fr-FR")} €</span>
-                      </div>
-                    )}
+                    ))}
                   </div>
+                  <p className="mt-4 text-xs text-[#888]">Montants TTC, sans supplément le week-end. Demande confirmée par l’équipe, aucun paiement en ligne.</p>
                   <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-space">
                     <Link href={rentalHref(space.id)}>
                       Demander ce créneau

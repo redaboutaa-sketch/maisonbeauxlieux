@@ -257,7 +257,7 @@ function SpacePhotoEditor({ space }: { space: Space }) {
 
 type LocalSpace = {
   name: string; description: string; surface: string; capacity: string;
-  halfDayPrice: string; dayPrice: string; price10h: string; price30h: string;
+  hourlyPrice: string; halfDayPrice: string; dayPrice: string; price10h: string; price30h: string;
   price60h: string; price90h: string; equipment: string; usageTypes: string;
 };
 
@@ -267,6 +267,7 @@ function toLocalSpace(s: Space): LocalSpace {
     description: s.description,
     surface: String(s.surface),
     capacity: s.capacity,
+    hourlyPrice: s.hourlyPrice ?? "",
     halfDayPrice: s.halfDayPrice ?? "",
     dayPrice: s.dayPrice ?? "",
     price10h: s.price10h ?? "",
@@ -282,7 +283,7 @@ function SpaceEditor({ space }: { space: Space }) {
   const { toast } = useToast();
   const [vals, setVals] = useState<LocalSpace>(() => toLocalSpace(space));
 
-  const spaceHash = [space.id, space.name, space.halfDayPrice, space.dayPrice, space.price10h, space.description].join("|");
+  const spaceHash = [space.id, space.name, space.hourlyPrice, space.halfDayPrice, space.dayPrice, space.price10h, space.price30h, space.price60h, space.price90h, space.description].join("|");
   useEffect(() => { setVals(toLocalSpace(space)); }, [spaceHash]);
 
   const orig = toLocalSpace(space);
@@ -299,6 +300,7 @@ function SpaceEditor({ space }: { space: Space }) {
       description: vals.description,
       surface: Number(vals.surface) || space.surface,
       capacity: vals.capacity,
+      hourlyPrice: vals.hourlyPrice || null,
       halfDayPrice: vals.halfDayPrice || null,
       dayPrice: vals.dayPrice || null,
       price10h: vals.price10h || null,
@@ -311,18 +313,20 @@ function SpaceEditor({ space }: { space: Space }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/spaces"] });
       queryClient.invalidateQueries({ queryKey: ["/api/spaces", space.slug] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tarifs"] });
       toast({ title: "Espace mis à jour ✓", description: vals.name });
     },
-    onError: () => toast({ title: "Erreur", description: "Impossible de sauvegarder", variant: "destructive" }),
+    onError: (error: Error) => toast({ title: "Erreur", description: /Montant invalide/.test(error.message) ? "Montant invalide : prix en euros TTC (ex. 39 ou 39,50)." : "Impossible de sauvegarder", variant: "destructive" }),
   });
 
   const priceFields: [keyof LocalSpace, string][] = [
-    ["halfDayPrice", "½ journée"],
-    ["dayPrice", "Journée"],
-    ["price10h", "Forfait 10h"],
-    ["price30h", "Forfait 30h"],
-    ["price60h", "Forfait 60h"],
-    ["price90h", "Forfait 90h"],
+    ["hourlyPrice", "1 heure (TTC)"],
+    ["halfDayPrice", "½ journée (TTC)"],
+    ["dayPrice", "Journée (TTC)"],
+    ["price10h", "Pack 10 h (TTC)"],
+    ["price30h", "Pack 30 h (TTC)"],
+    ["price60h", "Pack 60 h (TTC)"],
+    ["price90h", "Pack 90 h (TTC)"],
   ];
 
   return (
@@ -355,8 +359,9 @@ function SpaceEditor({ space }: { space: Space }) {
         </div>
 
         <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-3">Tarifs (€)</p>
-          <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-1">Tarifs (€ TTC)</p>
+          <p className="text-xs text-muted-foreground mb-3">Source unique du site, de l’application et des devis. Durées des formules et offre horaire : règles de l’espace (onglet Planning).</p>
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7">
             {priceFields.map(([k, lbl]) => (
               <div key={k} className="space-y-1.5">
                 <label className="text-xs text-muted-foreground">{lbl}</label>
