@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Building2, CalendarDays, GraduationCap, Inbox, KeyRound, LogOut, Menu, MoreHorizontal, UserRound, Users } from "lucide-react";
+import { Building2, CalendarDays, CreditCard, GraduationCap, Inbox, KeyRound, LogOut, Menu, MoreHorizontal, UserRound, Users } from "lucide-react";
 import { roleLabels, useUrlState, type Permissions } from "./api";
 import "./planning.css";
 
-export type Section = "planning" | "demandes" | "reservations" | "formations" | "espaces" | "clients" | "plus";
+export type Section = "planning" | "demandes" | "reservations" | "paiements" | "formations" | "espaces" | "clients" | "plus";
 export const legacyTabs: Record<Section, [string, string][]> = {
-  planning: [], demandes: [],
+  planning: [], demandes: [], paiements: [],
   reservations: [["bookings", "Anciennes réservations"], ["cancellations", "Annulations (ancien système)"], ["planning", "Historique des forfaits"]],
   formations: [["sessions", "Sessions"], ["trainings", "Catalogue des formations"]],
   espaces: [["spaces", "Fiches des espaces"]],
@@ -30,6 +30,7 @@ export function AdminShell({ permissions, admin, todo, name, onLogout, children 
     { id: "planning", label: "Planning", icon: CalendarDays, show: permissions.board },
     { id: "demandes", label: "Demandes", icon: Inbox, show: true, badge: todo },
     { id: "reservations", label: "Réservations", icon: KeyRound, show: permissions.board },
+    { id: "paiements", label: "Paiements", icon: CreditCard, show: permissions.amounts && ["direction", "planning"].includes(permissions.role) },
     { id: "formations", label: "Formations", icon: GraduationCap, show: admin || permissions.rules },
     { id: "espaces", label: "Espaces", icon: Building2, show: admin || permissions.rules },
     { id: "clients", label: "Clients", icon: Users, show: admin },

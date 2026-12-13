@@ -16,11 +16,12 @@ export const creditMovements = pgTable("credit_movements", {
   slotId: integer("slot_id").references(() => forfaitSlots.id),
   /** Réservation du planning rattachée au forfait. */
   threadId: uuid("thread_id").references(() => supportThreads.id),
-  kind: text("kind").$type<"debit" | "adjustment" | "restitution" | "correction">().notNull(),
+  kind: text("kind").$type<"debit" | "adjustment" | "restitution" | "correction" | "credit">().notNull(),
   /** Variation de consommation en minutes : positive = consommée, négative = rendue au solde. */
   minutes: integer("minutes").notNull(),
+  /** credit : attribution d'un pack payé en ligne (minutes négatives = ajoutées ; trace seulement, jamais additionnée au solde). */
   /** reservation · constat (débit antérieur au registre) · deplacement · annulation · direction (correction explicite). */
-  source: text("source").$type<"reservation" | "constat" | "deplacement" | "annulation" | "direction">().notNull(),
+  source: text("source").$type<"reservation" | "constat" | "deplacement" | "annulation" | "direction" | "achat">().notNull(),
   /** Clé d'idempotence : un mouvement au plus par fait (double clic, rejeu). */
   eventKey: text("event_key").notNull(),
   actorId: integer("actor_id").references(() => users.id),

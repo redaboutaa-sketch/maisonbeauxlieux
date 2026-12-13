@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Choice, Dates, ErrorText, Field, QuoteDisplay, SlotList } from "./forms";
 import { fundingModes, fundingStates, priceEUR, rentalStates, situations, trainingStates, formatParis, type DossierDetail, type Slot } from "@shared/agenda";
 import { supportApi } from "@/lib/support-api";
+import { PayPanel, usePaymentConfig } from "@/components/payment";
 
 const names: Record<string, string> = { ...trainingStates, ...rentalStates, ...fundingStates };
 const lookup = (map: Record<string, string>, key?: string | null) => key ? map[key] ?? key : "—";
@@ -44,19 +45,22 @@ function Decision({ data, refresh }: { data: DossierDetail; refresh: () => void 
   const [priceReason, setPriceReason] = useState("");
   const [scheduleReason, setScheduleReason] = useState("");
   const [proposal, setProposal] = useState<Slot>(blankSlot);
+  const [payOnline, setPayOnline] = useState(false);
+  const payments = usePaymentConfig();
   const mutation = useMutation({
     mutationFn: () => supportApi(`/api/team/agenda/dossiers/${data.threadId}`, "PATCH", {
       ...(status && { status }), ...(funding && { fundingStatus: funding }), ...(reason && { reason }),
       ...(price !== "" && { price }), ...(priceReason && { priceReason }), ...(scheduleReason && { scheduleReason }),
-      ...(status === "proposed" && { proposal }),
+      ...(status === "proposed" && { proposal }), ...(status === "proposed" && payOnline && { payOnline: true }),
     }),
     onSuccess: () => { setStatus(""); setFunding(""); setReason(""); setProposal(blankSlot); setPrice(""); setPriceReason(""); setScheduleReason(""); refresh(); },
   });
   const rental = data.kind === "rental";
-  const closed = ["refused", "cancelled", "completed"].includes(data.status);
+  const closed = ["refused", "cancelled", "completed", "payment"].includes(data.status);
   const options = Object.entries(rental ? rentalStates : trainingStates).filter(([key]) => key !== "received" && (key !== data.status || key === "proposed") &&
     (data.status === "confirmed" ? ["cancelled", "completed"].includes(key) : key !== "completed") &&
-    (data.kind !== "interest" || !["confirmed", "waitlist"].includes(key)) && (data.status !== "proposed" || key !== "confirmed"));
+    (data.kind !== "interest" || !["confirmed", "waitlist"].includes(key)) && (data.status !== "proposed" || key !== "confirmed") &&
+    (key !== "payment" || (rental && Boolean(payments.data?.enabled) && ["received", "review"].includes(data.status))));
   return <form className="space-y-3 rounded-lg border p-4" onSubmit={e => { e.preventDefault(); if (!mutation.isPending) mutation.mutate(); }}>
     <div className="grid gap-3 sm:grid-cols-2">
       {!closed && <Choice id="dossier-change" label="Nouvelle décision" value={status} change={setStatus} items={options} placeholder="Garder l’état actuel" />}
@@ -64,7 +68,9 @@ function Decision({ data, refresh }: { data: DossierDetail; refresh: () => void 
     </div>
     {["refused", "cancelled", "proposed"].includes(status) && <Field id="dossier-decision-reason" label="Motif visible par le demandeur *" value={reason} change={setReason} maxLength={700} required />}
     {status === "proposed" && <Dates slot={proposal} setSlot={setProposal} prefix="dossier-counter" />}
-    {rental && ["proposed", "confirmed"].includes(status) && <>
+    {status === "proposed" && rental && payments.data?.enabled && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={payOnline} onChange={e => setPayOnline(e.target.checked)} /> À régler en ligne : à l’acceptation, le créneau est mis en option et le client paie pour confirmer</label>}
+    {status === "payment" && <p className="text-sm text-muted-foreground" data-testid="payment-decision-help">Le créneau est revérifié et bloqué (option exclusive) ; le client reçoit le lien « Payer et confirmer ». La réservation est confirmée automatiquement à réception du paiement ; sans paiement à l’échéance, l’option est libérée et la demande repasse en étude.</p>}
+    {rental && ["proposed", "confirmed", "payment"].includes(status) && <>
       <Field id="dossier-manual-price" label="Montant total validé en EUR, s’il diffère ou manque" value={price} change={setPrice} maxLength={11} />
       <Field id="dossier-price-reason" label="Motif du montant manuel (interne)" value={priceReason} change={setPriceReason} maxLength={400} />
       <p className="text-sm text-muted-foreground">Dimanche sur rendez-vous : confirmez depuis la fiche du planning (accord daté, canal et plage convenue).</p>
@@ -102,6 +108,8 @@ export function Dossier({ threadId, team = false, withLink = false }: { threadId
     {data.form.situation && <p className="text-sm">Situation : {lookup(situations, String(data.form.situation))}</p>}
     {data.form.organisation && <p className="text-sm">Structure : {data.form.organisation}</p>}
     {data.kind === "rental" && <p className="text-sm">{data.form.use} · {data.form.guests} personne(s){data.form.offer && " · Offre de lancement demandée"}{data.form.needs && ` · ${data.form.needs}`}</p>}
+    {data.status === "payment" && !team && <PayPanel threadId={data.threadId} />}
+    {data.status === "payment" && team && <p className="text-sm" data-testid="payment-hold">Acceptée sous réserve du paiement en ligne : le créneau est bloqué (option) jusqu’au paiement ou à l’échéance. Suivi et retrait de l’option : Administration › Paiements.</p>}
     {data.status === "proposed" && (team ? data.proposalQuote && <QuoteDisplay data={data.proposalQuote} /> : <ProposalAnswer data={data} refresh={refresh} />)}
     {data.status === "confirmed" && data.proposalQuote && !team && <ProposalAnswer data={data} refresh={refresh} move />}
     {team && <Decision key={data.threadId} data={data} refresh={refresh} />}

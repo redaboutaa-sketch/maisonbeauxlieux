@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const trainingStates = { received: "Reçue", review: "En étude", incomplete: "Informations à compléter", waitlist: "Liste d’attente", confirmed: "Confirmée", refused: "Refusée", cancelled: "Annulée", completed: "Terminée" } as const;
-export const rentalStates = { received: "Reçue", review: "En étude", proposed: "Créneau proposé", confirmed: "Confirmée", refused: "Refusée", cancelled: "Annulée", completed: "Terminée" } as const;
+export const rentalStates = { received: "Reçue", review: "En étude", proposed: "Créneau proposé", payment: "Acceptée, paiement attendu", confirmed: "Confirmée", refused: "Refusée", cancelled: "Annulée", completed: "Terminée" } as const;
 export const fundingModes = { personal: "Fonds propres", employer: "Employeur", opco: "OPCO", fafcea: "FAFCEA", aif: "France Travail / AIF", cpf: "CPF à étudier", other: "Autre", help: "Besoin d’accompagnement" } as const;
 export const fundingStates = { pending: "À étudier", review: "En étude", documents: "Informations à compléter", accepted: "Accord reçu", declined: "Refusé", not_needed: "Sans prise en charge" } as const;
 export const situations = { professional: "Professionnel·le", employee: "Salarié·e", transition: "En reconversion", jobseeker: "En recherche d’emploi", beginner: "En début d’activité", other: "Autre" } as const;

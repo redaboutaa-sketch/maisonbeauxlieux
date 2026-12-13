@@ -85,7 +85,7 @@ export function registerPlanningRoutes(app: Express) {
     const settings = await readSettings();
     return { members: await teamMembers(actor), settings: Object.entries(settingLabels).map(([key, label]) => {
       const row = settings.rows.find(r => r.key === key);
-      return { key, label, enabled: row?.enabled ?? settingDefaults[key as SettingKey], reason: row?.reason ?? (row ? null : key === "rules_derogation" ? "Non validée : désactivée par défaut" : "Décision de la direction du 29/11/2026 (valeur par défaut)"), updatedAt: row?.updatedAt?.toISOString() ?? null };
+      return { key, label, enabled: row?.enabled ?? settingDefaults[key as SettingKey], reason: row?.reason ?? (row ? null : key === "rules_derogation" || key === "pack_online_sales" ? "Non validée : désactivée par défaut" : "Décision de la direction du 29/11/2026 (valeur par défaut)"), updatedAt: row?.updatedAt?.toISOString() ?? null };
     }), decisions: fixedDecisions };
   }));
   app.post(`${base}/team/roles`, api(async req => grantRole(await team(req), z.object({
