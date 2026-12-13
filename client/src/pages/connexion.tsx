@@ -32,9 +32,13 @@ const forgotSchema = z.object({
 
 export default function Connexion() {
   const [, setLocation] = useLocation();
-  const requestedView = new URLSearchParams(useSearch()).get("vue");
+  const params = new URLSearchParams(useSearch());
+  const requestedView = params.get("vue");
+  // Lien « Payer ma réservation » : la demande visée est rouverte après connexion (identifiant de dossier, aucune donnée personnelle).
+  const thread = params.get("fil");
+  const threadParam = thread && /^[0-9a-f-]{36}$/i.test(thread) ? `&fil=${thread}` : "";
   const destination = requestedView === "messages" || requestedView === "equipe"
-    ? `/mon-compte?vue=${requestedView}` : "/mon-compte";
+    ? `/mon-compte?vue=${requestedView}${requestedView === "messages" ? threadParam : ""}` : "/mon-compte";
   const { toast } = useToast();
   const { login, register, user, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);

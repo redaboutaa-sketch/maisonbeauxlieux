@@ -11,6 +11,7 @@ import {
   type Entry, type Fiche, type FicheEvent, type Permissions,
   roomShort,
 } from "./api";
+import { SettlementCard } from "./settlement";
 
 export type SheetTarget = { type: "thread"; id: string } | { type: "entry"; entry: Entry };
 const demandeLabels: Record<string, string> = { ...trainingStates, ...rentalStates };
@@ -359,7 +360,9 @@ function Summary({ fiche }: { fiche: Fiche }) {
 
 const fieldLabel = (e: FicheEvent) => e.field === "slot" ? "Créneau déplacé" : e.field === "reschedule" ? `Déplacement ${({ proposed: "proposé", refused: "refusé par le client", conflict: "impossible (créneau pris)", withdrawn: "retiré", expired: "expiré (72 h sans réponse)" } as Record<string, string>)[e.to ?? ""] ?? e.to}`
   : e.field === "proposal_reminder" ? "Rappel envoyé au client (48 h)" : e.field === "proposal_expired" ? "Proposition expirée (72 h)"
-  : e.field === "forfait_restitution" ? "Crédit de forfait restitué" : e.field === "funding" ? `Financement : ${fundingStates[e.to as keyof typeof fundingStates] ?? e.to}` : e.field === "status" ? `Demande : ${demandeLabels[e.to ?? ""] ?? e.to}` : e.field;
+  : e.field === "forfait_restitution" ? "Crédit de forfait restitué"
+  : e.field === "payment" ? (e.to === "paid" ? "Paiement : réservation réglée" : "Paiement : règlement partiel")
+  : e.field === "payment_admin" ? `Paiement : ${({ exempt: "aucun paiement requis", open: "ouverte au paiement en ligne", link_sent: "lien de paiement envoyé", voided: "saisie neutralisée" } as Record<string, string>)[e.to ?? ""] ?? e.to}` : e.field === "funding" ? `Financement : ${fundingStates[e.to as keyof typeof fundingStates] ?? e.to}` : e.field === "status" ? `Demande : ${demandeLabels[e.to ?? ""] ?? e.to}` : e.field;
 
 function History({ fiche, thread }: { fiche: Fiche; thread?: Thread }) {
   const events = fiche.dossier?.events ?? [];
@@ -443,6 +446,8 @@ function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; n
       {panel === "convert" && !f.dossier && <section className="pl-card p-3"><Convert fiche={f} done={done} rooms={rooms} /></section>}
       {f.dossier?.status === "confirmed" && f.dossier.proposal && a.move?.allowed && <Withdraw fiche={f} done={done} />}
       {tab === "summary" && <Summary fiche={f} />}
+      {tab === "summary" && f.dossier?.kind === "rental" && ["confirmed", "completed"].includes(f.dossier.status) && f.permissions.amounts && ["direction", "planning"].includes(f.permissions.role)
+        && <SettlementCard threadId={f.thread.id} />}
       {tab === "summary" && thread.data && <section className="pl-card p-3 text-sm"><h3 className="font-medium">Dernier message</h3>
         {(() => { const last = [...thread.data.messages].reverse().find(m => m.author !== "note"); return last ? <p className="mt-1 whitespace-pre-wrap">{last.author === "client" ? "Client" : "Équipe"} · {supportDate(last.createdAt)}<br />{last.body}</p> : <p>Aucun message.</p>; })()}
         <button type="button" className="pl-more mt-1" onClick={() => setTab("conversation")}>Répondre</button></section>}

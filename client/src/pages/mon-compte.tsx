@@ -509,6 +509,8 @@ export default function MonCompte() {
   const requestedView = new URLSearchParams(search).get("vue");
   const messagesView = requestedView === "messages";
   const teamView = requestedView === "equipe";
+  const requestedThread = new URLSearchParams(search).get("fil");
+  const initialThread = requestedThread && /^[0-9a-f-]{36}$/i.test(requestedThread) ? requestedThread : null;
   const { user, isLoading: authLoading, logout } = useAuth();
   const { toast } = useToast();
   const [editingProfile, setEditingProfile] = useState(false);
@@ -518,7 +520,7 @@ export default function MonCompte() {
   });
   useEffect(() => {
     if (!authLoading && !user) {
-      setLocation(messagesView ? "/connexion?vue=messages" : teamView ? "/connexion?vue=equipe" : "/connexion", { replace: true });
+      setLocation(messagesView ? `/connexion?vue=messages${initialThread ? `&fil=${initialThread}` : ""}` : teamView ? "/connexion?vue=equipe" : "/connexion", { replace: true });
     } else if (teamView && user?.role === "admin") {
       setLocation("/admin?vue=messagerie", { replace: true });
     }
@@ -730,7 +732,7 @@ export default function MonCompte() {
           </TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="messages"><ClientMessages key={user.id} userId={user.id} /></TabsContent>
+        <TabsContent value="messages"><ClientMessages key={user.id} userId={user.id} initialThread={initialThread} /></TabsContent>
         {supportAccess?.mode === "agent" && <TabsContent value="team"><div className="space-y-8"><TeamPlanningLink /><TeamInbox key={user.id} userId={user.id} /><AgendaDossiers admin={false} /></div></TabsContent>}
 
         {/* À venir */}

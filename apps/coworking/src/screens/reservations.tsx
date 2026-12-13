@@ -7,7 +7,7 @@ import { dayLong, dayOfIso, euro, formulaNames, timeParis, useMe, uuid } from ".
 import { ErrorBox, Notice, PageHead, photo, Shell, Skeleton, StatusBadge, statusInfo, SessionError } from "../ui";
 import { useCatalog } from "./home";
 import { LoginPrompt } from "./account";
-import { PayPanel } from "./payment";
+import { PayPanel, SettlementPanel } from "./payment";
 
 const when = (slot: { start: string; end: string } | null) => slot ? `${dayLong(dayOfIso(slot.start))} · ${timeParis(slot.start)} – ${timeParis(slot.end)}` : "Créneau à préciser";
 const pending = (r: AppReservation) => ["received", "review", "proposed", "payment"].includes(r.status);
@@ -91,6 +91,7 @@ export function ReservationScreen() {
         <div className="line"><dt>Adresse</dt><dd>21 Bis Rue de Faches, 59175 Vendeville</dd></div>
       </dl></div>
       {d.status === "payment" && <PayPanel threadId={d.threadId} />}
+      {d.status === "confirmed" && <SettlementPanel threadId={d.threadId} />}
       {proposal && <section className="panel" style={{ padding: 18 }} aria-labelledby="prop">
         <h2 id="prop" className="h2" style={{ fontSize: "1.1rem" }}>{d.status === "confirmed" ? "Déplacement proposé par l’équipe" : "Créneau proposé par l’équipe"}</h2>
         <p>{proposal.dateSlots?.[0] ? when(proposal.dateSlots[0]) : ""}{proposal.price ? ` · ${euro(proposal.price)}` : ""}</p>

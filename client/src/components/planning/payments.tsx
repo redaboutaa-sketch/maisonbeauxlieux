@@ -7,7 +7,7 @@ import { formatParis } from "@shared/agenda";
 import { centsText } from "@/components/payment";
 
 type Row = {
-  id: string; reference: string; kind: "rental" | "pack"; label: string; amountCents: number; payment: string; fulfillment: string; refund: string; refundedCents: number;
+  id: string; reference: string; kind: "rental" | "pack" | "settlement"; label: string; amountCents: number; payment: string; fulfillment: string; refund: string; refundedCents: number;
   threadId: string | null; threadReference: string | null; bookingId: number | null; holdUntil: string | null; test: boolean; createdAt: string; paidAt: string | null;
   client: { name: string; email: string }; exception: string | null; tarifVersion: string | null;
   attempt: { status: string; expiresAt: string } | null; stripe: { session: string | null; paymentIntent: string | null; livemode: boolean };
@@ -65,8 +65,8 @@ function PaymentRow({ row: r, refresh }: { row: Row; refresh: () => void }) {
     </div>
     <p className="text-sm">{r.client.name} · {r.client.email}</p>
     <p className="flex flex-wrap gap-2 text-sm">
-      <span className="pl-chip" data-tone={r.payment === "succeeded" ? "ok" : r.payment === "due" ? "warn" : undefined}>Paiement : {paymentLabels[r.payment] ?? r.payment}</span>
-      <span className="pl-chip" data-tone={r.fulfillment === "done" ? "ok" : r.fulfillment === "exception" ? "warn" : undefined}>{r.kind === "pack" ? "Pack" : "Réservation"} : {fulfillmentLabels[r.fulfillment] ?? r.fulfillment}</span>
+      <span className="pl-chip" data-tone={r.payment === "succeeded" ? "ok" : r.payment === "due" ? "warn" : undefined}>Paiement : {r.kind === "settlement" && r.payment === "cancelled" ? "Annulé (montant ou réservation modifiés)" : paymentLabels[r.payment] ?? r.payment}</span>
+      <span className="pl-chip" data-tone={r.fulfillment === "done" ? "ok" : r.fulfillment === "exception" ? "warn" : undefined}>{r.kind === "pack" ? "Pack" : r.kind === "settlement" ? "Règlement d’une réservation confirmée" : "Réservation"} : {r.kind === "settlement" ? ({ pending: "En attente", done: "Enregistré", released: "—", exception: "À traiter" } as Record<string, string>)[r.fulfillment] ?? r.fulfillment : fulfillmentLabels[r.fulfillment] ?? r.fulfillment}</span>
       {r.refund !== "none" && <span className="pl-chip" data-tone="warn">{refundLabels[r.refund]}{r.refundedCents ? ` (${centsText(r.refundedCents)})` : ""}</span>}
     </p>
     <p className="text-xs text-[color:var(--pl-muted)]">Créée le {formatParis(r.createdAt)}{r.paidAt ? ` · payée le ${formatParis(r.paidAt)}` : ""}{r.holdUntil && r.payment === "due" ? ` · option jusqu’au ${formatParis(r.holdUntil)}` : ""}

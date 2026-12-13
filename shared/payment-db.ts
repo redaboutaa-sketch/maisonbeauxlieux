@@ -17,7 +17,8 @@ export const paymentOrders = pgTable("payment_orders", {
   id: uuid("id").primaryKey(),
   /** Référence lisible (rapprochement, Dashboard) : aucune donnée personnelle. */
   reference: text("reference").notNull(),
-  kind: text("kind").$type<"rental" | "pack">().notNull(),
+  /** rental : option sous réserve du paiement · pack : achat d'heures · settlement : règlement d'une réservation déjà confirmée. */
+  kind: text("kind").$type<"rental" | "pack" | "settlement">().notNull(),
   userId: integer("user_id").notNull().references(() => users.id),
   threadId: uuid("thread_id").references(() => supportThreads.id),
   spaceId: integer("space_id").references(() => spaces.id),
@@ -111,3 +112,28 @@ export const paymentJournal = pgTable("payment_journal", {
   eventKey: text("event_key"),
   at: instant("at").notNull().defaultNow(),
 }, t => [index("payment_journal_order").on(t.orderId, t.id), uniqueIndex("payment_journal_event").on(t.eventKey)]);
+
+/**
+ * Décisions de l'équipe sur le règlement d'une réservation confirmée (hors Stripe), tracées et jamais supprimées :
+ * - manual : règlement reçu hors ligne (espèces, carte sur place, virement…) : compté comme réglé, empêche un second encaissement ;
+ * - exempt : aucun paiement en ligne requis (réglée autrement, geste commercial) : aucun bouton de paiement ;
+ * - open : réservation antérieure à l'activation vérifiée par l'équipe (aucun règlement reçu) : ouverte au paiement en ligne.
+ * Une saisie erronée est neutralisée (voidedAt, auteur, motif), jamais effacée.
+ */
+export const paymentSettlements = pgTable("payment_settlements", {
+  id: uuid("id").primaryKey(),
+  threadId: uuid("thread_id").notNull().references(() => supportThreads.id),
+  kind: text("kind").$type<"manual" | "exempt" | "open">().notNull(),
+  amountCents: integer("amount_cents"),
+  /** Règlement hors ligne : especes · carte · cheque · virement · autre. */
+  method: text("method"),
+  receivedOn: text("received_on"),
+  reason: text("reason").notNull(),
+  actorId: integer("actor_id").notNull().references(() => users.id),
+  /** Clé d'idempotence de la saisie (double clic, nouvelle tentative réseau). */
+  requestKey: text("request_key").notNull(),
+  createdAt: instant("created_at").notNull().defaultNow(),
+  voidedAt: instant("voided_at"),
+  voidedBy: integer("voided_by").references(() => users.id),
+  voidReason: text("void_reason"),
+}, t => [uniqueIndex("payment_settlements_key").on(t.requestKey), index("payment_settlements_thread").on(t.threadId, t.createdAt)]);

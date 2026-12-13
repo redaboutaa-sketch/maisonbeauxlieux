@@ -13,6 +13,7 @@ import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quo
 import { queueReviewInvitation } from "../reviews/invitations";
 import { adjustForfaitUse, releaseForfaitUse, useForfait } from "../planning/credit";
 import { holdRental } from "../payment/service";
+import { afterDossierChange } from "../payment/settlement";
 import { paymentConfig } from "../payment/config";
 
 /** Libellé de l'achat (Checkout, Dashboard) : espace, format et créneau, sans donnée personnelle. */
@@ -248,7 +249,7 @@ export async function dossierDetail(threadId: string, actor: Actor) {
   if (actor.mode === "client") {
     // Seuls les champs destinés au client : jamais data (motif interne, accord, prix de décision).
     return { ...dossier, validatedReason: undefined, reference: thread.reference, session,
-      events: events.filter(event => ["status", "funding", "slot", "reschedule"].includes(event.field))
+      events: events.filter(event => ["status", "funding", "slot", "reschedule", "payment"].includes(event.field))
         .map(({ id, field, from, to, at, reason }) => ({ id, field, from, to, at, reason })) };
   }
   const perms = await permissionsFor(actor);
@@ -297,7 +298,7 @@ function validateTransition(row: Dossier, next: string) {
 }
 
 export async function decideDossier(threadId: string, actor: Actor, form: z.infer<typeof decisionInput>) {
-  return db.transaction(async tx => {
+  const result = await db.transaction(async tx => {
     const initial = await authorized(tx, threadId, actor);
     const perms = await permissionsFor(actor, tx);
     // Lock order: session, shared thread, dossier, room. Session edits also lock before
@@ -431,6 +432,9 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
     await recordDecision(tx, key, replay?.fingerprint, threadId, "decision", actor.id, outcome);
     return outcome;
   });
+  // Réservation annulée, terminée ou montant modifié : un règlement en ligne devenu obsolète est clos (session Stripe expirée).
+  await afterDossierChange(threadId);
+  return result;
 }
 
 /** Version active d'une proposition : identifiant de l'événement qui l'a émise (une proposition remplacée devient caduque). */
@@ -524,6 +528,7 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
     await notifyAgendaClient(tx, threadId, `event:${event.id}`);
     return { ok: true };
   });
+  await afterDossierChange(threadId);
   if ("conflict" in result) throw new SupportError(409, result.conflict as string);
   return result;
 }

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Choice, Dates, ErrorText, Field, QuoteDisplay, SlotList } from "./forms";
 import { fundingModes, fundingStates, priceEUR, rentalStates, situations, trainingStates, formatParis, type DossierDetail, type Slot } from "@shared/agenda";
 import { supportApi } from "@/lib/support-api";
-import { PayPanel, usePaymentConfig } from "@/components/payment";
+import { PayPanel, SettlementPanel, usePaymentConfig } from "@/components/payment";
 
 const names: Record<string, string> = { ...trainingStates, ...rentalStates, ...fundingStates };
 const lookup = (map: Record<string, string>, key?: string | null) => key ? map[key] ?? key : "—";
@@ -104,6 +104,7 @@ export function Dossier({ threadId, team = false, withLink = false }: { threadId
       {data.session && <p className="text-sm">{data.session.location}</p>}
     </div>}
     {data.validatedPrice != null && data.status !== "proposed" && <p className="text-sm">Montant validé : <strong>{priceEUR(data.validatedPrice)}</strong></p>}
+    {data.kind === "rental" && data.status === "confirmed" && !team && <SettlementPanel threadId={data.threadId} />}
     {data.funding && <p className="text-sm">Financement : {lookup(fundingModes, data.funding)} · {lookup(fundingStates, data.fundingStatus)}. La demande n’est pas une garantie de prise en charge.</p>}
     {data.form.situation && <p className="text-sm">Situation : {lookup(situations, String(data.form.situation))}</p>}
     {data.form.organisation && <p className="text-sm">Structure : {data.form.organisation}</p>}
@@ -116,7 +117,7 @@ export function Dossier({ threadId, team = false, withLink = false }: { threadId
     {withLink && <Button size="sm" variant="outline" asChild><Link href={`/admin?vue=messagerie&dossier=${data.threadId}`}>Conversation, attribution et notes internes</Link></Button>}
     <details className="rounded-lg border p-3 text-sm">
       <summary className="font-medium">Historique des décisions</summary>
-      <ul className="mt-2 space-y-2">{data.events.map(e => <li key={e.id}>{formatParis(e.at)} · {e.field === "funding" ? "Financement : " : e.field === "slot" ? "Créneau déplacé" : e.field === "reschedule" ? `Déplacement ${e.to === "proposed" ? "proposé" : e.to === "refused" ? "refusé" : e.to === "conflict" ? "impossible (créneau pris)" : "retiré"}` : ""}{["status", "funding"].includes(e.field) ? lookup(names, e.to) : ""}{e.reason && ` · ${e.reason}`}</li>)}</ul>
+      <ul className="mt-2 space-y-2">{data.events.map(e => <li key={e.id}>{formatParis(e.at)} · {e.field === "funding" ? "Financement : " : e.field === "payment" ? (e.to === "paid" ? "Réservation réglée" : "Règlement partiel") : e.field === "slot" ? "Créneau déplacé" : e.field === "reschedule" ? `Déplacement ${e.to === "proposed" ? "proposé" : e.to === "refused" ? "refusé" : e.to === "conflict" ? "impossible (créneau pris)" : "retiré"}` : ""}{["status", "funding"].includes(e.field) ? lookup(names, e.to) : ""}{e.reason && ` · ${e.reason}`}</li>)}</ul>
     </details>
   </section>;
 }

@@ -14,6 +14,7 @@ import { adjustForfaitUse } from "./credit";
 import { forfaitBalance } from "./balance";
 import { notifyAgendaClient, priceTraining, snapshot } from "../agenda/sessions";
 import { permissionsFor, require as allow, saveSetting, isSettingKey } from "./permissions";
+import { afterDossierChange } from "../payment/settlement";
 
 const time = (iso: string) => formatParis(iso, "time");
 const day = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
@@ -201,6 +202,8 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
     await recordDecision(tx, key, replay?.fingerprint, threadId, `move:${mode}`, actor.id, outcome);
     return outcome;
   });
+  // Déplacement avec changement de montant : la commande de règlement ouverte (ancien montant) est close.
+  await afterDossierChange(threadId);
   return result;
 }
 

@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { planningSettings } from "@shared/schema";
 import { db } from "../db";
 import { SupportError, type Actor, type TeamRole, type Tx } from "../support/service";
@@ -15,12 +15,14 @@ export const settingKeys = {
   priceExceptionAgreement: "price_exception_agreement",
   rulesDerogation: "rules_derogation",
   packOnlineSales: "pack_online_sales",
+  confirmedOnlinePayment: "confirmed_online_payment",
 } as const;
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
-export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false };
+export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
   rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
+  confirmed_online_payment: "Paiement en ligne des réservations confirmées (désactivé par défaut) · Le client peut régler en ligne une réservation déjà confirmée (bouton « Payer ma réservation »). Les réservations confirmées avant l’activation restent « à vérifier » : l’équipe les ouvre au paiement une par une ou enregistre le règlement reçu",
   pack_online_sales: "Packs d’heures (non validée, désactivée) · Vente en ligne des packs avec paiement Stripe. À activer seulement quand la validité des packs est confirmée : la validité appliquée est celle de la grille si elle est confirmée, sinon la règle de 12 mois en vigueur",
 };
 /** Décisions arrêtées, affichées en lecture seule. */
@@ -40,7 +42,8 @@ export type Permissions = {
 export async function readSettings(store: typeof db | Tx = db) {
   const rows = await store.select().from(planningSettings).where(inArray(planningSettings.key, Object.values(settingKeys)));
   const enabled = (key: SettingKey) => rows.find(row => row.key === key)?.enabled ?? settingDefaults[key];
-  return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), packOnlineSales: enabled(settingKeys.packOnlineSales), rows };
+  return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), packOnlineSales: enabled(settingKeys.packOnlineSales),
+    confirmedOnlinePayment: enabled(settingKeys.confirmedOnlinePayment), rows };
 }
 
 export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement: boolean }): Permissions {
@@ -83,6 +86,9 @@ export function displayName(name: string, full: boolean) {
 
 export async function saveSetting(key: SettingKey, enabled: boolean, reason: string, actorId: number) {
   await db.insert(planningSettings).values({ key, enabled, reason, updatedBy: actorId })
-    .onConflictDoUpdate({ target: planningSettings.key, set: { enabled, reason, updatedBy: actorId, updatedAt: new Date() } });
+    .onConflictDoUpdate({ target: planningSettings.key, set: { enabled, reason, updatedBy: actorId,
+      // Paiement des réservations confirmées : la date d'activation sert de borne (réservations antérieures « à vérifier ») ;
+      // elle ne change que lorsque l'état change, pas sur une simple modification du motif.
+      updatedAt: key === settingKeys.confirmedOnlinePayment ? sql`case when ${planningSettings.enabled} = ${enabled} then ${planningSettings.updatedAt} else now() end` : new Date() } });
 }
 export const isSettingKey = (value: string): value is SettingKey => Object.values(settingKeys).includes(value as SettingKey);

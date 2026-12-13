@@ -11,7 +11,7 @@ import { LoginPrompt } from "./account";
 
 export type PaymentConfig = { enabled: boolean; test: boolean; packs: { enabled: boolean; reason: string | null; validity: string | null } };
 export type Order = {
-  id: string; reference: string; kind: "rental" | "pack"; label: string; amountCents: number; payment: "due" | "succeeded" | "expired" | "cancelled" | "exception";
+  id: string; reference: string; kind: "rental" | "pack" | "settlement"; label: string; amountCents: number; payment: "due" | "succeeded" | "expired" | "cancelled" | "exception";
   fulfillment: "pending" | "done" | "released" | "exception"; refund: string; threadId: string | null; bookingId: number | null; holdUntil: string | null; test: boolean;
   attempt: { status: string; expiresAt: string; paymentStatus: string | null } | null;
 };
@@ -53,6 +53,53 @@ export function PayPanel({ threadId }: { threadId: string }) {
   </section>;
 }
 
+export type Settlement = {
+  state: "none" | "verify" | "unpaid" | "pending" | "partial" | "paid" | "failed" | "expired" | "refund_pending" | "partially_refunded" | "refunded" | "exception";
+  label: string; dueCents: number; paidCents: number; remainingCents: number; refundedCents: number; currency: "EUR"; paidAt: string | null;
+  eligible: boolean; resume: boolean; message: string | null; test: boolean;
+};
+export const amountText = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 2 });
+const retryText: Partial<Record<Settlement["state"], string>> = {
+  pending: "Un paiement est en cours : vous pouvez reprendre la page de paiement sécurisée.",
+  expired: "La session de paiement a expiré sans règlement. Vous pouvez réessayer ; votre réservation reste confirmée.",
+  failed: "Le paiement n’a pas abouti. Vous pouvez réessayer ; votre réservation reste confirmée.",
+  partial: "Une partie a déjà été réglée. Vous pouvez régler le reste en ligne.",
+};
+
+/** Réservation confirmée : statut du règlement et bouton « Payer ma réservation » (montant calculé par le serveur). */
+export function SettlementPanel({ threadId }: { threadId: string }) {
+  const query = useQuery({ queryKey: ["payment-thread", threadId], queryFn: () => api<{ settlement: Settlement | null }>(`/api/payments/thread/${threadId}`), refetchInterval: 30_000 });
+  const pay = useMutation({
+    mutationFn: () => api<{ url: string }>(`/api/payments/thread/${threadId}/settle`, "POST", { surface: "app" }),
+    onSuccess: data => goToCheckout(data.url),
+  });
+  const s = query.data?.settlement;
+  if (!s) return query.error ? <ErrorBox error={query.error} retry={() => query.refetch()} /> : null;
+  const paid = s.state === "paid";
+  return <section className="panel" style={{ padding: 18 }} aria-labelledby="regler" data-testid="settlement-panel">
+    <h2 id="regler" className="h2" style={{ fontSize: "1.1rem" }}>Paiement</h2>
+    {s.test && <p className="small"><strong>Mode test</strong> · aucun paiement réel.</p>}
+    <div className="summary" style={{ margin: "8px 0" }}><dl>
+      <div className="line"><dt>Réservation</dt><dd>Confirmée</dd></div>
+      <div className="line"><dt>Paiement</dt><dd data-testid="settlement-state">{s.label}</dd></div>
+      <div className="line"><dt>Montant total validé</dt><dd>{amountText(s.dueCents)} TTC</dd></div>
+      {s.paidCents > 0 && <div className="line"><dt>Déjà réglé</dt><dd>{amountText(s.paidCents)}{s.paidAt ? ` · le ${dayLong(dayOfIso(s.paidAt))}` : ""}</dd></div>}
+      {s.refundedCents > 0 && <div className="line"><dt>Remboursé</dt><dd>{amountText(s.refundedCents)}</dd></div>}
+      {!paid && s.remainingCents > 0 && <div className="line"><dt>Reste à régler</dt><dd><strong>{amountText(s.remainingCents)}</strong></dd></div>}
+    </dl></div>
+    {paid && <Notice tone="ok"><strong>Réservation réglée</strong> · {amountText(s.paidCents)}{s.paidAt ? ` le ${dayLong(dayOfIso(s.paidAt))}` : ""}</Notice>}
+    {s.eligible && <>
+      <p>{retryText[s.state] ?? "Votre réservation est confirmée. Vous pouvez la régler dès maintenant en ligne."}</p>
+      <button type="button" className="btn btn-primary" style={{ width: "100%" }} disabled={pay.isPending} onClick={() => pay.mutate()} data-testid="button-settle">
+        <CreditCard size={18} aria-hidden /> {s.resume ? "Reprendre le paiement" : "Payer ma réservation"} — {amountText(s.remainingCents)}
+      </button>
+      <p className="help">Paiement sécurisé par Stripe. Aucune donnée de carte n’est conservée par la Maison Beauxlieux.</p>
+    </>}
+    {!s.eligible && !paid && s.message && <p className="small muted">{s.message}</p>}
+    <ErrorBox error={pay.error} />
+  </section>;
+}
+
 /** Retour de Stripe : l'état est vérifié par le serveur (jamais déduit de l'adresse), avec un nombre limité de vérifications. */
 export function PaymentReturn() {
   const me = useMe();
@@ -78,8 +125,8 @@ export function PaymentReturn() {
   let content;
   if (query.isLoading) content = <Skeleton height={120} />;
   else if (query.error || !order) content = <ErrorBox error={query.error ?? new Error("Paiement introuvable.")} retry={() => query.refetch()} />;
-  else if (order.payment === "succeeded" && order.fulfillment === "done") content = <Notice tone="ok"><strong>Paiement confirmé</strong> · {order.kind === "pack" ? "votre pack d’heures est disponible." : "votre réservation est confirmée."} Référence {order.reference}. {link}</Notice>;
-  else if (order.payment === "succeeded" || order.payment === "exception") content = <Notice tone="warn"><strong>Paiement reçu</strong> · l’équipe vérifie et finalise votre {order.kind === "pack" ? "pack" : "réservation"}. Vous serez informé·e dans votre compte. Référence {order.reference}.</Notice>;
+  else if (order.payment === "succeeded" && order.fulfillment === "done") content = <Notice tone="ok"><strong>Paiement confirmé</strong> · {order.kind === "pack" ? "votre pack d’heures est disponible." : order.kind === "settlement" ? "votre réservation est réglée." : "votre réservation est confirmée."} Référence {order.reference}. {link}</Notice>;
+  else if (order.payment === "succeeded" || order.payment === "exception") content = <Notice tone="warn"><strong>Paiement reçu</strong> · l’équipe vérifie et finalise votre {order.kind === "pack" ? "pack" : order.kind === "settlement" ? "règlement" : "réservation"}. Vous serez informé·e dans votre compte. Référence {order.reference}.</Notice>;
   else if (order.payment === "expired" || order.payment === "cancelled") content = <Notice tone="error"><strong>Paiement non effectué</strong> · {order.kind === "rental" ? "le délai de paiement est dépassé et l’option a été libérée. L’équipe revient vers vous." : "cette commande n’est plus ouverte."} {link}</Notice>;
   else if (abandoned) content = <Notice tone="neutral"><strong>Paiement non effectué</strong> · aucun montant n’a été débité. {order.kind === "rental" && order.holdUntil ? `Vous pouvez reprendre le paiement jusqu’au ${at(order.holdUntil)}.` : ""} {link}</Notice>;
   else content = <Notice tone="info"><strong>Vérification en cours</strong> · {tries >= 20 ? "la confirmation de la banque prend plus de temps que prévu. Elle apparaîtra dans votre compte dès réception ; inutile de payer à nouveau." : "nous attendons la confirmation de Stripe…"} {link}</Notice>;
