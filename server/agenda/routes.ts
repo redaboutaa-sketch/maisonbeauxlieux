@@ -39,14 +39,19 @@ function api(run: (req: Request) => Promise<unknown>, shared = false): RequestHa
 
 export function registerAgendaRoutes(app: Express, ticket = issueConversion) {
   app.get("/api/agenda/calendar", api(async req => {
-    const filter = z.object({ month: monthKey.optional(), training: z.string().regex(/^[a-z0-9-]{1,100}$/).optional(),
+    const filter = z.object({ month: monthKey.optional(), months: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])(,20\d{2}-(0[1-9]|1[0-2])){0,11}$/).optional(), training: z.string().regex(/^[a-z0-9-]{1,100}$/).optional(),
       availability: z.enum(["open", "waitlist", "closed", "cancelled"]).optional(), upcoming: z.literal("1").optional(),
     }).parse(req.query);
-    const month = filter.month ?? yyyyMm();
-    const start = `${month}-01`;
-    const next = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 1)).toISOString().slice(0, 10);
-    return publicSessions({ slug: filter.training, availability: filter.availability,
-      from: filter.upcoming ? undefined : validLocal(`${start}T00:00`), to: filter.upcoming ? undefined : validLocal(`${next}T00:00`) });
+    // Plusieurs mois (ex. 2027-01,2027-02) : sessions de chacun des mois choisis, triées par date.
+    const months = filter.months ? Array.from(new Set(filter.months.split(","))).sort() : [filter.month ?? yyyyMm()];
+    const lists = await Promise.all(months.map(month => {
+      const start = `${month}-01`;
+      const next = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 1)).toISOString().slice(0, 10);
+      return publicSessions({ slug: filter.training, availability: filter.availability,
+        from: filter.upcoming ? undefined : validLocal(`${start}T00:00`), to: filter.upcoming ? undefined : validLocal(`${next}T00:00`) });
+    }));
+    const seen = new Set<string>();
+    return lists.flat().filter(s => !seen.has(s.id) && seen.add(s.id)).sort((a, b) => a.slots[0].start.localeCompare(b.slots[0].start));
   }, true));
   app.get("/api/agenda/training/:id", api(async req => publicSessions({ id: id.parse(req.params.id) }), true));
   app.post("/api/agenda/training/quote", api(async req => {

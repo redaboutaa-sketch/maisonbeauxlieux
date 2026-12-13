@@ -2,7 +2,7 @@
 // Lecture seule et sans appel Stripe : sert à l'affichage (client, équipe), aux contrôles avant une session et à la réalisation
 // après paiement. Le statut de la réservation (agenda_dossiers.status) et celui du règlement restent distincts.
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { agendaDossiers, agendaEvents, creditUses, paymentAttempts, paymentOrders, paymentSettlements, planningSettings, supportThreads } from "@shared/schema";
+import { agendaDossiers, agendaEvents, agendaSessions, creditUses, paymentAttempts, paymentOrders, paymentSettlements, planningSettings, supportThreads } from "@shared/schema";
 import { db } from "../db";
 import type { Tx } from "../support/service";
 import { settingKeys } from "../planning/permissions";
@@ -39,8 +39,8 @@ export function centsOf(amount: string | null | undefined) {
 }
 
 /** Réglage de la direction : ouvert ou non, et date de la dernière activation (borne des réservations « à vérifier »). */
-export async function confirmedPaymentSetting(store: Store = db) {
-  const [row] = await store.select().from(planningSettings).where(eq(planningSettings.key, settingKeys.confirmedOnlinePayment));
+export async function confirmedPaymentSetting(store: Store = db, kind: "rental" | "training" = "rental") {
+  const [row] = await store.select().from(planningSettings).where(eq(planningSettings.key, kind === "training" ? settingKeys.trainingOnlinePayment : settingKeys.confirmedOnlinePayment));
   return { enabled: Boolean(row?.enabled), since: row?.enabled ? row.updatedAt : null };
 }
 
@@ -63,7 +63,10 @@ export async function settlementState(store: Store, threadId: string, now = new 
   const entries: Settlement[] = row ? await store.select().from(paymentSettlements).where(eq(paymentSettlements.threadId, threadId)).orderBy(desc(paymentSettlements.createdAt)) : [];
   const active = entries.filter(e => !e.voidedAt);
   const [forfait] = row ? await store.select({ threadId: creditUses.threadId }).from(creditUses).where(and(eq(creditUses.threadId, threadId), eq(creditUses.status, "active"))) : [];
-  const setting = await confirmedPaymentSetting(store);
+  const setting = await confirmedPaymentSetting(store, row?.dossier.kind === "training" ? "training" : "rental");
+  // Formation : dates de la session (aucune occupation de salle portée par le dossier).
+  const [session] = row?.dossier.kind === "training" && row.dossier.sessionId
+    ? await store.select({ slots: agendaSessions.slots, lastAt: agendaSessions.lastAt, status: agendaSessions.status }).from(agendaSessions).where(eq(agendaSessions.id, row.dossier.sessionId)) : [];
   const [confirmation] = row ? await store.select({ at: agendaEvents.at }).from(agendaEvents)
     .where(and(eq(agendaEvents.threadId, threadId), eq(agendaEvents.field, "status"), eq(agendaEvents.to, "confirmed"))).orderBy(desc(agendaEvents.id)).limit(1) : [];
 
@@ -84,7 +87,7 @@ export async function settlementState(store: Store, threadId: string, now = new 
   const anomaly = orders.some(o => o.payment === "exception" || o.fulfillment === "exception" || (o.kind === "settlement" && o.exception));
   const historical = !orders.length && !manual.length && !opened && !exempt
     && (!setting.since || !confirmation || confirmation.at < setting.since);
-  const rental = dossier?.kind === "rental";
+  const rental = dossier?.kind === "rental" || (dossier?.kind === "training" && Boolean(session));
   const confirmed = dossier?.status === "confirmed" || dossier?.status === "completed";
 
   let state: SettlementStateKey;
@@ -103,13 +106,15 @@ export async function settlementState(store: Store, threadId: string, now = new 
 
   // Conditions du bouton « Payer ma réservation » (vérifiées de nouveau par le serveur avant toute session).
   const config = paymentConfig();
-  const ended = Boolean(dossier?.current && Date.parse(dossier.current.end) <= now.getTime());
+  const ended = dossier?.kind === "training" ? Boolean(session && session.lastAt.getTime() <= now.getTime())
+    : Boolean(dossier?.current && Date.parse(dossier.current.end) <= now.getTime());
   const retro = Boolean((dossier?.form as { retro?: unknown } | undefined)?.retro);
   const common = !setting.enabled ? "Le paiement en ligne des réservations confirmées n’est pas ouvert."
     : !config.enabled ? "Le paiement en ligne est momentanément indisponible. Contactez l’équipe."
     : dossier?.status !== "confirmed" ? "Cette réservation n’est pas payable en ligne."
     : retro ? "Réservation enregistrée après coup : règlement à voir avec l’équipe."
-    : ended ? "Le créneau est passé : le règlement se fait avec l’équipe."
+    : dossier?.kind === "training" && session?.status === "cancelled" ? "Cette session est annulée."
+    : ended ? (dossier?.kind === "training" ? "La formation est passée : le règlement se fait avec l’équipe." : "Le créneau est passé : le règlement se fait avec l’équipe.")
     : !payableStates.includes(state) ? (state === "paid" ? "Cette réservation est déjà réglée." : state === "verify" ? "Le règlement de cette réservation est en cours de vérification par l’équipe."
       : state === "none" ? "Aucun paiement n’est demandé pour cette réservation." : "Le paiement en ligne n’est pas disponible pour cette réservation : l’équipe revient vers vous.")
     : remainingCents <= 0 ? "Aucun montant restant à régler."
@@ -123,7 +128,7 @@ export async function settlementState(store: Store, threadId: string, now = new 
     method: paidOnlineCents && manualCents ? "mixte" : paidOnlineCents ? "en ligne (Stripe)" : manualCents ? "hors ligne" : null,
     paidAt: paidAt ? new Date(paidAt).toISOString() : null,
     eligible: block === null, block, payableAfterClaim: common === null, historical, forfait: Boolean(forfait), exempt, opened,
-    setting, confirmedAt: confirmation?.at?.toISOString() ?? null, dueOrder: dueOrder ?? null, liveSession: live(dueOrder),
+    setting, confirmedAt: confirmation?.at?.toISOString() ?? null, sessionSlots: session?.slots ?? null, dueOrder: dueOrder ?? null, liveSession: live(dueOrder),
     orders, attempts, entries,
   };
 }

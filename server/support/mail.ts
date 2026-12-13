@@ -128,6 +128,10 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
       }
       subject = job.kind === "receipt" ? "Votre demande a été enregistrée" : "Votre nouveau code de suivi";
       body = `Référence : ${thread.reference}\n\nConnectez-vous ou créez un compte avec cette adresse e-mail. Dans Mon compte → Mes messages, saisissez la référence et ce code personnel valable 24 heures :\n\n${code}\n\n${follow}`;
+      if (job.kind === "receipt") {
+        const details = await (await import("../agenda/mail-details")).trainingMailDetails(job.threadId, "receipt").catch(() => null);
+        if (details) body = `${details}\n\n${body}`;
+      }
     } else if (job.kind === "team") {
       subject = "Une demande ou un message est à traiter";
       body = `Un dossier attend votre attention : ${thread.reference}.\n\nConnectez-vous à la messagerie d’équipe pour le consulter : ${config.origin}/mon-compte?vue=equipe`;
@@ -149,6 +153,8 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
         const { payableNotice } = await import("../payment/mail");
         const notice = await payableNotice(job.threadId, config.origin).catch(() => null);
         if (notice) body = `${notice}\n\n${body}`;
+        const details = await (await import("../agenda/mail-details")).trainingMailDetails(job.threadId, "status").catch(() => null);
+        if (details) body = `${details}\n\n${body}`;
       }
     }
     try {

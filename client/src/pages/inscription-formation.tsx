@@ -8,6 +8,8 @@ import { trainingPriceOptions } from "@shared/training-pricing";
 import { supportApi } from "@/lib/support-api";
 import { emitAudience, useAudienceStart } from "@/lib/audience";
 import { blankPerson, Choice, Coordinates, ErrorText, PrivacyNotice, QuoteDisplay, RequestReceipt, RequestShell, useSendRequest } from "@/components/agenda/forms";
+import { sessionDates } from "@/components/agenda/public-sessions";
+import { useAuth } from "@/lib/auth";
 
 export default function InscriptionFormation() {
   const params = new URLSearchParams(useSearch());
@@ -15,6 +17,13 @@ export default function InscriptionFormation() {
   const [sessionId, setSession] = useState(params.get("session") ?? "");
   const [variant, setVariant] = useState("");
   const [person, setPerson] = useState(blankPerson);
+  // Client connecté : coordonnées du compte préremplies (modifiables) ; les visiteurs gardent le formulaire vide.
+  const { user } = useAuth();
+  useEffect(() => {
+    if (!user) return;
+    const u = user as { firstName?: string; lastName?: string; email?: string; phone?: string | null };
+    setPerson(p => ({ ...p, firstName: p.firstName || u.firstName || "", lastName: p.lastName || u.lastName || "", email: p.email || u.email || "", phone: p.phone || u.phone || "" }));
+  }, [user]);
   const [situation, setSituation] = useState("");
   const [funding, setFunding] = useState("");
   const [step, setStep] = useState(0);
@@ -23,7 +32,8 @@ export default function InscriptionFormation() {
   const training = trainings.data?.find(t => String(t.id) === trainingId);
   const sessions = useQuery<PublicSession[]>({ queryKey: [`/api/agenda/training/${trainingId}`], enabled: !!training, staleTime: 0 });
   const selectedSession = sessions.data?.find(s => s.id === sessionId);
-  const eligible = sessions.data?.filter(s => s.availability === "open" || s.availability === "waitlist") ?? [];
+  // Session complète : plus de demande (décision du 13/12/2026, pas de liste d'attente).
+  const eligible = sessions.data?.filter(s => s.availability === "open") ?? [];
   const options = training ? trainingPriceOptions(training).filter(option => !selectedSession?.variant || option.label === selectedSession.variant) : [];
   const selectedVariant = options.length === 1 ? options[0].label : variant;
   const selection = { trainingId: Number(trainingId), sessionId: sessionId === "interest" ? null : sessionId, variant: selectedVariant };
@@ -49,7 +59,7 @@ export default function InscriptionFormation() {
               setSession(value); setVariant("");
               if (eligible.some(s => s.id === value)) emitAudience("select_session", { trainingId: training.id, sessionId: value, placement: "form" });
             }}
-            items={[...(eligible.map(s => [s.id, `${formatParis(s.slots[0].start, "date")} · ${s.location}${s.availability === "waitlist" ? " · Liste d’attente" : ""}`] as const)),
+            items={[...(eligible.map(s => [s.id, `${sessionDates(s)}${s.price ? ` · ${s.priceFrom ? "à partir de " : ""}${Number(s.price).toLocaleString("fr-FR")} €` : ""} · ${s.seats === 1 ? "dernière place" : `${s.seats} places`}`] as const)),
               ["interest", "Être informé des prochaines dates"]]}
             placeholder={sessions.isPending ? "Chargement des dates…" : "Choisir"}
             required />}

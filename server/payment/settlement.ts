@@ -54,14 +54,19 @@ export async function startSettlement(userId: number, threadId: string, surface:
         if (due.amountCents === state.remainingCents && due.userId === userId) return { orderId: due.id };
         return { stale: due.id };
       }
-      const [space] = await tx.select({ name: spaces.name }).from(spaces).where(eq(spaces.id, state.dossier!.spaceId!));
+      const training = state.dossier!.kind === "training";
+      const [space] = !training ? await tx.select({ name: spaces.name }).from(spaces).where(eq(spaces.id, state.dossier!.spaceId!)) : [];
+      const days = (state.sessionSlots ?? []).map(s => parisLocal(s.start).slice(0, 10)).sort();
+      const day = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+      const label = training ? `Formation ${state.dossier!.snapshot.title} · ${days.length > 1 ? `du ${day(days[0])} au ${day(days[days.length - 1])}` : day(days[0] ?? "")}`.slice(0, 200)
+        : settlementLabel(space?.name ?? "espace", state.dossier!.current!);
       const tarif = await currentTarif(tx);
       const id = randomUUID();
       await tx.insert(paymentOrders).values({
         id, reference: reference(), kind: "settlement", userId, threadId, spaceId: state.dossier!.spaceId, amountCents: state.remainingCents, currency: "eur",
-        label: settlementLabel(space?.name ?? "espace", state.dossier!.current!), tarifVersion: tarif.version, tarifFingerprint: tarif.fingerprint,
+        label, tarifVersion: tarif.version, tarifFingerprint: tarif.fingerprint,
         livemode: paymentConfig().livemode, createdBy: userId,
-        terms: { slot: state.dossier!.current, validatedPrice: state.dossier!.validatedPrice, alreadyPaidCents: state.paidCents, remainingCents: state.remainingCents,
+        terms: { ...(training ? { sessionId: state.dossier!.sessionId, slots: state.sessionSlots } : { slot: state.dossier!.current }), validatedPrice: state.dossier!.validatedPrice, alreadyPaidCents: state.paidCents, remainingCents: state.remainingCents,
           taxes: "TTC", conditions: "Règlement d’une réservation déjà confirmée : le paiement ne modifie pas la réservation." },
       });
       await journal(tx, id, "reglement_ouvert", surface, { amountCents: state.remainingCents, alreadyPaidCents: state.paidCents });
@@ -179,7 +184,7 @@ async function decision(actor: Actor, threadId: string, input: { key: string; re
   return db.transaction(async tx => {
     await tx.select({ id: supportThreads.id }).from(supportThreads).where(eq(supportThreads.id, threadId)).for("update");
     const state = await settlementState(tx, threadId);
-    if (!state.dossier || state.dossier.kind !== "rental" || !["confirmed", "completed"].includes(state.dossier.status)) throw new SupportError(409, "Seule une location confirmée se règle ici.");
+    if (!state.dossier || !["rental", "training"].includes(state.dossier.kind) || !["confirmed", "completed"].includes(state.dossier.status)) throw new SupportError(409, "Seule une location ou une inscription confirmée se règle ici.");
     if (state.dueOrder) throw new SupportError(409, "Un paiement en ligne vient d’être ouvert : actualisez puis réessayez.");
     if (["exception", "refund_pending"].includes(state.state)) throw new SupportError(409, "Un paiement est à traiter (anomalie ou remboursement en cours) : voir Administration › Paiements.");
     return run(tx, state);
@@ -198,7 +203,7 @@ export async function recordManualSettlement(actor: Actor, threadId: string, inp
     const id = randomUUID();
     await tx.insert(paymentSettlements).values({ id, threadId, kind: "manual", amountCents: cents, method: input.method, receivedOn: input.receivedOn, reason: input.reason, actorId: actor.id, requestKey: input.key });
     const remaining = state.remainingCents - cents;
-    await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: state.dossier!.spaceId, field: "payment", from: null, to: remaining === 0 ? "paid" : "partial",
+    await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: state.dossier!.spaceId, sessionId: state.dossier!.sessionId, field: "payment", from: null, to: remaining === 0 ? "paid" : "partial",
       reason: remaining === 0 ? "Règlement enregistré par l’équipe : réservation réglée" : `Règlement enregistré par l’équipe : ${euros(cents)} (reste ${euros(remaining)})`,
       data: { settlement: id, method: input.method, internalReason: input.reason } });
     return { ok: true, id, remainingCents: remaining };

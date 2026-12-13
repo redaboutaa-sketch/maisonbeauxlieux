@@ -56,7 +56,8 @@ const retryText: Partial<Record<Settlement["state"], string>> = {
 };
 
 /** Réservation confirmée : statut du règlement et bouton « Payer ma réservation » (montant calculé par le serveur). */
-export function SettlementPanel({ threadId }: { threadId: string }) {
+export function SettlementPanel({ threadId, kind = "rental" }: { threadId: string; kind?: "rental" | "training" }) {
+  const noun = kind === "training" ? "inscription" : "réservation";
   const query = useQuery({ queryKey: ["/api/payments/thread", threadId], queryFn: () => supportApi<{ settlement: Settlement | null }>(`/api/payments/thread/${threadId}`), refetchInterval: 30_000 });
   const pay = useMutation({ mutationFn: () => supportApi<{ url: string }>(`/api/payments/thread/${threadId}/settle`, "POST", { surface: "site" }), onSuccess: d => goToCheckout(d.url) });
   const s = query.data?.settlement;
@@ -66,18 +67,18 @@ export function SettlementPanel({ threadId }: { threadId: string }) {
     <h3 id="settlement-title" className="font-semibold">Paiement</h3>
     {s.test && <p className="text-sm font-medium" data-testid="payment-test-mode">Mode test · aucun paiement réel.</p>}
     <dl className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-      <dt className="text-muted-foreground">Réservation</dt><dd>Confirmée</dd>
+      <dt className="text-muted-foreground">{kind === "training" ? "Inscription" : "Réservation"}</dt><dd>Confirmée</dd>
       <dt className="text-muted-foreground">Paiement</dt><dd data-testid="settlement-state">{s.label}</dd>
       <dt className="text-muted-foreground">Montant total validé</dt><dd>{amountText(s.dueCents)} TTC</dd>
       {s.paidCents > 0 && <><dt className="text-muted-foreground">Déjà réglé</dt><dd>{amountText(s.paidCents)}{s.paidAt ? ` · le ${formatParis(s.paidAt, "date")}` : ""}</dd></>}
       {s.refundedCents > 0 && <><dt className="text-muted-foreground">Remboursé</dt><dd>{amountText(s.refundedCents)}</dd></>}
       {!paid && s.remainingCents > 0 && <><dt className="text-muted-foreground">Reste à régler</dt><dd className="font-semibold">{amountText(s.remainingCents)}</dd></>}
     </dl>
-    {paid && <p className="rounded-md border border-green-600/40 p-3 text-sm font-medium" role="status" data-testid="settlement-paid">Réservation réglée · {amountText(s.paidCents)}{s.paidAt ? ` le ${formatParis(s.paidAt, "date")}` : ""}</p>}
+    {paid && <p className="rounded-md border border-green-600/40 p-3 text-sm font-medium" role="status" data-testid="settlement-paid">{kind === "training" ? "Inscription réglée" : "Réservation réglée"} · {amountText(s.paidCents)}{s.paidAt ? ` le ${formatParis(s.paidAt, "date")}` : ""}</p>}
     {s.eligible && <>
-      <p className="text-sm">{retryText[s.state] ?? "Votre réservation est confirmée. Vous pouvez la régler dès maintenant en ligne."}</p>
+      <p className="text-sm">{retryText[s.state] ?? `Votre ${noun} est confirmée. Vous pouvez la régler dès maintenant en ligne.`}</p>
       <Button onClick={() => pay.mutate()} disabled={pay.isPending} className="w-full sm:w-auto" data-testid="button-settle">
-        <CreditCard className="mr-2 h-4 w-4" aria-hidden /> {s.resume ? "Reprendre le paiement" : "Payer ma réservation"} — {amountText(s.remainingCents)}
+        <CreditCard className="mr-2 h-4 w-4" aria-hidden /> {s.resume ? "Reprendre le paiement" : kind === "training" ? "Payer mon inscription" : "Payer ma réservation"} — {amountText(s.remainingCents)}
       </Button>
       <p className="text-xs text-muted-foreground">Paiement sécurisé par Stripe. Aucune donnée de carte n’est conservée par la Maison Beauxlieux.</p>
     </>}

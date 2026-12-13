@@ -16,13 +16,15 @@ export const settingKeys = {
   rulesDerogation: "rules_derogation",
   packOnlineSales: "pack_online_sales",
   confirmedOnlinePayment: "confirmed_online_payment",
+  trainingOnlinePayment: "training_online_payment",
 } as const;
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
-export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false };
+export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false, training_online_payment: false };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
   rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
   confirmed_online_payment: "Paiement en ligne des réservations confirmées (désactivé par défaut) · Le client peut régler en ligne une réservation déjà confirmée (bouton « Payer ma réservation »). Les réservations confirmées avant l’activation restent « à vérifier » : l’équipe les ouvre au paiement une par une ou enregistre le règlement reçu",
+  training_online_payment: "Paiement en ligne des formations confirmées (non validé, désactivé) · Après confirmation de l’inscription par l’équipe, le client peut régler le montant validé en ligne. Aucun paiement avant confirmation (pas de « sous réserve du paiement » pour les formations)",
   pack_online_sales: "Packs d’heures (non validée, désactivée) · Vente en ligne des packs avec paiement Stripe. À activer seulement quand la validité des packs est confirmée : la validité appliquée est celle de la grille si elle est confirmée, sinon la règle de 12 mois en vigueur",
 };
 /** Décisions arrêtées, affichées en lecture seule. */

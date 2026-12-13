@@ -3,7 +3,7 @@ import { and, asc, count, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaEvents, agendaOccupations, agendaSessions, siteContent, supportThreads, trainings } from "@shared/schema";
 import { contentValue } from "@shared/seo";
-import { formatParis, margins, scheduleGapLabels, scheduleGaps, type AgendaQuote, type PublicSession, type sessionInput, type Slot, type trainingQuoteInput } from "@shared/agenda";
+import { formatParis, margins, parisLocal, scheduleGapLabels, scheduleGaps, type AgendaQuote, type PublicSession, type sessionInput, type Slot, type trainingQuoteInput } from "@shared/agenda";
 import { trainingPriceOptions } from "@shared/training-pricing";
 import { db } from "../db";
 import { digest, notifyClient, queueSupportMail, SupportError, type Tx } from "../support/service";
@@ -35,18 +35,25 @@ function availability(session: Session, seats: number): PublicSession["availabil
 export async function publicSessions(filters: { slug?: string; id?: number; from?: Date; to?: Date; availability?: string } = {}) {
   const confirmed = db.select({ sessionId: agendaDossiers.sessionId, seats: count().as("seat_count") }).from(agendaDossiers)
     .where(inArray(agendaDossiers.status, ["confirmed", "completed"])).groupBy(agendaDossiers.sessionId).as("confirmed");
-  const rows = await db.select({ session: agendaSessions, title: trainings.title, slug: trainings.slug, duration: trainings.duration, used: confirmed.seats })
+  const rows = await db.select({ session: agendaSessions, title: trainings.title, slug: trainings.slug, duration: trainings.duration, used: confirmed.seats,
+    trainingPrice: trainings.price, priceOptions: trainings.priceOptions })
     .from(agendaSessions).innerJoin(trainings, eq(trainings.id, agendaSessions.trainingId))
     .leftJoin(confirmed, eq(confirmed.sessionId, agendaSessions.id))
     .where(and(eq(trainings.isActive, true), inArray(agendaSessions.status, ["published", "cancelled"]),
       gt(agendaSessions.lastAt, filters.from ?? new Date()), filters.to ? lt(agendaSessions.firstAt, filters.to) : undefined,
       filters.id ? eq(trainings.id, filters.id) : undefined, filters.slug ? eq(trainings.slug, filters.slug) : undefined))
     .orderBy(asc(agendaSessions.firstAt)).limit(240);
-  return rows.map(({ session: s, title, slug, duration, used }): PublicSession => {
+  return rows.map(({ session: s, title, slug, duration, used, trainingPrice, priceOptions }): PublicSession => {
     const seats = Math.max(0, s.capacity - (used ?? 0));
     const state = availability(s, seats);
+    const options = trainingPriceOptions({ price: trainingPrice, priceOptions });
+    const variantPrice = s.variant ? options.find(o => o.label === s.variant)?.price ?? null : null;
+    const lowest = options.map(o => o.price).sort((a, b) => Number(a) - Number(b))[0] ?? null;
+    const days = Array.from(new Set(s.slots.map(slot => parisLocal(slot.start).slice(0, 10)))).sort();
     return { id: s.id, trainingId: s.trainingId, title, slug, duration, location: s.location, trainer: s.trainer,
-      slots: s.slots, deadline: s.deadline?.toISOString() ?? null, variant: s.variant, availability: state, seats: state === "open" ? seats : 0 };
+      slots: s.slots, deadline: s.deadline?.toISOString() ?? null, variant: s.variant, availability: state, seats: state === "open" ? seats : 0,
+      price: normalizedPrice(s.priceOverride ?? variantPrice ?? lowest), priceFrom: !s.priceOverride && !s.variant && options.length > 1, capacity: s.capacity,
+      firstDay: days[0], lastDay: days[days.length - 1], days: days.length };
   }).filter(s => (!filters.availability || s.availability === filters.availability) &&
     ((!filters.from && !filters.to) || s.slots.some(slot =>
       (!filters.from || Date.parse(slot.end) > filters.from.getTime()) &&
@@ -65,6 +72,8 @@ export async function priceTraining(store: Executor, input: TrainingSelection, s
   const used = session ? await confirmedSeats(store, session.id) : 0;
   const state = session ? availability(session, session.capacity - used) : "interest";
   if (state === "closed" || state === "cancelled") throw new SupportError(409, "Cette session n’accepte plus de demandes.");
+  // Décision du 13/12/2026 : session complète = aucune nouvelle demande (pas de liste d'attente).
+  if (state === "waitlist") throw new SupportError(409, "Cette session est complète : choisissez une autre date.");
   return quoteWithFingerprint({
     price: normalizedPrice(session?.priceOverride ?? chosen.price), currency: "EUR", availability: state,
     title: training.title, duration: training.duration, dateSlots: session?.slots ?? [], variant: chosen.label,
@@ -124,7 +133,12 @@ export async function saveSession(id: string | null, data: z.infer<typeof sessio
     const replaceSlots = data.status === "published" && (!unchangedSchedule || old?.status !== "published");
     // Capacité totale de la salle : intervenant·e·s (formateur·rice, assistant·e·s) + apprenant·e·s.
     const roomCapacity = useRoom?.policy?.capacity ?? null;
-    if (data.spaceId && roomCapacity != null && ["draft", "published"].includes(data.status)) {
+    const trainingSeats = useRoom?.policy?.trainingSeats ?? null;
+    if (data.spaceId && trainingSeats != null && ["draft", "published"].includes(data.status)) {
+      // Plafond dédié aux formations (intervenant·e·s non compté·e·s) ; la capacité des locations n'est pas concernée.
+      if (data.staff == null) throw new SupportError(400, "Indiquez le nombre d’intervenant·e·s (formateur·rice et assistant·e·s).");
+      if (data.capacity > trainingSeats) throw new SupportError(409, `Formations dans cette salle : ${trainingSeats} place(s) apprenant au plus.`);
+    } else if (data.spaceId && roomCapacity != null && ["draft", "published"].includes(data.status)) {
       if (data.staff == null) throw new SupportError(400, "Indiquez le nombre d’intervenant·e·s (formateur·rice et assistant·e·s) : la capacité de la salle compte toutes les personnes présentes.");
       if (data.capacity + data.staff > roomCapacity) {
         throw new SupportError(409, `Capacité de la salle : ${roomCapacity} personnes au total. Avec ${data.staff} intervenant·e(s), ${Math.max(roomCapacity - data.staff, 0)} place(s) apprenant au plus.`);
@@ -181,8 +195,13 @@ export async function saveSession(id: string | null, data: z.infer<typeof sessio
 
 export async function teamSessions() {
   const rows = await db.select({ session: agendaSessions, title: trainings.title,
-    seats: sql<number>`(select count(*)::int from ${agendaDossiers} where ${agendaDossiers.sessionId} = ${agendaSessions.id} and ${agendaDossiers.status} in ('confirmed','completed'))` })
+    seats: sql<number>`(select count(*)::int from ${agendaDossiers} where ${agendaDossiers.sessionId} = ${agendaSessions.id} and ${agendaDossiers.status} in ('confirmed','completed'))`,
+    pending: sql<number>`(select count(*)::int from ${agendaDossiers} where ${agendaDossiers.sessionId} = ${agendaSessions.id} and ${agendaDossiers.status} in ('received','review','incomplete','waitlist'))`,
+    // Règlements : montants validés des inscriptions confirmées, encaissements en ligne et règlements hors ligne enregistrés.
+    dueCents: sql<number>`(select coalesce(sum(round(coalesce(d.validated_price, (d.snapshot->>'price')::numeric) * 100)), 0)::int from agenda_dossiers d where d.session_id = ${agendaSessions.id} and d.status in ('confirmed','completed'))`,
+    paidCents: sql<number>`((select coalesce(sum(o.amount_cents), 0) from payment_orders o join agenda_dossiers d on d.thread_id = o.thread_id where d.session_id = ${agendaSessions.id} and d.status in ('confirmed','completed') and o.payment = 'succeeded')
+      + (select coalesce(sum(m.amount_cents), 0) from payment_settlements m join agenda_dossiers d on d.thread_id = m.thread_id where d.session_id = ${agendaSessions.id} and d.status in ('confirmed','completed') and m.kind = 'manual' and m.voided_at is null))::int` })
     .from(agendaSessions).innerJoin(trainings, eq(trainings.id, agendaSessions.trainingId))
     .orderBy(sql`${agendaSessions.firstAt} desc`).limit(250);
-  return rows.map(r => ({ ...r.session, title: r.title, confirmed: r.seats }));
+  return rows.map(r => ({ ...r.session, title: r.title, confirmed: r.seats, pending: r.pending, remaining: Math.max(r.session.capacity - r.seats, 0), dueCents: r.dueCents, paidCents: r.paidCents }));
 }

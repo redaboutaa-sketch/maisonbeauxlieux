@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Choice, Dates, ErrorText, Field, QuoteDisplay, SlotList } from "./forms";
+import { Choice, DayList, Dates, ErrorText, Field, QuoteDisplay, SlotList } from "./forms";
 import { fundingModes, fundingStates, priceEUR, rentalStates, situations, trainingStates, formatParis, type DossierDetail, type Slot } from "@shared/agenda";
 import { supportApi } from "@/lib/support-api";
 import { PayPanel, SettlementPanel, usePaymentConfig } from "@/components/payment";
@@ -100,11 +100,11 @@ export function Dossier({ threadId, team = false, withLink = false }: { threadId
     {(data.session || data.current) && <div>
       <h3 className="font-medium">Créneaux actuellement au dossier</h3>
       {data.session?.status === "cancelled" && <p className="text-sm">Session annulée.</p>}
-      <SlotList slots={data.session?.slots ?? (data.current ? [data.current] : [])} />
+      {data.session ? <DayList slots={data.session.slots} /> : <SlotList slots={data.current ? [data.current] : []} />}
       {data.session && <p className="text-sm">{data.session.location}</p>}
     </div>}
     {data.validatedPrice != null && data.status !== "proposed" && <p className="text-sm">Montant validé : <strong>{priceEUR(data.validatedPrice)}</strong></p>}
-    {data.kind === "rental" && data.status === "confirmed" && !team && <SettlementPanel threadId={data.threadId} />}
+    {(data.kind === "rental" || data.kind === "training") && data.status === "confirmed" && !team && <SettlementPanel threadId={data.threadId} kind={data.kind} />}
     {data.funding && <p className="text-sm">Financement : {lookup(fundingModes, data.funding)} · {lookup(fundingStates, data.fundingStatus)}. La demande n’est pas une garantie de prise en charge.</p>}
     {data.form.situation && <p className="text-sm">Situation : {lookup(situations, String(data.form.situation))}</p>}
     {data.form.organisation && <p className="text-sm">Structure : {data.form.organisation}</p>}

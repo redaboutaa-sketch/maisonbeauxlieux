@@ -400,6 +400,8 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           }
         }
       }
+      // Formation confirmée : le montant de la demande devient le montant validé (base d'un règlement éventuel).
+      if (row.kind === "training" && next === "confirmed" && row.validatedPrice == null && row.snapshot.price != null) changes.validatedPrice = row.snapshot.price;
       if (next === "completed") {
         const ended = row.kind === "rental" && row.current ? new Date(row.current.end) <= now : session?.status === "completed";
         if (!ended) throw new SupportError(409, "Marquez une expérience terminée seulement après sa réalisation.");

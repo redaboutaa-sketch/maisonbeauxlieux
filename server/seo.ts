@@ -100,8 +100,10 @@ export async function respondWithPage(req: Request, res: Response, template: str
       data.trainings = await storage.getTrainings();
       queries.push({ queryKey: ["/api/trainings"], data: data.trainings });
     }
-    if (path === "/formations" || path === "/") {
-      queries.push({ queryKey: ["/api/agenda/calendar?upcoming=1"], data: await publicSessions() });
+    if (path === "/formations" || path === "/" || path === "/calendrier") {
+      const upcoming = await publicSessions();
+      queries.push({ queryKey: ["/api/agenda/calendar?upcoming=1"], data: upcoming });
+      if (path === "/calendrier") data.sessions = upcoming;
     }
     if (path === "/") {
       queries.push({ queryKey: [reviewApiKey(undefined, undefined, 0, true)], data: await publicReviews({ page: 0, excerpt: "1" }) });

@@ -446,7 +446,7 @@ function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; n
       {panel === "convert" && !f.dossier && <section className="pl-card p-3"><Convert fiche={f} done={done} rooms={rooms} /></section>}
       {f.dossier?.status === "confirmed" && f.dossier.proposal && a.move?.allowed && <Withdraw fiche={f} done={done} />}
       {tab === "summary" && <Summary fiche={f} />}
-      {tab === "summary" && f.dossier?.kind === "rental" && ["confirmed", "completed"].includes(f.dossier.status) && f.permissions.amounts && ["direction", "planning"].includes(f.permissions.role)
+      {tab === "summary" && (f.dossier?.kind === "rental" || f.dossier?.kind === "training") && ["confirmed", "completed"].includes(f.dossier.status) && f.permissions.amounts && ["direction", "planning"].includes(f.permissions.role)
         && <SettlementCard threadId={f.thread.id} />}
       {tab === "summary" && thread.data && <section className="pl-card p-3 text-sm"><h3 className="font-medium">Dernier message</h3>
         {(() => { const last = [...thread.data.messages].reverse().find(m => m.author !== "note"); return last ? <p className="mt-1 whitespace-pre-wrap">{last.author === "client" ? "Client" : "Équipe"} · {supportDate(last.createdAt)}<br />{last.body}</p> : <p>Aucun message.</p>; })()}

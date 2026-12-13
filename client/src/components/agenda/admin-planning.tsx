@@ -33,6 +33,7 @@ export function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule 
       <Field id="policy-before" label="Préparation (min) · vide = à compléter" value={data.before ?? ""} change={v => update({ before: num(v) })} type="number" min={0} max={10080} />
       <Field id="policy-after" label="Nettoyage (min) · vide = à compléter" value={data.after ?? ""} change={v => update({ after: num(v) })} type="number" min={0} max={10080} />
       <Field id="policy-lead" label="Délai minimum (min) · vide = à compléter" value={data.lead ?? ""} change={v => update({ lead: num(v) })} type="number" min={0} max={10080} />
+      <Field id="policy-training-seats" label="Formations : places apprenant max (intervenant·e·s en plus) · vide = capacité totale" value={data.trainingSeats ?? ""} change={v => update({ trainingSeats: v ? Number(v) : undefined })} type="number" min={1} max={50} />
     </div>
     <p className="text-sm text-muted-foreground">Un champ vide reste « à compléter » : il n’est jamais compté comme zéro, et la disponibilité en ligne reste « à confirmer » tant qu’il manque.</p>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.edgeMargins === false} onChange={e => update({ edgeMargins: e.target.checked ? false : undefined })} />
