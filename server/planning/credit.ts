@@ -4,7 +4,7 @@
 // Annulation avant le début : restitution unique ; après le début : aucune restitution automatique (correction explicite de
 // la direction, tracée). Le solde a une seule source (balance.ts) ; le registre trace sans jamais recréditer.
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { FORFAIT_HOURS, FORFAIT_TYPES, agendaEvents, bookings, creditMovements, creditUses, creditValidity, forfaitSlots, isForfait, spaces } from "@shared/schema";
+import { FORFAIT_HOURS, FORFAIT_TYPES, agendaEvents, bookings, creditMovements, creditUses, creditValidity, forfaitSlots, isForfait, paymentOrders, spaces } from "@shared/schema";
 import { dateKey, parseParis, shortSpaceName, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, type Actor, type Tx } from "../support/service";
@@ -31,6 +31,16 @@ export function forfaitDurationOk(minutes: number) { return minutes >= 60 && (mi
 /** Ajustement d'un déplacement : différence seule ; même durée = aucun mouvement. */
 export function forfaitAdjustment(previousMinutes: number, nextMinutes: number) {
   return { minutes: nextMinutes - previousMinutes, kind: nextMinutes === previousMinutes ? "none" as const : nextMinutes > previousMinutes ? "debit" as const : "restitution" as const };
+}
+
+/**
+ * Pack acheté en ligne : les conditions acceptées à l'achat le rattachent à son espace. Les packs acquis autrement
+ * (équipe, ancien système) gardent leur usage antérieur (aucune règle d'espace validée pour eux).
+ */
+export async function packSpaceLocked(store: typeof db | Tx, booking: { id: number; spaceId: number | null }) {
+  if (booking.spaceId == null) return false;
+  const [order] = await store.select({ id: paymentOrders.id }).from(paymentOrders).where(and(eq(paymentOrders.bookingId, booking.id), eq(paymentOrders.kind, "pack")));
+  return Boolean(order);
 }
 
 async function lockForfait(tx: Tx, bookingId: number) {
@@ -104,7 +114,7 @@ export async function useForfait(tx: Tx, input: { threadId: string; bookingId: n
   const booking = await lockForfait(tx, input.bookingId);
   if (!input.clientId || booking.userId !== input.clientId) throw new SupportError(409, "Ce forfait n’appartient pas au compte client rattaché à la demande.");
   // Pack acheté pour un espace : heures utilisables dans cet espace seulement (conditions acceptées à l'achat).
-  if (booking.spaceId != null && booking.spaceId !== input.spaceId) throw new SupportError(409, "Ce pack est rattaché à un autre espace : il ne peut pas régler cette réservation.");
+  if (booking.spaceId !== input.spaceId && await packSpaceLocked(tx, booking)) throw new SupportError(409, "Ce pack est rattaché à un autre espace : il ne peut pas régler cette réservation.");
   const balance = (await forfaitBalance(tx, booking.id, input.now))!;
   if (!balance.active) throw new SupportError(409, "Ce forfait n’est pas actif (paiement ou statut).");
   if (balance.validity.status === "expired") throw new SupportError(409, `Ce forfait a expiré le ${balance.validity.expiresOn} : ses heures restantes ne sont plus disponibles pour une nouvelle réservation.`);
@@ -124,8 +134,8 @@ export async function adjustForfaitUse(tx: Tx, input: { threadId: string; slot: 
   const minutes = minutesBetween(input.slot);
   if (!forfaitDurationOk(minutes)) throw new SupportError(400, "Un forfait se consomme par 60 minutes au minimum, puis par pas de 30 minutes.");
   const delta = forfaitAdjustment(use.minutes, minutes);
-  const [pack] = await tx.select({ spaceId: bookings.spaceId }).from(bookings).where(eq(bookings.id, use.bookingId));
-  if (pack?.spaceId != null && pack.spaceId !== input.spaceId) throw new SupportError(409, "Ce pack est valable dans un autre espace : déplacement vers cet espace impossible avec ce pack. La réservation actuelle est conservée.");
+  const [pack] = await tx.select({ id: bookings.id, spaceId: bookings.spaceId }).from(bookings).where(eq(bookings.id, use.bookingId));
+  if (pack && pack.spaceId !== input.spaceId && await packSpaceLocked(tx, pack)) throw new SupportError(409, "Ce pack est valable dans un autre espace : déplacement vers cet espace impossible avec ce pack. La réservation actuelle est conservée.");
   if (delta.kind === "debit") {
     await lockForfait(tx, use.bookingId);
     const balance = (await forfaitBalance(tx, use.bookingId, input.now))!;
@@ -227,6 +237,11 @@ export async function clientForfaits(store: typeof db | Tx, clientId: number | n
   if (!clientId) return [];
   const owned = await store.select({ id: bookings.id, spaceId: bookings.spaceId }).from(bookings).where(and(eq(bookings.userId, clientId), inArray(bookings.bookingType, [...FORFAIT_TYPES])));
   const balances = await forfaitBalances(store, owned.map(o => o.id));
-  return Array.from(balances.values()).filter(b => b.active).map(b => ({ bookingId: b.bookingId, type: b.type, remainingMinutes: b.remainingMinutes, availableMinutes: b.availableMinutes, validity: b.validity,
-    spaceId: owned.find(o => o.id === b.bookingId)?.spaceId ?? null }));
+  const out = [];
+  for (const b of Array.from(balances.values()).filter(x => x.active)) {
+    const spaceId = owned.find(o => o.id === b.bookingId)?.spaceId ?? null;
+    out.push({ bookingId: b.bookingId, type: b.type, remainingMinutes: b.remainingMinutes, availableMinutes: b.availableMinutes, validity: b.validity,
+      spaceId, spaceLocked: await packSpaceLocked(store, { id: b.bookingId, spaceId }) });
+  }
+  return out;
 }

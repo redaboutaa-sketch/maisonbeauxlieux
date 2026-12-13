@@ -61,7 +61,7 @@ export type Fiche = {
     /** Forfait : réservation rattachée et forfaits du client proposables à la confirmation (planning, direction). */
     forfait?: null | {
       use: null | { bookingId?: number; minutes: number; status: string; startsAt?: string; balance?: { remainingMinutes: number; availableMinutes: number } | null };
-      options: { bookingId: number; type: string; remainingMinutes: number; availableMinutes: number; validity: { status: string; validUntil?: string }; spaceId?: number | null }[];
+      options: { bookingId: number; type: string; remainingMinutes: number; availableMinutes: number; validity: { status: string; validUntil?: string }; spaceId?: number | null; spaceLocked?: boolean }[];
     };
   };
   documents: { id: number; name: string; type: string; createdAt: string }[];

@@ -121,6 +121,7 @@ export function registerCoworkingRoutes(app: Express) {
       if (!balance?.active) throw new SupportError(409, "Ce pack n’est pas actif.");
       if (balance.validity.status === "expired") throw new SupportError(409, "Ce pack a expiré : ses heures ne sont plus utilisables.");
       if (pack.spaceId != null && pack.spaceId !== input.spaceId) throw new SupportError(409, "Ce pack est valable dans un autre espace.");
+      // (Côté client, un pack est toujours proposé dans son espace ; l'équipe peut confirmer un ancien pack ailleurs, comme auparavant.)
       if (!forfaitDurationOk(minutes)) throw new SupportError(400, "Un pack se consomme par 60 minutes au minimum, puis par pas de 30 minutes.");
       if (balance.availableMinutes < minutes) throw new SupportError(409, `Solde insuffisant : ${hoursText(balance.availableMinutes)} disponibles, ${hoursText(minutes)} nécessaires.`);
     }
