@@ -47,9 +47,10 @@ function ClaimForm({ onClaim }: { onClaim: (id: string) => void }) {
   );
 }
 
-export function ClientMessages({ userId }: { userId: number }) {
+export function ClientMessages({ userId, initialThread = null }: { userId: number; initialThread?: string | null }) {
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
+  // Lien d'un e-mail (« Payer ma réservation ») : la demande est ouverte directement ; le serveur vérifie qu'elle appartient au compte.
+  const [selected, setSelected] = useState<string | null>(initialThread);
   const cache = useQueryClient();
   const list = useQuery({
     queryKey: [...listKey, userId, page],

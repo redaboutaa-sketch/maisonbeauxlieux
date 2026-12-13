@@ -92,7 +92,16 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
     const follow = `${config.origin}/mon-compte?vue=messages`;
     let body = "";
     let subject = "";
-    if (job.kind === "review") {
+    if (job.kind === "payment" || job.kind === "payment_link") {
+      // Règlement d'une réservation confirmée : reçu de paiement, ou lien vers l'espace client (montant relu à l'envoi).
+      const { paymentMail } = await import("../payment/mail");
+      const mail = await paymentMail(job, thread.reference, config.origin).catch(() => null);
+      if (!mail || "skip" in mail) {
+        await finish(mail ? "expired" : "failed", mail && "skip" in mail ? mail.skip : "payment_mail_preparation");
+        continue;
+      }
+      ({ subject, body } = mail);
+    } else if (job.kind === "review") {
       try {
         const mail = await prepareReviewMail(job.threadId, config.origin);
         if (mail.expired) {
@@ -135,6 +144,12 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
     } else {
       subject = job.kind === "reply" ? "Une réponse à votre demande est disponible" : "Votre demande a changé de statut";
       body = `Référence : ${thread.reference}\n\nConnectez-vous à Mon compte → Mes messages pour consulter le dossier : ${follow}\n\nSi vous ne l’avez pas encore rattaché, utilisez le code de l’accusé de réception ou demandez un nouveau code.`;
+      if (job.kind === "status") {
+        // Réservation confirmée et payable en ligne : invitation à régler (aucun lien Stripe figé, montant relu à l'ouverture).
+        const { payableNotice } = await import("../payment/mail");
+        const notice = await payableNotice(job.threadId, config.origin).catch(() => null);
+        if (notice) body = `${notice}\n\n${body}`;
+      }
     }
     try {
       await send({

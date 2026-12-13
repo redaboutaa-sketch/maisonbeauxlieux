@@ -7,6 +7,8 @@ import { db } from "../db";
 import { and, eq } from "drizzle-orm";
 import { paymentOrders, supportThreads } from "@shared/schema";
 import { paymentConfig, paymentDiagnostic, stripeClient } from "./config";
+import { clientSettlement, exemptSettlement, manualMethods, openSettlement, recordManualSettlement, sendPaymentLink, startSettlement, teamSettlement, voidSettlement } from "./settlement";
+import { dateKey, money } from "@shared/agenda";
 import { ownOrder, packSales, processEvent, recordEvent, reconcile, retryFulfillment, startCheckout, startPackCheckout, syncOrder, teamOrders, threadOrder, withdrawOrder } from "./service";
 
 const uuid = z.string().uuid();
@@ -72,7 +74,15 @@ export function registerPaymentRoutes(app: Express) {
     const threadId = uuid.parse(req.params.threadId);
     const [thread] = await db.select({ clientId: supportThreads.clientId }).from(supportThreads).where(eq(supportThreads.id, threadId));
     if (!thread || thread.clientId !== userId) throw new SupportError(404, "Dossier introuvable.");
-    return { order: await threadOrder(threadId) };
+    // order : option « sous réserve du paiement » (parcours B) · settlement : règlement d'une réservation confirmée (parcours A).
+    return { order: await threadOrder(threadId), settlement: await clientSettlement(userId, threadId) };
+  }));
+  // « Payer ma réservation » : le serveur calcule le reste à régler (aucun montant n'est lu dans la requête).
+  app.post("/api/payments/thread/:threadId/settle", api(async req => {
+    const userId = await client(req);
+    const threadId = uuid.parse(req.params.threadId);
+    const { surface: from } = z.object({ surface }).strict().parse(req.body ?? {});
+    return startSettlement(userId, threadId, from);
   }));
   app.post("/api/payments/thread/:threadId/checkout", api(async req => {
     const userId = await client(req);
@@ -109,6 +119,22 @@ export function registerPaymentRoutes(app: Express) {
     const actor = await team(req);
     const input = z.object({ next: z.enum(["review", "refused", "cancelled"]), reason: z.string().trim().min(4).max(700), internalReason: z.string().trim().max(400).optional() }).parse(req.body);
     return withdrawOrder(uuid.parse(req.params.id), actor.id, input);
+  }));
+  // Règlement d'une réservation confirmée : fiche, règlement hors ligne, ouverture, dispense, lien de paiement, neutralisation.
+  const decisionBody = z.object({ key: z.string().uuid(), reason: z.string().trim().min(4).max(400) }).strict();
+  app.get("/api/team/payments/thread/:threadId", api(async req => teamSettlement(await team(req), uuid.parse(req.params.threadId))));
+  app.post("/api/team/payments/thread/:threadId/manual", api(async req => {
+    const actor = await team(req);
+    const input = decisionBody.extend({ amount: money, method: z.enum(Object.keys(manualMethods) as [keyof typeof manualMethods, ...(keyof typeof manualMethods)[]]), receivedOn: dateKey }).strict().parse(req.body);
+    return recordManualSettlement(actor, uuid.parse(req.params.threadId), input);
+  }));
+  app.post("/api/team/payments/thread/:threadId/exempt", api(async req => exemptSettlement(await team(req), uuid.parse(req.params.threadId), decisionBody.parse(req.body))));
+  app.post("/api/team/payments/thread/:threadId/open", api(async req => openSettlement(await team(req), uuid.parse(req.params.threadId), decisionBody.parse(req.body))));
+  app.post("/api/team/payments/thread/:threadId/link", api(async req => sendPaymentLink(await team(req), uuid.parse(req.params.threadId))));
+  app.post("/api/team/payments/settlements/:id/void", api(async req => {
+    const actor = await team(req);
+    const { reason } = z.object({ reason: z.string().trim().min(4).max(400) }).strict().parse(req.body);
+    return voidSettlement(actor, uuid.parse(req.params.id), reason);
   }));
   app.post("/api/team/payments/reconcile", api(async req => { await team(req); return reconcile("equipe"); }));
 }

@@ -4,6 +4,7 @@ export {};
 //   npx tsx script/payments.ts verifier-stripe   un appel en lecture à l'API Stripe (compte et mode de la clé), sans rien créer
 //   npx tsx script/payments.ts reconcilier       relit Stripe pour les événements et commandes en attente (aucun paiement créé)
 //   npx tsx script/payments.ts commande <id>     relit l'état Stripe d'une commande et applique la finalisation idempotente
+//   npx tsx script/payments.ts bilan-reservations   état de règlement des locations confirmées (lecture seule, sans donnée personnelle)
 const [command, arg] = process.argv.slice(2);
 const { paymentDiagnostic, stripeClient, paymentConfig } = await import("../server/payment/config");
 try {
@@ -16,11 +17,15 @@ try {
   } else if (command === "reconcilier") {
     const { reconcile } = await import("../server/payment/service");
     console.log(JSON.stringify(await reconcile("commande"), null, 2));
+  } else if (command === "bilan-reservations") {
+    const { settlementReport } = await import("../server/payment/settlement");
+    const report = await settlementReport();
+    console.log(JSON.stringify({ ...report, detail: report.detail.map(d => ({ ...d, block: d.block ?? undefined })) }, null, 2));
   } else if (command === "commande" && arg) {
     const { syncOrder } = await import("../server/payment/service");
     console.log(JSON.stringify(await syncOrder(arg, "commande"), null, 2));
   } else {
-    console.log("Commandes : diagnostic | verifier-stripe | reconcilier | commande <id>");
+    console.log("Commandes : diagnostic | verifier-stripe | reconcilier | commande <id> | bilan-reservations");
     process.exitCode = 2;
   }
 } catch (error) {

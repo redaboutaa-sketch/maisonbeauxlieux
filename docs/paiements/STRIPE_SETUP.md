@@ -195,3 +195,18 @@ Aucune annulation gratuite ni aucun remboursement automatique n'est ajouté.
 - Le webhook et la réconciliation continuent de traiter les paiements déjà ouverts ou reçus.
 - Ne retirez pas les secrets et ne désactivez pas l'endpoint tant que des commandes restent ouvertes.
 - Ne restaurez jamais une ancienne base : elle effacerait des transactions.
+
+## 10. Règlement des réservations déjà confirmées (parcours A)
+
+Une réservation confirmée directement par l'équipe peut être réglée en ligne. Ce parcours coexiste avec « Accepter sous réserve du paiement » (parcours B) et utilise la même intégration : commandes `payment_orders` de type `settlement`, mêmes sessions Checkout, même webhook, même réconciliation.
+
+- **Activation** : réglage de la direction « Paiement en ligne des réservations confirmées » (Administration › Équipe et réglages). Il est désactivé par défaut, et `PAYMENTS_ENABLED` doit aussi être `true`.
+- **Réservations antérieures** : toute réservation confirmée avant la dernière activation, sans trace de règlement, est « à vérifier ». Aucun bouton ne lui est proposé tant que l'équipe n'a pas, depuis la fiche planning › Paiement, soit enregistré le règlement reçu, soit ouvert le paiement en ligne, soit indiqué qu'aucun paiement n'est requis.
+- **Montant** : le reste à régler est calculé par le serveur : montant validé du dossier − paiements en ligne reçus − règlements hors ligne. Le navigateur ne fournit jamais de montant.
+- **Conditions du bouton** : réservation confirmée, liée à un compte client, créneau non terminé, ni forfait, ni dispense, ni remboursement, ni anomalie.
+- **Après paiement** : la réservation reste « Confirmée » (aucune nouvelle occupation ni confirmation). Le règlement est enregistré, et un reçu est envoyé par e-mail une seule fois.
+- **Annulation ou changement de montant** : la session ouverte est expirée chez Stripe puis la commande est annulée. Un paiement arrivé malgré tout est enregistré sans réactiver la réservation, et une alerte est envoyée à l'équipe.
+- **Règlement hors ligne** : il ferme d'abord la session en ligne. Si le paiement en ligne est déjà passé, il prévaut et la saisie est refusée.
+- **Lien de paiement** : l'e-mail mène à l'espace client (`/mon-compte?vue=messages&fil=…`), jamais à un lien Stripe figé.
+- **Bilan en lecture seule** : `npx tsx script/payments.ts bilan-reservations`.
+- **Retour arrière** : désactiver le réglage. Les règlements déjà reçus restent affichés et le webhook continue de les traiter.

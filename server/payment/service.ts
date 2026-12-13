@@ -12,7 +12,7 @@ import {
 import { parisLocal, type Slot } from "@shared/agenda";
 import type { TarifGridData } from "@shared/tarif";
 import { db } from "../db";
-import { limit, SupportError, type Tx } from "../support/service";
+import { limit, notifyClient, queueSupportMail, SupportError, type Tx } from "../support/service";
 import { checkConflict, lockRooms, roomConfiguration } from "../agenda/rooms";
 import { notifyAgendaClient } from "../agenda/sessions";
 import { readSettings } from "../planning/permissions";
@@ -20,6 +20,7 @@ import { validityRuleFrom } from "../planning/credit";
 import { validityEnd } from "../planning/balance";
 import { currentTarif } from "../tarif/grid";
 import { paymentConfig, stripeClient } from "./config";
+import { settlementState } from "./settlement-state";
 
 type Store = typeof db | Tx;
 type Order = typeof paymentOrders.$inferSelect;
@@ -149,6 +150,15 @@ async function payable(tx: Tx, order: Order, now: Date) {
       throw new SupportError(409, "Le montant de cette réservation a changé : l’équipe doit vous adresser une nouvelle proposition.");
     }
     return { start: occupation.startsAt };
+  }
+  if (order.kind === "settlement") {
+    // Règlement d'une réservation confirmée : mêmes contrôles qu'à l'affichage, relus sous verrou du dossier.
+    await tx.select({ id: agendaDossiers.threadId }).from(agendaDossiers).where(eq(agendaDossiers.threadId, order.threadId!)).for("update");
+    const state = await settlementState(tx, order.threadId!, now);
+    if (state.block) throw new SupportError(409, state.block);
+    if (state.clientId !== order.userId) throw new SupportError(404, "Commande introuvable.");
+    if (state.remainingCents !== order.amountCents) throw new SupportError(409, "Le montant à régler a changé. Actualisez la page.");
+    return { start: null };
   }
   return { start: null };
 }
@@ -345,6 +355,7 @@ async function fulfill(tx: Tx, order: Order, refs: { session: string; paymentInt
     await journal(tx, order.id, "pack_attribue", source, { bookingId: booking.id, hours: order.packHours, expiresOn: packExpiry(rule, purchasedOn) }, { eventKey: `fait:${order.id}`, actorId });
     return true;
   }
+  if (order.kind === "settlement") return settleBooking(tx, order, refs, source, actorId, fail);
   const [dossier] = await tx.select().from(agendaDossiers).where(eq(agendaDossiers.threadId, order.threadId!)).for("update");
   if (!dossier) return fail("dossier introuvable.");
   const slot = (order.terms as { slot: Slot }).slot;
@@ -378,6 +389,36 @@ async function fulfill(tx: Tx, order: Order, refs: { session: string; paymentInt
 }
 
 /**
+ * Parcours A : paiement reçu pour une réservation déjà confirmée. Aucune nouvelle confirmation ni nouvelle occupation :
+ * le statut de la réservation ne change pas, seul le règlement est enregistré. Une réservation devenue inéligible (annulée,
+ * montant réduit) n'est jamais réactivée : anomalie signalée à l'équipe (remboursement ou régularisation dans Stripe).
+ */
+async function settleBooking(tx: Tx, order: Order, refs: { session: string; paymentIntent: string | null }, source: string, actorId: number | null, fail: (message: string) => Promise<boolean>) {
+  const now = new Date();
+  const [dossier] = await tx.select().from(agendaDossiers).where(eq(agendaDossiers.threadId, order.threadId!)).for("update");
+  if (!dossier) return fail("dossier introuvable.");
+  if (!["confirmed", "completed"].includes(dossier.status)) {
+    return fail(`paiement reçu alors que la réservation est « ${dossier.status} » : elle n’est pas réactivée. Remboursez dans Stripe ou régularisez avec le client.`);
+  }
+  const state = await settlementState(tx, dossier.threadId, now);
+  if (state.overpaid) {
+    return fail(`paiement reçu au-delà du montant validé (${euros(state.paidCents)} réglés pour ${euros(state.dueCents)}) : remboursez l’excédent dans Stripe ou régularisez.`);
+  }
+  const [thread] = await tx.select().from(supportThreads).where(eq(supportThreads.id, dossier.threadId));
+  const [event] = await tx.insert(agendaEvents).values({ threadId: dossier.threadId, actorId, spaceId: order.spaceId, field: "payment", from: null,
+    to: state.remainingCents === 0 ? "paid" : "partial",
+    reason: state.remainingCents === 0 ? "Paiement en ligne reçu : réservation réglée" : `Paiement en ligne reçu : ${euros(order.amountCents)} (reste ${euros(state.remainingCents)})`,
+    data: { payment: { order: order.id, reference: order.reference, amountCents: order.amountCents, paymentIntent: refs.paymentIntent } } }).returning();
+  await tx.update(paymentOrders).set({ fulfillment: "done", fulfilledAt: now, exception: null, updatedAt: now }).where(eq(paymentOrders.id, order.id));
+  await journal(tx, order.id, "reglement_enregistre", source, { event: event.id, remainingCents: state.remainingCents }, { eventKey: `fait:${order.id}`, actorId });
+  // Avis dans l'espace client et reçu de règlement (file durable, clé unique : un seul e-mail par paiement). Aucune nouvelle
+  // confirmation de réservation n'est envoyée.
+  if (thread) await notifyClient(tx, thread, "status", `payment:${order.id}`);
+  await queueSupportMail(tx, dossier.threadId, "payment", `payment-mail:${order.id}`);
+  return true;
+}
+
+/**
  * Libère l'option d'une commande impayée seulement si son échéance est passée ET qu'aucune session ne peut encore être payée
  * (toutes les tentatives sont expirées ou en échec, état vérifié auprès de Stripe par l'appelant).
  */
@@ -387,7 +428,7 @@ async function releaseIfDue(tx: Tx, order: Order, now: Date, source: string) {
   const live = await tx.select({ id: paymentAttempts.id }).from(paymentAttempts)
     .where(and(eq(paymentAttempts.orderId, order.id), inArray(paymentAttempts.status, ["creating", "open"])));
   if (live.length) return false;
-  if (order.kind === "pack") {
+  if (order.kind === "pack" || order.kind === "settlement") {
     const attempts = await tx.select({ id: paymentAttempts.id }).from(paymentAttempts).where(eq(paymentAttempts.orderId, order.id));
     if (!attempts.length && now.getTime() - order.createdAt.getTime() < 3600_000) return false;
   }
@@ -408,7 +449,9 @@ async function closeOrder(tx: Tx, order: Order, payment: "expired" | "cancelled"
       if (payment === "expired") await alert(tx, order, "payment_expired", "option expirée sans paiement : la demande repasse en étude.");
     }
   }
-  await journal(tx, order.id, payment === "expired" ? "option_expiree" : "option_retiree", source, { dossierNext }, { actorId, reason: internal ?? clientReason, eventKey: `ferme:${order.id}` });
+  // Règlement d'une réservation confirmée : la réservation reste confirmée (aucun changement de statut, aucun e-mail).
+  const action = order.kind === "settlement" ? (payment === "expired" ? "session_expiree" : "reglement_annule") : payment === "expired" ? "option_expiree" : "option_retiree";
+  await journal(tx, order.id, action, source, order.kind === "settlement" ? {} : { dossierNext }, { actorId, reason: internal ?? clientReason, eventKey: `ferme:${order.id}` });
 }
 
 // ——— Synchronisation avec Stripe (retour client, réconciliation, action de l'équipe) ———
@@ -562,11 +605,15 @@ export async function reconcile(source = "reconciliation") {
   try {
     const pending = await db.select({ id: paymentEvents.id }).from(paymentEvents).where(and(isNull(paymentEvents.processedAt), lte(paymentEvents.tries, 20))).orderBy(asc(paymentEvents.receivedAt)).limit(100);
     for (const event of pending) { report.events++; if ((await processEvent(event.id)) == null) report.errors++; }
-    const orders = await db.select({ id: paymentOrders.id }).from(paymentOrders)
+    const orders = await db.select({ id: paymentOrders.id, kind: paymentOrders.kind, threadId: paymentOrders.threadId }).from(paymentOrders)
       .where(sql`(${paymentOrders.payment} = 'due' or (${paymentOrders.payment} = 'succeeded' and ${paymentOrders.fulfillment} = 'pending')) and ${paymentOrders.livemode} = ${config.livemode}`).limit(200);
     for (const order of orders) {
       report.orders++;
-      try { await syncOrder(order.id, source); } catch { report.errors++; }
+      try {
+        await syncOrder(order.id, source);
+        // Règlement ouvert devenu obsolète (réservation annulée, montant modifié) : session close, commande annulée.
+        if (order.kind === "settlement" && order.threadId) await (await import("./settlement")).reviewSettlement(order.threadId, source);
+      } catch { report.errors++; }
     }
   } finally {
     await db.execute(sql`select pg_advisory_unlock(hashtext('maison-payment-reconcile'))`);

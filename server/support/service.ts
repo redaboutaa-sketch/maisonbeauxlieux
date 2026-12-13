@@ -48,11 +48,17 @@ export async function queueSupportMail(tx: Tx, threadId: string, kind: typeof su
   await tx.insert(supportMail).values({ id: randomUUID(), threadId, kind, eventKey, claimId }).onConflictDoNothing({ target: supportMail.eventKey });
 }
 
-async function issueClaim(tx: Tx, threadId: string, kind: "receipt" | "claim") {
+/** Nouveau code de rattachement (24 h) ; les codes précédents de la demande sont révoqués. */
+export async function createClaim(tx: Tx, threadId: string) {
   const id = randomUUID();
   await tx.update(supportClaims).set({ revokedAt: new Date() })
     .where(and(eq(supportClaims.threadId, threadId), isNull(supportClaims.revokedAt)));
   await tx.insert(supportClaims).values({ id, threadId, digest: digest(claimCode(id)), expiresAt: new Date(Date.now() + claimLifetime) });
+  return id;
+}
+
+async function issueClaim(tx: Tx, threadId: string, kind: "receipt" | "claim") {
+  const id = await createClaim(tx, threadId);
   await queueSupportMail(tx, threadId, kind, `claim:${id}`, id);
 }
 
