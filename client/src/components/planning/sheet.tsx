@@ -80,7 +80,9 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
   const [priceReason, setPriceReason] = useState("");
   const [scheduleReason, setScheduleReason] = useState("");
   const [appointment, setAppointment] = useState(blankAppointment);
-  const [forfait, setForfait] = useState("");
+  // Pack choisi par le client à la demande : présélectionné s'il est encore utilisable (le serveur revérifie tout au débit).
+  const wished = typeof d.form?.forfaitPack === "number" ? String(d.form.forfaitPack) : "";
+  const [forfait, setForfait] = useState(() => wished && d.forfait?.options.some(o => String(o.bookingId) === wished && o.availableMinutes > 0) ? wished : "");
   const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
   const withPrice = p.priceException && price !== "";
   const rules = d.kind === "rental" ? d.rules : null;
@@ -107,7 +109,8 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     {d.forfait && d.forfait.options.length > 0 && !blocked && <Field id="c-forfait" label="Régler avec un forfait du client (débit à la confirmation)">
       <select id="c-forfait" value={forfait} onChange={e => setForfait(e.target.value)}>
         <option value="">Non : tarif de la demande</option>
-        {d.forfait.options.map(o => <option key={o.bookingId} value={o.bookingId} disabled={o.availableMinutes <= 0}>
+        {d.forfait.options.map(o => <option key={o.bookingId} value={o.bookingId} disabled={o.availableMinutes <= 0 || (o.spaceId != null && o.spaceId !== d.spaceId)}>
+          {o.spaceId != null && o.spaceId !== d.spaceId ? "(autre espace) " : ""}{String(o.bookingId) === wished ? "★ choisi par le client · " : ""}
           {o.type.replace("forfait_", "Forfait ").replace("h", " h")} · {minutesText(o.availableMinutes)} disponibles{o.validity.status === "valid" && o.validity.validUntil ? ` · valable jusqu’au ${o.validity.validUntil.split("-").reverse().join("/")}` : o.validity.status === "expired" ? " · expiré" : ""}</option>)}
       </select></Field>}
     {p.amounts && <p className="text-sm">Montant de la demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"}</p>}

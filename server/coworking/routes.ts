@@ -12,7 +12,9 @@ import { storage } from "../storage";
 import { db } from "../db";
 import { dossierDetail, submitAgenda } from "../agenda/dossiers";
 import { createSupportThread, getActor, limit, SupportError } from "../support/service";
-import { forfaitBalances } from "../planning/balance";
+import { forfaitBalances, hoursText } from "../planning/balance";
+import { forfaitDurationOk } from "../planning/credit";
+import { paymentOrders } from "@shared/schema";
 import { searchAvailability } from "./availability";
 
 const uuid = z.string().uuid();
@@ -109,11 +111,25 @@ export function registerCoworkingRoutes(app: Express) {
     const input = appRequestInput.parse(req.body);
     const phone = user.phone?.trim() || input.phone;
     if (!phone) throw new SupportError(400, "Indiquez un numéro de téléphone pour que l’équipe puisse vous joindre.");
+    // Pack choisi : contrôlé dès le dépôt (propriétaire, actif, non échu, même espace, solde suffisant, durée par pas de 30 min).
+    // Aucune heure n'est débitée ici : le débit a lieu à la confirmation par l'équipe, sous verrou (solde relu).
+    if (typeof input.forfait === "number") {
+      const [pack] = await db.select().from(bookings).where(and(eq(bookings.id, input.forfait), eq(bookings.userId, user.id), inArray(bookings.bookingType, [...FORFAIT_TYPES])));
+      if (!pack) throw new SupportError(404, "Pack introuvable.");
+      const balance = (await forfaitBalances(db, [pack.id])).get(pack.id);
+      const minutes = (Date.parse(`${input.slot.end}:00Z`) - Date.parse(`${input.slot.start}:00Z`)) / 60_000;
+      if (!balance?.active) throw new SupportError(409, "Ce pack n’est pas actif.");
+      if (balance.validity.status === "expired") throw new SupportError(409, "Ce pack a expiré : ses heures ne sont plus utilisables.");
+      if (pack.spaceId != null && pack.spaceId !== input.spaceId) throw new SupportError(409, "Ce pack est valable dans un autre espace.");
+      if (!forfaitDurationOk(minutes)) throw new SupportError(400, "Un pack se consomme par 60 minutes au minimum, puis par pas de 30 minutes.");
+      if (balance.availableMinutes < minutes) throw new SupportError(409, `Solde insuffisant : ${hoursText(balance.availableMinutes)} disponibles, ${hoursText(minutes)} nécessaires.`);
+    }
     // Identité reprise du compte (jamais saisie librement) ; mêmes contrôles que le formulaire du site (rentalForm + submitAgenda).
     const form = rentalForm.parse({ key: input.key, firstName: user.firstName.padEnd(2, "."), lastName: user.lastName.padEnd(2, "."), email: user.email, phone,
       spaceId: input.spaceId, slot: input.slot, formula: input.formula, guests: input.guests, use: input.use, needs: input.needs || undefined,
-      message: input.forfait ? "Demande envoyée depuis l’application. Souhaite régler avec son forfait d’heures." : undefined, quote: input.quote });
-    const receipt = await submitAgenda("rental", form, req.ip ?? "unknown", { clientId: user.id, channel: "app", extra: { forfaitWish: input.forfait ? 1 : null } });
+      message: input.forfait ? "Demande envoyée depuis l’espace client. Souhaite régler avec son pack d’heures." : undefined, quote: input.quote });
+    const receipt = await submitAgenda("rental", form, req.ip ?? "unknown", { clientId: user.id, channel: "app",
+      extra: { forfaitWish: input.forfait ? 1 : null, forfaitPack: typeof input.forfait === "number" ? input.forfait : null } });
     return { reference: receipt.reference, threadId: receipt.threadId, created: receipt.created, emailEnabled: receipt.emailEnabled, status: "received" };
   }));
   app.get(`${base}/reservations`, api(async req => ({ rows: await ownReservations((await account(req)).id) })));
@@ -171,12 +187,21 @@ export function registerCoworkingRoutes(app: Express) {
       .leftJoin(spaces, eq(spaces.id, bookings.spaceId))
       .where(and(eq(bookings.userId, user.id), inArray(bookings.bookingType, [...FORFAIT_TYPES]))).orderBy(desc(bookings.createdAt));
     const balances = await forfaitBalances(db, owned.map(o => o.id));
+    // Justificatif : référence et date du paiement en ligne (aucun identifiant Stripe exposé).
+    const orders = owned.length ? await db.select({ bookingId: paymentOrders.bookingId, reference: paymentOrders.reference, paidAt: paymentOrders.paidAt, amountCents: paymentOrders.amountCents,
+      refund: paymentOrders.refund, refundedCents: paymentOrders.refundedCents }).from(paymentOrders).where(inArray(paymentOrders.bookingId, owned.map(o => o.id))) : [];
+    const statusRows = owned.length ? await db.select({ id: bookings.id, status: bookings.status, paymentStatus: bookings.paymentStatus }).from(bookings).where(inArray(bookings.id, owned.map(o => o.id))) : [];
     const uses = owned.length ? await db.select({ bookingId: creditUses.bookingId, threadId: creditUses.threadId, minutes: creditUses.minutes, startsAt: creditUses.startsAt, status: creditUses.status, space: spaces.name })
       .from(creditUses).leftJoin(spaces, eq(spaces.id, creditUses.spaceId)).where(inArray(creditUses.bookingId, owned.map(o => o.id))).orderBy(desc(creditUses.startsAt)) : [];
     return { rows: owned.flatMap(o => {
       const b = balances.get(o.id);
       if (!b) return [];
-      return [{ id: o.id, type: b.type, hours: b.totalMinutes / 60, space: o.space ? shortSpaceName(o.space) : null, spaceId: o.spaceId,
+      const order = orders.find(x => x.bookingId === o.id);
+      const st = statusRows.find(x => x.id === o.id);
+      const state = st?.status === "refunded" || order?.refund === "succeeded" ? "Remboursé" : !b.active ? "Inactif" : b.validity.status === "expired" ? "Expiré"
+        : b.availableMinutes <= 0 ? "Épuisé" : "Actif";
+      return [{ id: o.id, type: b.type, hours: b.totalMinutes / 60, space: o.space ? shortSpaceName(o.space) : null, spaceId: o.spaceId, state, createdAt: o.createdAt.toISOString(),
+        payment: order ? { reference: order.reference, paidAt: order.paidAt?.toISOString() ?? null, amountCents: order.amountCents, refund: order.refund, refundedCents: order.refundedCents } : null,
         active: b.active, totalMinutes: b.totalMinutes, usedMinutes: b.usedMinutes, remainingMinutes: b.remainingMinutes, availableMinutes: b.availableMinutes,
         validity: b.validity, uses: uses.filter(u => u.bookingId === o.id).map(u => ({ threadId: u.threadId, minutes: u.minutes, startsAt: u.startsAt.toISOString(), status: u.status, space: u.space ? shortSpaceName(u.space) : null })) }];
     }) };

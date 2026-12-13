@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { supportApi, supportError } from "@/lib/support-api";
 import { formatParis } from "@shared/agenda";
 
-export type PaymentConfig = { enabled: boolean; test: boolean; packs: { enabled: boolean; reason: string | null; validity: string | null } };
+export type PaymentConfig = { enabled: boolean; test: boolean; packs: { enabled: boolean; reason: string | null; validity: string | null;
+  catalog?: { hours: number; name: string; enabled: boolean; validity: string | null }[] } };
 export type PaymentOrder = {
   id: string; reference: string; kind: "rental" | "pack" | "settlement"; label: string; amountCents: number; payment: "due" | "succeeded" | "expired" | "cancelled" | "exception";
   fulfillment: "pending" | "done" | "released" | "exception"; refund: string; threadId: string | null; holdUntil: string | null; test: boolean;

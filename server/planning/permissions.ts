@@ -16,13 +16,24 @@ export const settingKeys = {
   rulesDerogation: "rules_derogation",
   packOnlineSales: "pack_online_sales",
   confirmedOnlinePayment: "confirmed_online_payment",
+  packSale10: "pack_sale_10h",
+  packSale30: "pack_sale_30h",
+  packSale60: "pack_sale_60h",
+  packSale90: "pack_sale_90h",
 } as const;
+/** Vente en ligne d'un pack donné (en plus du réglage général des packs) : ouverte par défaut, coupée pack par pack. */
+export const packSaleKey = (hours: number) => (({ 10: settingKeys.packSale10, 30: settingKeys.packSale30, 60: settingKeys.packSale60, 90: settingKeys.packSale90 }) as Record<number, SettingKey>)[hours];
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
-export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false };
+export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false,
+  pack_sale_10h: true, pack_sale_30h: true, pack_sale_60h: true, pack_sale_90h: true };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
   rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
   confirmed_online_payment: "Paiement en ligne des réservations confirmées (désactivé par défaut) · Le client peut régler en ligne une réservation déjà confirmée (bouton « Payer ma réservation »). Les réservations confirmées avant l’activation restent « à vérifier » : l’équipe les ouvre au paiement une par une ou enregistre le règlement reçu",
+  pack_sale_10h: "Pack 10 h (Découverte) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
+  pack_sale_30h: "Pack 30 h (Business) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
+  pack_sale_60h: "Pack 60 h (Expert) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
+  pack_sale_90h: "Pack 90 h (Premium) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
   pack_online_sales: "Packs d’heures (non validée, désactivée) · Vente en ligne des packs avec paiement Stripe. À activer seulement quand la validité des packs est confirmée : la validité appliquée est celle de la grille si elle est confirmée, sinon la règle de 12 mois en vigueur",
 };
 /** Décisions arrêtées, affichées en lecture seule. */
@@ -43,7 +54,8 @@ export async function readSettings(store: typeof db | Tx = db) {
   const rows = await store.select().from(planningSettings).where(inArray(planningSettings.key, Object.values(settingKeys)));
   const enabled = (key: SettingKey) => rows.find(row => row.key === key)?.enabled ?? settingDefaults[key];
   return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), packOnlineSales: enabled(settingKeys.packOnlineSales),
-    confirmedOnlinePayment: enabled(settingKeys.confirmedOnlinePayment), rows };
+    confirmedOnlinePayment: enabled(settingKeys.confirmedOnlinePayment),
+    packSale: (hours: number) => { const key = packSaleKey(hours); return key ? enabled(key) : false; }, rows };
 }
 
 export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement: boolean }): Permissions {

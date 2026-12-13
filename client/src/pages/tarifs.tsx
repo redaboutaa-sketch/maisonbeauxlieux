@@ -9,6 +9,7 @@ import { useSiteContent } from "@/lib/site-content";
 import { OptimizedImage } from "@/components/optimized-image";
 import { TrainingPrice } from "@/components/training-price";
 import { euros, formatLabel, useTarifs } from "@/lib/tarifs";
+import { PackShop } from "@/components/packs";
 
 /** Affichage mobile des grilles : une carte par espace, montants lisibles sans défilement horizontal. */
 function PriceCards({ rows, testId }: { testId: string; rows: { key: string; name: string; sub?: string; cells: { label: string; value: string }[] }[] }) {
@@ -144,7 +145,7 @@ export default function Tarifs() {
               </div>
 
               <h2 className="mt-14 font-serif text-2xl font-bold text-[#2c2c2c]" data-testid="title-packs">Packs d’heures prépayés</h2>
-              <p className="mt-2 mb-6 text-sm text-[#888] max-w-2xl">Montants TTC. Les packs sont valables 12 mois calendaires à compter de leur achat validé et s’achètent auprès de l’équipe.</p>
+              <p className="mt-2 mb-6 text-sm text-[#888] max-w-2xl">Montants TTC. Les heures d’un pack s’utilisent dans l’espace choisi ; la durée de validité appliquée est indiquée sur chaque pack ci-dessous.</p>
               <PriceCards testId="cards-packs-tarifs" rows={sortedSpaces.map(space => ({ key: space.slug, name: shortSpaceName(space.name),
                 cells: packHours.map(h => { const p = space.packs.find(x => x.hours === h); return { label: `Pack ${h} h`, value: p ? euros(p.price) : "—" }; }) }))} />
               <div className="hidden overflow-x-auto sm:block" data-testid="table-packs-tarifs">
@@ -169,6 +170,7 @@ export default function Tarifs() {
                   </tbody>
                 </table>
               </div>
+              <div className="mt-10" id="acheter-un-pack"><PackShop /></div>
               <ul className="mt-8 grid gap-2 text-sm text-[#555] sm:grid-cols-2" data-testid="list-conditions">
                 {conditions.map((item, i) => <li key={i} className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{item}</li>)}
               </ul>

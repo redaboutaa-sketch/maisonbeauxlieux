@@ -103,6 +103,8 @@ export async function useForfait(tx: Tx, input: { threadId: string; bookingId: n
   if (!forfaitDurationOk(minutes)) throw new SupportError(400, "Un forfait se consomme par 60 minutes au minimum, puis par pas de 30 minutes.");
   const booking = await lockForfait(tx, input.bookingId);
   if (!input.clientId || booking.userId !== input.clientId) throw new SupportError(409, "Ce forfait n’appartient pas au compte client rattaché à la demande.");
+  // Pack acheté pour un espace : heures utilisables dans cet espace seulement (conditions acceptées à l'achat).
+  if (booking.spaceId != null && booking.spaceId !== input.spaceId) throw new SupportError(409, "Ce pack est rattaché à un autre espace : il ne peut pas régler cette réservation.");
   const balance = (await forfaitBalance(tx, booking.id, input.now))!;
   if (!balance.active) throw new SupportError(409, "Ce forfait n’est pas actif (paiement ou statut).");
   if (balance.validity.status === "expired") throw new SupportError(409, `Ce forfait a expiré le ${balance.validity.expiresOn} : ses heures restantes ne sont plus disponibles pour une nouvelle réservation.`);
@@ -122,6 +124,8 @@ export async function adjustForfaitUse(tx: Tx, input: { threadId: string; slot: 
   const minutes = minutesBetween(input.slot);
   if (!forfaitDurationOk(minutes)) throw new SupportError(400, "Un forfait se consomme par 60 minutes au minimum, puis par pas de 30 minutes.");
   const delta = forfaitAdjustment(use.minutes, minutes);
+  const [pack] = await tx.select({ spaceId: bookings.spaceId }).from(bookings).where(eq(bookings.id, use.bookingId));
+  if (pack?.spaceId != null && pack.spaceId !== input.spaceId) throw new SupportError(409, "Ce pack est valable dans un autre espace : déplacement vers cet espace impossible avec ce pack. La réservation actuelle est conservée.");
   if (delta.kind === "debit") {
     await lockForfait(tx, use.bookingId);
     const balance = (await forfaitBalance(tx, use.bookingId, input.now))!;
@@ -221,7 +225,8 @@ export async function forfaitLedger(actor: Actor, bookingId?: number) {
 /** Forfaits actifs du client rattaché à une demande, pour la confirmation « réglée par forfait » (planning, direction). */
 export async function clientForfaits(store: typeof db | Tx, clientId: number | null) {
   if (!clientId) return [];
-  const owned = await store.select({ id: bookings.id }).from(bookings).where(and(eq(bookings.userId, clientId), inArray(bookings.bookingType, [...FORFAIT_TYPES])));
+  const owned = await store.select({ id: bookings.id, spaceId: bookings.spaceId }).from(bookings).where(and(eq(bookings.userId, clientId), inArray(bookings.bookingType, [...FORFAIT_TYPES])));
   const balances = await forfaitBalances(store, owned.map(o => o.id));
-  return Array.from(balances.values()).filter(b => b.active).map(b => ({ bookingId: b.bookingId, type: b.type, remainingMinutes: b.remainingMinutes, availableMinutes: b.availableMinutes, validity: b.validity }));
+  return Array.from(balances.values()).filter(b => b.active).map(b => ({ bookingId: b.bookingId, type: b.type, remainingMinutes: b.remainingMinutes, availableMinutes: b.availableMinutes, validity: b.validity,
+    spaceId: owned.find(o => o.id === b.bookingId)?.spaceId ?? null }));
 }

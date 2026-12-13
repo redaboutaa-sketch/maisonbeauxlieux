@@ -17,7 +17,7 @@ import { checkConflict, lockRooms, roomConfiguration } from "../agenda/rooms";
 import { notifyAgendaClient } from "../agenda/sessions";
 import { readSettings } from "../planning/permissions";
 import { validityRuleFrom } from "../planning/credit";
-import { validityEnd } from "../planning/balance";
+import { forfaitBalances, validityEnd } from "../planning/balance";
 import { currentTarif } from "../tarif/grid";
 import { paymentConfig, stripeClient } from "./config";
 import { settlementState } from "./settlement-state";
@@ -68,7 +68,14 @@ export async function packSales(store: Store = db) {
   const reason = !config.enabled ? "Le paiement en ligne n’est pas encore ouvert."
     : !settings.packOnlineSales ? "L’achat en ligne des packs ouvrira dès que leur durée de validité sera confirmée. En attendant, l’équipe vous renseigne."
     : !rule(10) ? "La règle de validité des packs n’est pas encore en vigueur." : null;
-  return { enabled: reason === null, reason, rule, gridValidities: confirmed ? "confirmed" as const : "proposed" as const };
+  // Catalogue public : nom de la grille, heures, validité réellement appliquée (jamais une durée seulement proposée).
+  const catalog = [10, 30, 60, 90].map(hours => {
+    const pack = packs.find(p => p.hours === hours);
+    const applied = rule(hours);
+    return { hours, name: pack?.name ?? `Pack ${hours} h`, enabled: reason === null && settings.packSale(hours) && applied !== null,
+      validity: applied?.label ?? null, proposedValidityDays: !confirmed && pack ? pack.validityDays : null };
+  });
+  return { enabled: reason === null, reason, rule, catalog, gridValidities: confirmed ? "confirmed" as const : "proposed" as const };
 }
 const packExpiry = (rule: PackRule, purchasedOn: string) => rule.kind === "months" ? validityEnd(purchasedOn)
   : new Date(Date.parse(`${purchasedOn}T12:00:00Z`) + rule.days * 86_400_000).toISOString().slice(0, 10);
@@ -235,6 +242,7 @@ export async function startPackCheckout(userId: number, input: { spaceId: number
   const orderId = await db.transaction(async tx => {
     const sales = await packSales(tx);
     if (!sales.enabled) throw new SupportError(409, sales.reason!);
+    if (!sales.catalog.find(c => c.hours === input.hours)?.enabled) throw new SupportError(409, "Ce pack n’est pas proposé à la vente en ligne pour le moment.");
     const rule = sales.rule(input.hours)!;
     const [space] = await tx.select().from(spaces).where(and(eq(spaces.id, input.spaceId), eq(spaces.isActive, true)));
     if (!space) throw new SupportError(404, "Espace introuvable.");
@@ -585,9 +593,24 @@ async function applyRefund(type: string, object: Stripe.Refund | Stripe.Charge, 
     const refund = states.some(r => rank(r.status) === 1) ? "pending" : succeeded > 0 ? "succeeded" : states.some(r => ["failed", "canceled"].includes(r.status)) ? "failed" : order.refund;
     const changed = refund !== order.refund || succeeded !== order.refundedCents;
     await tx.update(paymentOrders).set({ refunds, refund, refundedCents: succeeded, updatedAt: new Date() }).where(eq(paymentOrders.id, order.id));
+    // Pack intégralement remboursé et jamais utilisé : clôturé (aucune heure remboursée ne reste utilisable). Pack entamé ou
+    // remboursement partiel : aucune décision automatique (conditions commerciales à valider), l'équipe tranche.
+    let packClosed = false;
+    if (changed && order.kind === "pack" && order.bookingId && refund === "succeeded" && succeeded >= order.amountCents) {
+      const [pack] = await tx.select().from(bookings).where(eq(bookings.id, order.bookingId)).for("update");
+      const used = (await forfaitBalances(tx, [order.bookingId])).get(order.bookingId)?.usedMinutes ?? 0;
+      if (pack && pack.status === "confirmed" && used === 0) {
+        await tx.update(bookings).set({ status: "refunded", paymentStatus: "refunded" }).where(eq(bookings.id, pack.id));
+        await tx.insert(creditMovements).values({ bookingId: pack.id, kind: "correction", minutes: 0, source: "direction", reason: `Remboursement intégral ${order.reference} (pack non utilisé)`,
+          eventKey: `pack-refund:${order.id}`, data: { from: "confirmed", to: "refunded", order: order.id } }).onConflictDoNothing();
+        packClosed = true;
+      }
+    }
     if (changed) {
-      await journal(tx, order.id, `remboursement_${refund}`, "stripe", { refundedCents: succeeded, event: eventId }, { eventKey: `refund:${order.id}:${refund}:${succeeded}` });
-      await alert(tx, order, "payment_refund", `remboursement ${refund === "succeeded" ? `abouti (${euros(succeeded)})` : refund === "pending" ? "en cours" : "en échec"} : la réservation ou les heures du pack ne sont pas modifiées automatiquement, décidez de la suite.`);
+      await journal(tx, order.id, `remboursement_${refund}`, "stripe", { refundedCents: succeeded, event: eventId, packClosed }, { eventKey: `refund:${order.id}:${refund}:${succeeded}` });
+      await alert(tx, order, "payment_refund", `remboursement ${refund === "succeeded" ? `abouti (${euros(succeeded)})` : refund === "pending" ? "en cours" : "en échec"} : ${packClosed
+        ? "pack non utilisé clôturé automatiquement (plus aucune heure disponible)."
+        : "la réservation ou les heures du pack ne sont pas modifiées automatiquement, décidez de la suite (Administration › Packs d’heures)."}`);
     }
     return { outcome: changed ? `remboursement_${refund}` : "aucun_changement", orderId: order.id };
   });

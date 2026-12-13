@@ -16,6 +16,7 @@ import { euros, formatLabel, pricedFormats, useTarifs } from "@/lib/tarifs";
 
 
 import { useAudienceView } from "@/lib/audience";
+import { PackShop } from "@/components/packs";
 
 export default function SpaceDetail() {
   const [, params] = useRoute("/espaces/:slug");
@@ -150,6 +151,7 @@ export default function SpaceDetail() {
               </Card>
             </div>
           </div>
+          <div className="mt-14" id="packs"><PackShop spaceId={space.id} /></div>
         </div>
       </section>
       <ReviewExcerpt kind="rental" item={space.id} />

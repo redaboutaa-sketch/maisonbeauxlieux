@@ -8,6 +8,7 @@ import {
   revokeRole, takeThread, teamMembers, teamRequestInput, updateSetting, withdrawMove,
 } from "./actions";
 import { cancelForfaitSlot, correctForfaitUse, forfaitLedger, recordPurchaseDate } from "./credit";
+import { packAdmin, setPackStatus } from "./packs";
 import { fixedDecisions, permissionsFor, readSettings, settingDefaults, settingLabels, type SettingKey } from "./permissions";
 
 const uuid = z.string().uuid();
@@ -80,6 +81,12 @@ export function registerPlanningRoutes(app: Express) {
     return recordPurchaseDate(await team(req), id.parse(req.params.id), body.date, body.reason);
   }));
   app.get(`${base}/forfaits`, api(async req => forfaitLedger(await team(req), req.query.booking ? id.parse(req.query.booking) : undefined)));
+  // Administration › Packs d'heures : catalogue, packs détenus, désactivation ou réactivation tracée (direction).
+  app.get(`${base}/packs`, api(async req => packAdmin(await team(req))));
+  app.post(`${base}/packs/:id/status`, api(async req => {
+    const body = z.object({ status: z.enum(["confirmed", "cancelled", "refunded"]), reason: z.string().trim().min(4).max(400) }).strict().parse(req.body);
+    return setPackStatus(await team(req), id.parse(req.params.id), body);
+  }));
   app.get(`${base}/team`, api(async req => {
     const actor = await team(req);
     const settings = await readSettings();

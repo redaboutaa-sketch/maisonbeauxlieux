@@ -35,7 +35,8 @@ export const appRequestInput = z.object({
   /** Téléphone : requis si le compte n'en a pas. */
   phone: z.string().trim().min(6).max(35).regex(/^[+\d().\s-]+$/).optional(),
   /** Souhait de régler avec un forfait : indication pour l'équipe, jamais un débit (le débit n'a lieu qu'à la confirmation). */
-  forfait: z.boolean().optional(),
+  /** true (ancien client) ou identifiant du pack choisi : solde, validité et espace vérifiés au dépôt, débit à la confirmation. */
+  forfait: z.union([z.boolean(), z.number().int().positive()]).optional(),
   quote: z.string().length(64),
 }).strict();
 export type AppRequestInput = z.infer<typeof appRequestInput>;
