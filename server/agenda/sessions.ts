@@ -94,6 +94,11 @@ export async function notifyAgendaClient(tx: Tx, threadId: string, key: string) 
   await queueSupportMail(tx, thread.id, "status", `agenda-mail:${key}`);
 }
 
+/** Compare les horaires par valeur : le jsonb relu trie les clés ({end, start}), une comparaison du texte JSON les croyait
+ *  toujours modifiés et prévenait à tort les clients d'une session « modifiée » (incident du 14/12/2026). */
+const sameSlots = (a: { start: string; end: string }[], b: { start: string; end: string }[]) =>
+  a.length === b.length && a.every((s, i) => Date.parse(s.start) === Date.parse(b[i].start) && Date.parse(s.end) === Date.parse(b[i].end));
+
 export async function saveSession(id: string | null, data: z.infer<typeof sessionInput>, actorId: number) {
   const slots = data.slots.map(slot => validSlot(slot)).sort((a, b) => a.start.localeCompare(b.start));
   if (slots.some((s, i) => i > 0 && slotsOverlap(slots[i - 1], s))) throw new SupportError(400, "Les créneaux d’une session ne doivent pas se chevaucher.");
@@ -114,7 +119,7 @@ export async function saveSession(id: string | null, data: z.infer<typeof sessio
     if (id && !old) throw new SupportError(404, "Session introuvable.");
     if (!old && !["draft", "published"].includes(data.status)) throw new SupportError(400, "Créez une session en brouillon ou publiez-la.");
     if (old && ["cancelled", "completed"].includes(old.status)) throw new SupportError(409, "Cette session est clôturée.");
-    const unchangedSchedule = Boolean(old && old.spaceId === data.spaceId && JSON.stringify(old.slots) === JSON.stringify(slots));
+    const unchangedSchedule = Boolean(old && old.spaceId === data.spaceId && sameSlots(old.slots, slots));
     const confirmed = id ? await confirmedSeats(tx, id) : 0;
     if (confirmed > data.capacity) throw new SupportError(409, "La capacité ne peut pas passer sous le nombre d’inscriptions confirmées.");
     if (old && (old.trainingId !== data.trainingId || old.variant !== data.variant || (old.status === "published" && data.status === "draft"))) {
