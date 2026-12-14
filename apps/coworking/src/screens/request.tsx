@@ -20,7 +20,8 @@ export function RequestScreen() {
   const [use, setUse] = useState("");
   const [needs, setNeeds] = useState("");
   const [phone, setPhone] = useState("");
-  const [forfait, setForfait] = useState(false);
+  // Pack d'heures choisi : identifiant envoyé au serveur (solde, validité et espace revérifiés), débit à la confirmation.
+  const [packId, setPackId] = useState<number | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const slot = draft && { start: `${draft.date}T${draft.start}`, end: `${draft.date}T${addMinutes(draft.start, draft.minutes)}` };
@@ -30,13 +31,16 @@ export function RequestScreen() {
     queryFn: () => endpoints.quote({ spaceId: draft!.spaceId, slot: slot!, formula: draft!.formula, guests }),
   });
   const forfaits = useQuery({ queryKey: ["forfaits"], queryFn: endpoints.forfaits, enabled: Boolean(me.data) });
-  const usable = (forfaits.data?.rows ?? []).filter(f => f.availableMinutes > 0 && (!f.spaceId || f.spaceId === draft?.spaceId));
+  const usable = (forfaits.data?.rows ?? []).filter(f => (f.state ?? "Actif") === "Actif" && f.availableMinutes > 0 && (!f.spaceId || f.spaceId === draft?.spaceId));
+  const pack = usable.find(f => f.id === packId);
+  const needed = draft?.minutes ?? 0;
+  const packOk = !pack || (needed >= 60 && (needed - 60) % 30 === 0 && needed <= pack.availableMinutes);
   useEffect(() => { if (space && !use) setUse(space.uses[0] ?? ""); }, [space]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = useMutation({
     mutationFn: () => api<Sent>("/api/coworking/requests", "POST", {
       key: draft!.key, spaceId: draft!.spaceId, slot, formula: draft!.formula, guests, use: use.trim(), needs: needs.trim() || undefined,
-      phone: me.data?.hasPhone ? undefined : phone.trim(), forfait: forfait || undefined, quote: quote.data!.fingerprint,
+      phone: me.data?.hasPhone ? undefined : phone.trim(), forfait: pack ? pack.id : undefined, quote: quote.data!.fingerprint,
     }),
     // Clé d'idempotence conservée jusqu'à la réussite : un nouvel essai après une coupure réseau renvoie la même demande, jamais une seconde.
     onSuccess: data => { setSent(data); saveDraft(null); client.invalidateQueries({ queryKey: ["reservations"] }); },
@@ -88,14 +92,26 @@ export function RequestScreen() {
           <span className="help">Pour que l’équipe puisse vous joindre au sujet de cette demande.</span></div>}
         <div className="field"><label htmlFor="needs">Besoins particuliers (facultatif)</label>
           <textarea id="needs" className="input" value={needs} maxLength={1400} onChange={e => setNeeds(e.target.value)} /></div>
-        {usable.length > 0 && <label className="check"><input type="checkbox" checked={forfait} onChange={e => setForfait(e.target.checked)} />
-          <span>Je souhaite régler avec mon forfait d’heures<br /><span className="help">Aucune heure n’est débitée maintenant : l’équipe vérifie l’éligibilité et le solde lors de la confirmation.</span></span></label>}
+        {usable.length > 0 && <div className="panel" style={{ padding: 14 }} data-testid="pack-choice">
+          <label className="check"><input type="checkbox" checked={Boolean(pack)} onChange={e => setPackId(e.target.checked ? usable[0].id : null)} data-testid="pack-use" />
+            <span>Utiliser mon pack d’heures<br /><span className="help">Aucun paiement en ligne. Les heures sont débitées à la confirmation par l’équipe et rendues si la réservation est annulée avant son début.</span></span></label>
+          {pack && <>
+            {usable.length > 1 && <select className="input" value={pack.id} onChange={e => setPackId(Number(e.target.value))} aria-label="Pack utilisé">
+              {usable.map(f => <option key={f.id} value={f.id}>Pack {f.hours} h · {durationLabel(f.availableMinutes)} disponibles</option>)}</select>}
+            <div className="summary" style={{ marginTop: 8 }}><dl>
+              <div className="line"><dt>Solde disponible</dt><dd>{durationLabel(pack.availableMinutes)}</dd></div>
+              <div className="line"><dt>Heures nécessaires</dt><dd>{durationLabel(needed)}</dd></div>
+              <div className="line"><dt>Solde après</dt><dd data-testid="pack-after">{durationLabel(Math.max(pack.availableMinutes - needed, 0))}</dd></div>
+            </dl></div>
+            {!packOk && <p className="help" role="alert" style={{ color: "var(--bad, #a33)" }}>{needed > pack.availableMinutes ? "Solde insuffisant pour ce créneau." : "Un pack se consomme par 60 minutes au minimum, puis par pas de 30 minutes."}</p>}
+          </>}
+        </div>}
         <label className="check"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
           <span>J’ai compris que cette demande doit être confirmée par l’équipe avant d’être réservée.</span></label>
         <ErrorBox error={send.error} />
         {send.error instanceof ApiError && send.error.status === 409 && <p className="help" role="status">Le récapitulatif a été actualisé : vérifiez le montant affiché, puis confirmez à nouveau votre accord avant l’envoi.</p>}
         {send.error && (send.error as ApiError).status === 0 && <p className="help">Votre demande a peut-être déjà été reçue : renvoyer avec le même bouton ne crée pas de doublon.</p>}
-        <button type="submit" className="btn btn-primary btn-block" disabled={!valid || send.isPending}>{send.isPending ? "Envoi…" : "Envoyer ma demande"}</button>
+        <button type="submit" className="btn btn-primary btn-block" disabled={!valid || !packOk || send.isPending}>{send.isPending ? "Envoi…" : "Envoyer ma demande"}</button>
         <button type="button" className="btn-text" onClick={() => navigate(space ? `/espaces/${space.slug}` : "/")}>Modifier le créneau</button>
       </form>}
     </div>

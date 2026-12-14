@@ -9,7 +9,8 @@ import { dayLong, dayOfIso, timeParis, useMe } from "../lib";
 import { ErrorBox, Notice, PageHead, Shell, Skeleton } from "../ui";
 import { LoginPrompt } from "./account";
 
-export type PaymentConfig = { enabled: boolean; test: boolean; packs: { enabled: boolean; reason: string | null; validity: string | null } };
+export type PaymentConfig = { enabled: boolean; test: boolean; packs: { enabled: boolean; reason: string | null; validity: string | null;
+  catalog?: { hours: number; name: string; enabled: boolean; validity: string | null }[] } };
 export type Order = {
   id: string; reference: string; kind: "rental" | "pack" | "settlement"; label: string; amountCents: number; payment: "due" | "succeeded" | "expired" | "cancelled" | "exception";
   fulfillment: "pending" | "done" | "released" | "exception"; refund: string; threadId: string | null; bookingId: number | null; holdUntil: string | null; test: boolean;
@@ -154,7 +155,8 @@ export function PackPurchase({ spaces }: { spaces: { id: number; name: string; f
       <select id="pack-space" className="input" value={spaceId ?? ""} onChange={e => { setSpaceId(Number(e.target.value) || null); setHours(null); }}>
         <option value="">Choisir un espace</option>{spaces.filter(s => s.forfaits.length).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
     {space && <div className="chips" role="radiogroup" aria-label="Volume du pack">{space.forfaits.map(f =>
-      <button key={f.hours} type="button" role="radio" aria-checked={hours === f.hours} className="chip" onClick={() => setHours(f.hours)}>{f.hours} h · {f.price.replace(".00", "")} €</button>)}</div>}
+      <button key={f.hours} type="button" role="radio" aria-checked={hours === f.hours} className="chip" disabled={config.data!.packs.catalog?.find(c => c.hours === f.hours)?.enabled === false}
+        onClick={() => setHours(f.hours)}>{config.data!.packs.catalog?.find(c => c.hours === f.hours)?.name ?? "Pack"} {f.hours} h · {f.price.replace(".00", "")} € · {(Number(f.price) / f.hours).toFixed(2).replace(".", ",").replace(",00", "")} €/h</button>)}</div>}
     {pack && <>
       <label className="row" style={{ alignItems: "flex-start", gap: 10 }}><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} style={{ marginTop: 4 }} />
         <span className="small">Pack {pack.hours} h utilisable dans l’espace {space!.name}, valable {config.data.packs.validity ?? "selon la règle en vigueur"}. Montant {pack.price.replace(".00", "")} € TTC, sans remise supplémentaire. Les heures sont débitées à la confirmation de chaque réservation.</span></label>

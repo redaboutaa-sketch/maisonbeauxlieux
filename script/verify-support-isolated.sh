@@ -73,6 +73,9 @@ elif [[ "${1:-}" == "--payments" ]]; then
 elif [[ "${1:-}" == "--training-calendar" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-training-calendar.ts "$@"
+elif [[ "${1:-}" == "--packs" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-packs.ts "$@"
 elif [[ "${1:-}" == "--settlement" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-settlement.ts "$@"

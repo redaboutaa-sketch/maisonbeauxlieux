@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { SigningModal } from "@/components/signing-modal";
 import { ForfaitSlotModal } from "@/components/forfait-slot-modal";
-import { PackPurchase } from "@/components/payment";
+import { MyPacks, PackShop } from "@/components/packs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, isFuture, isPast, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -718,7 +718,7 @@ export default function MonCompte() {
           </TabsTrigger>
             <TabsTrigger value="forfaits" data-testid="tab-forfaits">
             <Clock className="mr-1.5 h-4 w-4" />
-            Forfaits ({forfaits.length})
+            Mes packs d’heures
           </TabsTrigger>
           <TabsTrigger value="profile" data-testid="tab-profile">
             <User className="mr-1.5 h-4 w-4" />
@@ -846,141 +846,7 @@ export default function MonCompte() {
 
         {/* Forfaits */}
         <TabsContent value="forfaits">
-          <div className="mb-6"><PackPurchase /></div>
-          {forfaitsLoading ? (
-            <div className="space-y-4">{[1, 2].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
-          ) : forfaits.length === 0 ? (
-            <Card className="border-0 shadow-md">
-              <CardContent className="py-12 text-center">
-                <Clock className="mx-auto h-10 w-10 text-muted-foreground/40 mb-3" />
-                <p className="text-muted-foreground mb-4">Aucun forfait horaire actif</p>
-                <Link href={bookingHref()}>
-                  <Button variant="outline" data-testid="button-buy-forfait">{bookingLabel("Acheter un forfait")}</Button>
-                </Link>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-6">
-              {forfaits.map((f: any) => {
-                const totalH = isForfait(f.bookingType) ? (FORFAIT_HOURS[f.bookingType as keyof typeof FORFAIT_HOURS] ?? 0) : 0;
-                const usedH = f.usedHours ?? 0;
-                const remainH = f.remainingHours ?? (totalH - usedH);
-                // Solde en minutes (source unique côté serveur), affiché en heures et minutes.
-                const hText = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
-                const remainText = hText(f.remainingMinutes ?? Math.round(remainH * 60));
-                const usedText = hText(f.usedMinutes ?? Math.round(usedH * 60));
-                const pct = totalH > 0 ? Math.round((usedH / totalH) * 100) : 0;
-                const slots: any[] = f.slots ?? [];
-                const uses: any[] = f.uses ?? [];
-                const validity = f.validity ?? { status: "unknown" };
-                const canBook = f.paymentStatus === "paid" && (f.availableMinutes ?? remainH * 60) > 0;
-                const parisNow = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 16).replace(" ", "T");
-                return (
-                  <Card key={f.id} className="border-0 shadow-md" data-testid={`card-forfait-${f.id}`}>
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <CardTitle className="text-base font-semibold">
-                            {f.space ? shortSpaceName(f.space.name) : "Espace"} — Forfait {totalH}h
-                          </CardTitle>
-                          <div className="flex items-center gap-2 mt-1">
-                            <Badge variant={f.paymentStatus === "paid" ? "default" : "secondary"} className="text-xs">
-                              {f.paymentStatus === "paid" ? "Payé" : f.paymentStatus === "deposit" ? "Acompte versé" : "En attente"}
-                            </Badge>
-                            <span className="text-xs text-muted-foreground" data-testid={`text-forfait-remaining-${f.id}`}>{remainText} restantes sur {totalH} h</span>
-                          </div>
-                        </div>
-                        {canBook && ONLINE_PAYMENTS_ENABLED && (
-                          <Button
-                            size="sm"
-                            onClick={() => setSlotModalForfait(f)}
-                            data-testid={`button-book-slot-${f.id}`}
-                          >
-                            <Clock className="h-3.5 w-3.5 mr-1.5" />
-                            Réserver des heures
-                          </Button>
-                        )}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div>
-                        <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                          <span>{usedText} utilisées</span>
-                          <span>{pct}%</span>
-                        </div>
-                        <Progress value={pct} className="h-2" />
-                      </div>
-                      <p className="text-xs text-muted-foreground" data-testid={`text-forfait-validity-${f.id}`}>
-                        {validity.status === "valid" ? `Valable jusqu’au ${format(parseISO(validity.validUntil), "d MMMM yyyy", { locale: fr })} inclus.`
-                          : validity.status === "expired" ? `Échu depuis le ${format(parseISO(validity.expiresOn), "d MMMM yyyy", { locale: fr })} : les heures restantes ne peuvent plus être réservées.`
-                          : "Validité : date d’achat à confirmer par l’équipe."}
-                      </p>
-                      {uses.length > 0 && (
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Réservations réglées par ce forfait</p>
-                          <div className="space-y-2">
-                            {uses.map((u: any) => (
-                              <div key={u.threadId} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm" data-testid={`row-use-${u.threadId}`}>
-                                <span><span className="font-medium">{format(parseISO(u.startsAt), "d MMMM yyyy, HH:mm", { locale: fr })}</span>
-                                  <span className="text-muted-foreground ml-2">{u.space ?? ""}</span></span>
-                                <Badge variant="outline" className="text-xs">{u.status === "active" ? hText(u.minutes) : `${hText(u.minutes)} rendues`}</Badge>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {slots.length > 0 && (
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Créneaux planifiés</p>
-                          <div className="space-y-2">
-                            {slots.sort((a: any, b: any) => a.date.localeCompare(b.date)).map((s: any) => (
-                              <div key={s.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm" data-testid={`row-slot-${s.id}`}>
-                                <div className="flex items-center gap-3">
-                                  <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
-                                  <div>
-                                    <span className="font-medium">{format(parseISO(s.date), "d MMMM yyyy", { locale: fr })}</span>
-                                    <span className="text-muted-foreground ml-2">{s.startTime} → {s.endTime}</span>
-                                    <Badge variant="outline" className="ml-2 text-xs">{s.hours}h</Badge>
-                                  </div>
-                                </div>
-                                {s.status !== "cancelled" && `${s.date}T${s.startTime}` <= parisNow && (
-                                  <span className="text-xs text-muted-foreground">Commencé : contactez l’équipe</span>
-                                )}
-                                {s.status !== "cancelled" && `${s.date}T${s.startTime}` > parisNow && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-destructive hover:text-destructive h-7 px-2"
-                                    onClick={async () => {
-                                      try {
-                                        await apiRequest("DELETE", `/api/forfait-slots/${s.id}`);
-                                        toast({ title: "Créneau annulé", description: "Les heures sont rendues à votre solde." });
-                                      } catch (error) {
-                                        toast({ title: "Annulation impossible", description: error instanceof Error ? error.message.replace(/^\d+:\s*/, "") : undefined, variant: "destructive" });
-                                      }
-                                      refetchForfaits();
-                                    }}
-                                    data-testid={`button-cancel-slot-${s.id}`}
-                                  >
-                                    <XCircle className="h-4 w-4" />
-                                  </Button>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {f.paymentStatus !== "paid" && (
-                        <p className="text-xs text-muted-foreground italic">
-                          La réservation de créneaux sera disponible après confirmation du paiement.
-                        </p>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
+          <div className="mb-8 space-y-10"><MyPacks /><PackShop /></div>
         </TabsContent>
 
         {/* Profil */}

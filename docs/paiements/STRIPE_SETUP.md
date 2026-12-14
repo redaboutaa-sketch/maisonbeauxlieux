@@ -210,3 +210,11 @@ Une réservation confirmée directement par l'équipe peut être réglée en lig
 - **Lien de paiement** : l'e-mail mène à l'espace client (`/mon-compte?vue=messages&fil=…`), jamais à un lien Stripe figé.
 - **Bilan en lecture seule** : `npx tsx script/payments.ts bilan-reservations`.
 - **Retour arrière** : désactiver le réglage. Les règlements déjà reçus restent affichés et le webhook continue de les traiter.
+
+## 11. Packs d'heures
+
+- **Vente** : réglage général « Packs d'heures » (direction), plus un réglage par pack (`pack_sale_10h`, `30h`, `60h`, `90h`, ouverts par défaut). Les prix viennent des fiches des espaces. La validité appliquée est celle de la grille si elle est confirmée, sinon la règle en vigueur (12 mois calendaires à compter de l'achat, `FORFAIT_VALIDITY_FROM`). Une durée seulement « proposée » n'est jamais appliquée.
+- **Où acheter** : page Tarifs, fiches des espaces, Mon compte › Mes packs d'heures, onglet Forfaits de l'application. Le montant est calculé par le serveur. Le crédit n'a lieu qu'après le paiement vérifié (webhook ou relecture de la session), une seule fois.
+- **Utilisation** : dans « Demander un créneau » (site et application), « Utiliser mon pack d'heures » vérifie au dépôt le propriétaire, l'état, l'échéance, l'espace, la durée et le solde. Le débit a lieu à la confirmation par l'équipe, sous verrou. Aucune session Stripe n'est créée.
+- **Restitution** : annulation avant le début, une seule fois.
+- **Remboursement** (dans le Dashboard) : un pack intégralement remboursé et jamais utilisé est clôturé automatiquement. Un pack entamé ou partiellement remboursé reste en l'état et l'équipe est alertée ; la direction peut le clôturer dans Administration › Packs d'heures (motif tracé).
