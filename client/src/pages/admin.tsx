@@ -24,6 +24,7 @@ import { SessionsAdmin } from "@/components/agenda/admin-sessions";
 import { AdminReviews } from "@/components/reviews/admin-reviews";
 import { AdminShell, useSection } from "@/components/planning/shell";
 import { Payments } from "@/components/planning/payments";
+import { Packs } from "@/components/planning/packs";
 import { PlanningHome } from "@/components/planning/home";
 import { RequestsView } from "@/components/planning/requests";
 import { Reservations, Spaces, TeamAccess } from "@/components/planning/sections";
@@ -729,6 +730,7 @@ export default function Admin() {
       {section === "reservations" && !legacyTab && <Reservations open={id => setLocation(`/admin?section=demandes&filtre=all&fiche=t:${id}`)} />}
       {section === "espaces" && !legacyTab && <Spaces overview={overview} />}
       {section === "paiements" && <Payments />}
+      {section === "packs" && <Packs />}
       {section === "clients" && !admin && <p>Section réservée à la direction.</p>}
       <Tabs value={legacyTab ?? "__none"} key={`${section}:${legacyTab}`}>
 

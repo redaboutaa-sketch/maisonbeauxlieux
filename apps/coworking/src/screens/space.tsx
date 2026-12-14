@@ -100,7 +100,7 @@ function Details({ space }: { space: Space }) {
         {space.formats.map(f => <div className="line" key={f.formula}><dt>{formulaNames[f.formula]}{f.min === f.max ? ` (${durationLabel(f.min)})` : ""}</dt><dd>{f.price != null ? euro(f.price) : "À confirmer"}</dd></div>)}
         {space.forfaits.map(f => <div className="line" key={f.hours}><dt>Pack {f.hours} h</dt><dd>{euro(f.price)}</dd></div>)}
       </dl></div>
-      <p className="help" style={{ marginTop: 8 }}>Montants TTC, sans supplément le week-end.{space.forfaits.length > 0 ? " Packs d’heures valables 12 mois calendaires à compter de leur achat validé, achetés auprès de l’équipe (pas de paiement dans l’application)." : ""}</p>
+      <p className="help" style={{ marginTop: 8 }}>Montants TTC, sans supplément le week-end.{space.forfaits.length > 0 ? " Packs d’heures : achat en ligne dans l’onglet Forfaits (validité indiquée avant le paiement), heures utilisables dans cet espace." : ""}</p>
     </div>
     <Link href="/compte/assistance" className="btn btn-ghost btn-block">Une question ? Contacter l’équipe</Link>
   </section>;

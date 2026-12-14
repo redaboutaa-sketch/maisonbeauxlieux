@@ -70,6 +70,9 @@ elif [[ "${1:-}" == "--tarifs" ]]; then
 elif [[ "${1:-}" == "--payments" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-payments.ts "$@"
+elif [[ "${1:-}" == "--packs" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-packs.ts "$@"
 elif [[ "${1:-}" == "--settlement" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-settlement.ts "$@"

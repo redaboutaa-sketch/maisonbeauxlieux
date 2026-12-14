@@ -45,7 +45,8 @@ export type Space = {
 export type Me = { id: number; firstName: string; lastName: string; email: string; hasPhone: boolean } | null;
 export type Forfait = {
   id: number; type: string; hours: number; space: string | null; spaceId: number | null; active: boolean; totalMinutes: number; usedMinutes: number;
-  remainingMinutes: number; availableMinutes: number;
+  remainingMinutes: number; availableMinutes: number; state?: string; createdAt?: string;
+  payment?: { reference: string; paidAt: string | null; amountCents: number; refund: string; refundedCents: number } | null;
   validity: { status: "unknown"; note: string } | { status: "valid" | "expired"; purchasedOn: string; expiresOn: string; validUntil: string; daysLeft: number };
   uses: { threadId: string; minutes: number; startsAt: string; status: string; space: string | null }[];
 };

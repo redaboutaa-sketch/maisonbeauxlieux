@@ -65,7 +65,8 @@ export function registerPaymentRoutes(app: Express) {
   app.get("/api/payments/config", api(async () => {
     const config = paymentConfig();
     const packs = await packSales();
-    return { enabled: config.enabled, test: !config.livemode, packs: { enabled: packs.enabled, reason: packs.reason, validity: packs.enabled ? packs.rule(10)?.label ?? null : null } };
+    return { enabled: config.enabled, test: !config.livemode, packs: { enabled: packs.enabled, reason: packs.reason, validity: packs.enabled ? packs.rule(10)?.label ?? null : null,
+      catalog: packs.catalog.map(({ hours, name, enabled, validity }) => ({ hours, name, enabled, validity })) } };
   }, true));
 
   // Location acceptée sous réserve du paiement : la commande ouverte du dossier du client.

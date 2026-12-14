@@ -8,6 +8,8 @@ import { formulas, shortSpaceName, type AgendaQuote, type Slot } from "@shared/a
 import type { Space } from "@shared/schema";
 import { supportApi } from "@/lib/support-api";
 import { optionalMeasureId, useAudienceStart } from "@/lib/audience";
+import { PackChoice, packUsable, useMyPacks } from "@/components/packs";
+import { useAuth } from "@/lib/auth";
 import { Area, blankPerson, Choice, Coordinates, Dates, ErrorText, Field, PrivacyNotice, QuoteDisplay, RequestReceipt, RequestShell, useSendRequest } from "@/components/agenda/forms";
 
 export default function ReservationEspace() {
@@ -27,12 +29,23 @@ export default function ReservationEspace() {
   const selection = { spaceId: Number(spaceId), slot, formula, guests: Number(guests), offer };
   const quote = useMutation({ mutationFn: () => supportApi<AgendaQuote>("/api/agenda/rental/quote", "POST", selection) });
   const request = useSendRequest("rental");
+  // Pack d'heures : demande déposée depuis le compte client (même API que l'application), sans paiement en ligne.
+  const { user } = useAuth();
+  const [packId, setPackId] = useState<number | null>(p.get("pack") ? Number(p.get("pack")) : null);
+  const myPacks = useMyPacks(Boolean(user));
+  const pack = myPacks.data?.rows.find(x => x.id === packId && (!x.spaceId || x.spaceId === Number(spaceId)));
+  const minutes = slot.start && slot.end ? (Date.parse(`${slot.end}:00Z`) - Date.parse(`${slot.start}:00Z`)) / 60_000 : 0;
+  const withPack = Boolean(user && pack);
+  const packRequest = useMutation({ mutationFn: (quoteId: string) => supportApi<{ reference: string; created: boolean; emailEnabled: boolean }>("/api/coworking/requests", "POST", {
+    key: crypto.randomUUID(), spaceId: Number(spaceId), slot, formula, guests: Number(guests), use, ...(needs ? { needs } : {}), ...(person.phone ? { phone: person.phone } : {}), forfait: pack!.id, quote: quoteId }) });
+  const receipt = request.data ?? packRequest.data;
   const start = useAudienceStart("start_space_request");
-  return <RequestShell heading="Demander un créneau" paragraph="Demande soumise à confirmation — aucun paiement en ligne." step={request.data ? undefined : step}>
-    {request.data ? <RequestReceipt data={request.data}>L’équipe doit valider le créneau et le tarif. Aucun montant n’a été débité.</RequestReceipt>
+  return <RequestShell heading="Demander un créneau" paragraph="Demande soumise à confirmation — aucun paiement en ligne." step={receipt ? undefined : step}>
+    {receipt ? <RequestReceipt data={receipt}>{packRequest.data ? "Réglée avec votre pack d’heures : l’équipe valide le créneau, puis les heures sont débitées à la confirmation. Aucun paiement en ligne." : "L’équipe doit valider le créneau et le tarif. Aucun montant n’a été débité."}</RequestReceipt>
       : <form className="space-y-5 rounded-xl border bg-card p-5 sm:p-7" onSubmit={e => {
         e.preventDefault();
         if (step < 2) { if (step === 0) start({ spaceId: optionalMeasureId(spaceId) }); else quote.mutate(); setStep(step + 1); }
+        else if (quote.data && withPack) packRequest.mutate(quote.data.fingerprint);
         else if (quote.data) request.send({ ...selection, ...person, use, needs, quote: quote.data.fingerprint });
       }}>
         <h2 className="font-serif text-xl font-bold">{["Espace et créneau souhaité", "Votre activité et vos coordonnées", "Vérifier la demande"][step]}</h2>
@@ -42,6 +55,7 @@ export default function ReservationEspace() {
           <Choice id="rental-formula" label="Formule souhaitée *" value={formula} change={setFormula} items={Object.entries(formulas)} placeholder="Choisir" required />
           <Field id="rental-guests" label="Nombre total de personnes présentes, vous compris *" value={guests} change={setGuests} type="number" min={1} max={200} required />
           <p className="text-xs text-muted-foreground">Comptez toutes les personnes : vous, vos assistant·e·s et vos client·e·s ou apprenant·e·s (ex. 1 formatrice + 4 apprenantes = 5).</p>
+          {spaceId && <PackChoice spaceId={Number(spaceId)} minutes={minutes} value={withPack ? packId : null} change={setPackId} />}
           {offer && <p className="text-sm">Contexte : offre de lancement. Son application et son tarif seront confirmés par l’équipe.</p>}
           <ErrorText error={spaces.error} />
         </>}
@@ -54,12 +68,13 @@ export default function ReservationEspace() {
           {quote.data && <QuoteDisplay data={quote.data} />}
           <p className="text-sm"><strong>{person.firstName} {person.lastName}</strong> · {person.email} · {person.phone}</p>
           <p className="text-sm">{use} · {guests} personne(s) au total{offer && " · Offre de lancement à étudier"}</p>
-          <PrivacyNotice /><ErrorText error={quote.error || request.error} />
+          {withPack && <p className="rounded-lg border border-primary/40 p-3 text-sm" data-testid="pack-summary">Règlement avec votre pack {pack!.hours} h : {Math.floor(minutes / 60)} h{minutes % 60 ? ` ${minutes % 60}` : ""} débitées à la confirmation · solde après : {Math.floor(Math.max(pack!.availableMinutes - minutes, 0) / 60)} h{Math.max(pack!.availableMinutes - minutes, 0) % 60 ? ` ${Math.max(pack!.availableMinutes - minutes, 0) % 60}` : ""}. Aucun paiement en ligne.</p>}
+          <PrivacyNotice /><ErrorText error={quote.error || request.error || packRequest.error} />
           {(quote.isError || request.isError) && <Button variant="outline" type="button" onClick={() => { request.reset(); quote.mutate(); }}>Actualiser le récapitulatif</Button>}
         </>}
         <div className="flex flex-wrap gap-2">
           {step > 0 && <Button type="button" variant="outline" onClick={() => { request.reset(); setStep(step - 1); }}>Précédent</Button>}
-          <Button type="submit" disabled={request.isPending || (step === 2 && (!quote.data || quote.isPending))}>{step < 2 ? "Continuer" : request.isPending ? "Enregistrement…" : "Envoyer ma demande"}</Button>
+          <Button type="submit" disabled={request.isPending || packRequest.isPending || (withPack && step === 0 && minutes > 0 && !packUsable(minutes, pack)) || (step === 2 && (!quote.data || quote.isPending))}>{step < 2 ? "Continuer" : request.isPending ? "Enregistrement…" : "Envoyer ma demande"}</Button>
         </div>
       </form>}
     <Link href="/espaces" className="inline-block text-sm font-medium underline">Voir les espaces coworking</Link>
