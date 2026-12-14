@@ -7,7 +7,16 @@ import { dayLong, dayOfIso, euro, formulaNames, timeParis, useMe, uuid } from ".
 import { ErrorBox, Notice, PageHead, photo, Shell, Skeleton, StatusBadge, statusInfo, SessionError } from "../ui";
 import { useCatalog } from "./home";
 import { LoginPrompt } from "./account";
-import { PayPanel, SettlementPanel } from "./payment";
+import { amountText, PayPanel, SettleButton, SettlementPanel } from "./payment";
+import type { ClientPayment } from "@shared/coworking";
+
+/** Statut de paiement d'une ligne (libellé et montants fournis par le serveur, identiques au site). */
+function PaymentLine({ p }: { p: ClientPayment }) {
+  const amounts = p.remainingCents > 0 ? ` · reste ${amountText(p.remainingCents)}`
+    : p.paidCents > 0 && !p.refundedCents ? ` · ${amountText(p.paidCents)}${p.paidAt ? ` le ${dayLong(dayOfIso(p.paidAt))}` : ""}`
+    : p.refundedCents > 0 ? ` · ${amountText(p.refundedCents)} remboursé${p.refundedCents > 0 ? "s" : ""}` : "";
+  return <div className="small" data-testid="reservation-payment"><strong>Paiement :</strong> {p.label}{p.dueCents > 0 && p.key !== "awaiting_confirmation" ? ` · validé ${amountText(p.dueCents)}` : ""}{amounts}</div>;
+}
 
 const when = (slot: { start: string; end: string } | null) => slot ? `${dayLong(dayOfIso(slot.start))} · ${timeParis(slot.start)} – ${timeParis(slot.end)}` : "Créneau à préciser";
 const pending = (r: AppReservation) => ["received", "review", "proposed", "payment"].includes(r.status);
@@ -45,7 +54,13 @@ export function Reservations() {
             <div className="row between" style={{ alignItems: "flex-start" }}><strong>{r.spaceName ?? "Espace"}</strong><StatusBadge status={r.status} end={r.slot?.end} /></div>
             <div className="small muted">{when(r.slot)}</div>
             <div className="small">{r.formula ? formulaNames[r.formula] : ""}{r.price ? ` · ${euro(r.price)}` : ""}{r.unread ? ` · ${r.unread} nouveau${r.unread > 1 ? "x" : ""} message${r.unread > 1 ? "s" : ""}` : ""}</div>
-          </div></Link></li>)}</ul>}
+            {r.payment && <PaymentLine p={r.payment} />}
+          </div></Link>
+          {r.payment?.eligible && r.payment.key !== "awaiting_payment" && r.payment.remainingCents > 0 &&
+            <div style={{ padding: "0 14px 12px" }}><SettleButton threadId={r.threadId} cents={r.payment.remainingCents} resume={r.payment.key === "pending"} /></div>}
+          {r.payment?.key === "awaiting_payment" && r.payment.eligible &&
+            <div style={{ padding: "0 14px 12px" }}><Link href={`/reservations/${r.threadId}`} className="btn btn-primary btn-sm">Payer et confirmer — {amountText(r.payment.remainingCents)}</Link></div>}
+        </li>)}</ul>}
     </div>
   </Shell>;
 }

@@ -57,7 +57,7 @@ export function registerCoworkingHost(app: Express, distDir: string | null) {
       const appId = process.env.COWORKING_IOS_APP_ID;
       if (!appId) return res.status(404).type("text/plain").send("Introuvable.");
       return res.set("Cache-Control", "public, max-age=3600").type("application/json")
-        .send(JSON.stringify({ applinks: { details: [{ appIDs: [appId], components: [{ "/": "/reservations/*" }, { "/": "/espaces/*" }, { "/": "/forfaits" }, { "/": "/compte/*" }] }] } }));
+        .send(JSON.stringify({ applinks: { details: [{ appIDs: [appId], components: [{ "/": "/reservations/*" }, { "/": "/espaces/*" }, { "/": "/forfaits" }, { "/": "/compte/*" }, { "/": "/paiement/*" }] }] } }));
     }
     if (req.path.startsWith("/coworking-assets/")) {
       if (!assets) return res.status(404).end();

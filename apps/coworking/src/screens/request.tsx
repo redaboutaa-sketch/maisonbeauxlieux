@@ -6,6 +6,8 @@ import { api, ApiError, endpoints } from "../api";
 import { addMinutes, dayLong, durationLabel, euro, formulaNames, hmToLabel, readDraft, saveDraft, useMe } from "../lib";
 import { ErrorBox, Notice, PageHead, Shell, Skeleton } from "../ui";
 import { useCatalog } from "./home";
+import { usePaymentConfig } from "./payment";
+import { requestPaymentText } from "@shared/payment-text";
 
 type Sent = { reference: string; threadId: string; created: boolean; emailEnabled: boolean };
 
@@ -33,6 +35,9 @@ export function RequestScreen() {
   const forfaits = useQuery({ queryKey: ["forfaits"], queryFn: endpoints.forfaits, enabled: Boolean(me.data) });
   const usable = (forfaits.data?.rows ?? []).filter(f => (f.state ?? "Actif") === "Actif" && f.availableMinutes > 0 && (!f.spaceId || f.spaceId === draft?.spaceId));
   const pack = usable.find(f => f.id === packId);
+  // Texte du règlement selon la configuration réelle (réglage de la direction + paiements actifs), lue auprès du serveur.
+  const payments = usePaymentConfig();
+  const paymentText = requestPaymentText(payments.data?.settlement?.rental);
   const needed = draft?.minutes ?? 0;
   const packOk = !pack || (needed >= 60 && (needed - 60) % 30 === 0 && needed <= pack.availableMinutes);
   useEffect(() => { if (space && !use) setUse(space.uses[0] ?? ""); }, [space]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,7 +78,8 @@ export function RequestScreen() {
       </dl></div>
       {quote.error && <Notice tone="error">{(quote.error as Error).message}{" "}
         {(quote.error as ApiError).status === 409 || (quote.error as ApiError).status === 400 ? <Link href={space ? `/espaces/${space.slug}` : "/"}>Choisir un autre créneau</Link> : null}</Notice>}
-      <Notice tone="info">Le montant est calculé par la Maison Beauxlieux. Aucun paiement en ligne : la réservation est confirmée par l’équipe, puis réglée selon ses modalités habituelles.</Notice>
+      {!pack && <Notice tone="info"><span data-testid="request-payment-text">Le montant est calculé par la Maison Beauxlieux. Aucun paiement n’est demandé à l’envoi de la demande. {paymentText.text}</span>
+        {paymentText.secure && <><br /><strong data-testid="request-payment-secure">{paymentText.secure}</strong></>}</Notice>}
 
       {me.error ? <ErrorBox error={me.error} retry={() => me.refetch()} /> : !me.data ? <div className="panel" style={{ padding: 18 }}>
         <p style={{ marginTop: 0 }}><strong>Connectez-vous pour envoyer votre demande.</strong> Votre sélection est conservée.</p>
@@ -94,7 +100,7 @@ export function RequestScreen() {
           <textarea id="needs" className="input" value={needs} maxLength={1400} onChange={e => setNeeds(e.target.value)} /></div>
         {usable.length > 0 && <div className="panel" style={{ padding: 14 }} data-testid="pack-choice">
           <label className="check"><input type="checkbox" checked={Boolean(pack)} onChange={e => setPackId(e.target.checked ? usable[0].id : null)} data-testid="pack-use" />
-            <span>Utiliser mon pack d’heures<br /><span className="help">Aucun paiement en ligne. Les heures sont débitées à la confirmation par l’équipe et rendues si la réservation est annulée avant son début.</span></span></label>
+            <span>Utiliser mon pack d’heures<br /><span className="help">Rien à payer : les heures sont débitées à la confirmation par l’équipe et rendues si la réservation est annulée avant son début.</span></span></label>
           {pack && <>
             {usable.length > 1 && <select className="input" value={pack.id} onChange={e => setPackId(Number(e.target.value))} aria-label="Pack utilisé">
               {usable.map(f => <option key={f.id} value={f.id}>Pack {f.hours} h · {durationLabel(f.availableMinutes)} disponibles</option>)}</select>}

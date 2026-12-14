@@ -146,7 +146,8 @@ async function findRetry(tx: Tx, key: string, fingerprint: string) {
 
 /** Dépôt par un compte connecté (application coworking) : demande rattachée au compte et marquée par sa provenance. */
 export type SubmitReceipt = ReturnType<typeof receipt> & { threadId: string };
-export type SubmitOrigin = { clientId: number; channel: "app"; extra?: Record<string, string | number | null> };
+/** Demande déposée par un compte connecté : application, ou site quand l'adresse saisie est celle du compte (rattachée d'office). */
+export type SubmitOrigin = { clientId: number; channel: "app" | "site"; extra?: Record<string, string | number | null> };
 export async function submitAgenda(kind: "training", form: z.infer<typeof trainingForm>, ip: string): Promise<SubmitReceipt>;
 export async function submitAgenda(kind: "rental", form: z.infer<typeof rentalForm>, ip: string, origin?: SubmitOrigin): Promise<SubmitReceipt>;
 export async function submitAgenda(kind: "training" | "rental", form: z.infer<typeof trainingForm> | z.infer<typeof rentalForm>, ip: string, origin?: SubmitOrigin): Promise<SubmitReceipt> {

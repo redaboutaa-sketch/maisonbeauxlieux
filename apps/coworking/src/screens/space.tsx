@@ -7,6 +7,8 @@ import { addDays, addMinutes, dayLong, dayNumber, dayShort, durationLabel, euro,
 import { DatePicker, hourDurations } from "../pickers";
 import { BackButton, Equipment, ErrorBox, FavoriteButton, icon, Notice, photo, Shell, Skeleton } from "../ui";
 import { useCatalog } from "./home";
+import { usePaymentConfig } from "./payment";
+import { requestPaymentText } from "@shared/payment-text";
 
 const dayNames = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 function openingText(space: Space) {
@@ -27,6 +29,7 @@ function BookingPanel({ space }: { space: Space }) {
   const minutes = format?.formula === "hour" ? (search.minutes && search.minutes >= format.min && search.minutes <= format.max ? search.minutes : format.min) : format?.min;
   const [start, setStart] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const payments = usePaymentConfig();
   const monday = addDays(date, -((weekday(date) + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const slots = useQuery({
@@ -82,7 +85,7 @@ function BookingPanel({ space }: { space: Space }) {
         Créneau choisi : {dayLong(date)}, de {hmToLabel(start)} à {hmToLabel(addMinutes(start, minutes))}{result?.price ? ` · ${euro(result.price)} TTC` : ""}
       </p>}
       <button type="button" className="btn btn-primary btn-block" disabled={!start} onClick={submit}>{start ? "Demander ce créneau" : "Choisissez une heure de début"}</button>
-      <p className="help" style={{ textAlign: "center", marginTop: 6 }}>Demande soumise à la confirmation de l’équipe. Aucun paiement en ligne.</p>
+      <p className="help" style={{ textAlign: "center", marginTop: 6 }}>{requestPaymentText(payments.data?.settlement?.rental).short}</p>
     </div>
     {picker && <DatePicker value={date} onPick={pick} onClose={() => setPicker(false)} appointmentDays={space.appointmentDays} />}
   </section>;

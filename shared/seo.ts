@@ -152,7 +152,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
     return [
       { question: "Où louer une cabine beauté près de Lille ?", answer: `Maison Beauxlieux propose des espaces professionnels au ${address}, à Vendeville, près de Lille. Les fiches des espaces présentent leurs usages, équipements et tarifs.` },
       { question: "À qui s’adresse le coworking beauté ?", answer: "Le coworking s’adresse aux professionnels de l’esthétique, de l’onglerie et du bien-être, ainsi qu’aux formateurs. Choisissez un espace adapté à votre activité en consultant ses usages et ses équipements." },
-      { question: "Comment réserver un espace ?", answer: "Depuis la fiche d’un espace, choisissez « Demander ce créneau ». L’équipe vérifie votre demande puis confirme le créneau et le tarif. Aucun paiement en ligne n’est demandé." },
+      { question: "Comment réserver un espace ?", answer: "Depuis la fiche d’un espace, choisissez « Demander ce créneau ». L’équipe vérifie votre demande puis confirme le créneau et le tarif. Aucun paiement n’est demandé à l’envoi : le règlement intervient après la confirmation." },
       { question: "Quels équipements sont inclus ?", answer: "Les équipements varient selon l’espace. Consultez la liste publiée sur chaque fiche avant de réserver et contactez l’équipe pour tout besoin de matériel complémentaire." },
     ];
   }

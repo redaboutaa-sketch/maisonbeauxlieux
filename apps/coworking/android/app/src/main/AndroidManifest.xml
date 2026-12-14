@@ -31,6 +31,7 @@
                 <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/espaces" />
                 <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/forfaits" />
                 <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/compte" />
+                <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/paiement" />
             </intent-filter>
 
         </activity>

@@ -1,3 +1,5 @@
+import { usePaymentConfig } from "@/components/payment";
+import { requestPaymentText } from "@shared/payment-text";
 import { useSiteContent } from "@/lib/site-content";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "@shared/tarif";
 import { useState } from "react";
@@ -29,7 +31,7 @@ export default function ReservationEspace() {
   const selection = { spaceId: Number(spaceId), slot, formula, guests: Number(guests), offer };
   const quote = useMutation({ mutationFn: () => supportApi<AgendaQuote>("/api/agenda/rental/quote", "POST", selection) });
   const request = useSendRequest("rental");
-  // Pack d'heures : demande déposée depuis le compte client (même API que l'application), sans paiement en ligne.
+  // Pack d'heures : demande déposée depuis le compte client (même API que l'application), rien à payer.
   const { user } = useAuth();
   const [packId, setPackId] = useState<number | null>(p.get("pack") ? Number(p.get("pack")) : null);
   const myPacks = useMyPacks(Boolean(user));
@@ -40,8 +42,11 @@ export default function ReservationEspace() {
     key: crypto.randomUUID(), spaceId: Number(spaceId), slot, formula, guests: Number(guests), use, ...(needs ? { needs } : {}), ...(person.phone ? { phone: person.phone } : {}), forfait: pack!.id, quote: quoteId }) });
   const receipt = request.data ?? packRequest.data;
   const start = useAudienceStart("start_space_request");
-  return <RequestShell heading="Demander un créneau" paragraph="Demande soumise à confirmation — aucun paiement en ligne." step={receipt ? undefined : step}>
-    {receipt ? <RequestReceipt data={receipt}>{packRequest.data ? "Réglée avec votre pack d’heures : l’équipe valide le créneau, puis les heures sont débitées à la confirmation. Aucun paiement en ligne." : "L’équipe doit valider le créneau et le tarif. Aucun montant n’a été débité."}</RequestReceipt>
+  // Texte du règlement selon la configuration réelle (même source et même texte que l'application).
+  const payments = usePaymentConfig();
+  const paymentText = requestPaymentText(payments.data?.settlement?.rental);
+  return <RequestShell heading="Demander un créneau" paragraph={withPack ? "Demande soumise à confirmation — réglée avec votre pack d’heures." : paymentText.short} step={receipt ? undefined : step}>
+    {receipt ? <RequestReceipt data={receipt}>{packRequest.data ? "Réglée avec votre pack d’heures : l’équipe valide le créneau, puis les heures sont débitées à la confirmation. Rien à payer." : `L’équipe doit valider le créneau et le tarif. Aucun montant n’a été débité. ${paymentText.text}`}</RequestReceipt>
       : <form className="space-y-5 rounded-xl border bg-card p-5 sm:p-7" onSubmit={e => {
         e.preventDefault();
         if (step < 2) { if (step === 0) start({ spaceId: optionalMeasureId(spaceId) }); else quote.mutate(); setStep(step + 1); }

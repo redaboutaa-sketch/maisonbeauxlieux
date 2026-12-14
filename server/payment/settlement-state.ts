@@ -134,14 +134,82 @@ export async function settlementState(store: Store, threadId: string, now = new 
 }
 
 
+/**
+ * Statut de paiement présenté au client, identique sur le site et dans l'application (listes et fiches). Dérivé du statut de
+ * la demande et de l'état de règlement ci-dessus : aucun modèle parallèle, aucun montant calculé par un frontend.
+ */
+export const clientPaymentLabels = {
+  awaiting_confirmation: "En attente de confirmation",
+  awaiting_payment: "En attente de paiement",
+  unpaid: "Confirmée, non réglée",
+  pending: "Paiement en cours",
+  failed: "Paiement non abouti",
+  expired: "Paiement non abouti",
+  partial: "Partiellement réglée",
+  paid: "Confirmée et payée",
+  manual: "Réglée manuellement",
+  forfait: "Couverte par un forfait",
+  none: "Aucun paiement demandé",
+  verify: "Règlement en cours de vérification",
+  refund_pending: "Remboursement en cours",
+  partially_refunded: "Partiellement remboursée",
+  refunded: "Remboursée",
+  exception: "En cours de vérification par l’équipe",
+  cancelled: "Annulée",
+} as const;
+export type ClientPaymentKey = keyof typeof clientPaymentLabels;
+export type ClientPaymentSummary = { key: ClientPaymentKey; label: string; dueCents: number; paidCents: number; remainingCents: number;
+  refundedCents: number; paidAt: string | null; eligible: boolean };
+
+export function clientPaymentKey(s: SettlementSnapshot): ClientPaymentKey | null {
+  const status = s.dossier?.status;
+  if (!status || (s.dossier?.validatedPrice == null && !["received", "review", "incomplete", "waitlist", "proposed", "payment"].includes(status))) return null;
+  if (["received", "review", "incomplete", "waitlist", "proposed"].includes(status)) return "awaiting_confirmation";
+  if (status === "payment") return s.dueOrder ? "awaiting_payment" : "awaiting_confirmation";
+  if (status === "cancelled") return s.refundedCents > 0 ? (s.refundedCents >= s.paidOnlineCents ? "refunded" : "partially_refunded") : "cancelled";
+  if (status !== "confirmed" && status !== "completed") return null;
+  switch (s.state) {
+    case "not_applicable": return null;
+    case "none": return s.forfait ? "forfait" : "none";
+    case "paid": return s.manualCents > 0 && s.paidOnlineCents === 0 ? "manual" : "paid";
+    default: return s.state;
+  }
+}
+
+export function clientPaymentSummary(s: SettlementSnapshot): ClientPaymentSummary | null {
+  const key = clientPaymentKey(s);
+  if (!key) return null;
+  // Option « sous réserve du paiement » : le montant de la commande ouverte (déjà fixé par le serveur à l'acceptation).
+  const holdCents = key === "awaiting_payment" ? s.dueOrder?.amountCents ?? 0 : null;
+  return { key, label: clientPaymentLabels[key], dueCents: holdCents ?? s.dueCents, paidCents: s.paidCents,
+    remainingCents: holdCents ?? (["unpaid", "pending", "failed", "expired", "partial", "verify"].includes(key) ? s.remainingCents : 0),
+    refundedCents: s.refundedCents, paidAt: s.paidAt,
+    eligible: key === "awaiting_payment" ? paymentConfig().enabled : s.eligible };
+}
+
+/** Résumés pour une liste (site ou application) : même calcul que la fiche, borné aux dossiers affichés. */
+export async function clientPaymentSummaries(threadIds: string[]) {
+  const out = new Map<string, ClientPaymentSummary | null>();
+  for (const id of threadIds) out.set(id, clientPaymentSummary(await settlementState(db, id)));
+  return out;
+}
+
+/** Réglage « paiement des réservations confirmées » tel que le client le vit : ouvert, suspendu (paiements coupés) ou fermé. */
+export async function settlementModes() {
+  const enabled = paymentConfig().enabled;
+  const mode = (on: boolean) => (on ? (enabled ? "open" : "paused") : "off") as "open" | "paused" | "off";
+  return { rental: mode((await confirmedPaymentSetting(db, "rental")).enabled), training: mode((await confirmedPaymentSetting(db, "training")).enabled) };
+}
+
 /** Vue client : jamais de motif interne, de journal ni d'identifiant Stripe. */
 export function clientSettlementView(s: SettlementSnapshot) {
   // Paiements coupés temporairement (PAYMENTS_ENABLED=false) : la section reste affichée avec un message, sans bouton.
   const paused = s.setting.enabled && !paymentConfig().enabled && payableStates.includes(s.state) && s.dossier?.status === "confirmed";
-  const visible = s.eligible || paused || ["paid", "partial", "refund_pending", "partially_refunded", "refunded", "exception", "pending"].includes(s.state);
+  const visible = s.eligible || paused || (s.state === "none" && s.forfait) || ["paid", "partial", "refund_pending", "partially_refunded", "refunded", "exception", "pending"].includes(s.state);
   if (!visible || s.state === "not_applicable") return null;
+  const summary = clientPaymentSummary(s);
   return {
-    state: s.state, label: s.label, dueCents: s.dueCents, paidCents: s.paidCents, remainingCents: s.remainingCents, refundedCents: s.refundedCents,
+    state: s.state, label: summary?.label ?? s.label, display: summary?.key ?? null, dueCents: s.dueCents, paidCents: s.paidCents, remainingCents: s.state === "none" ? 0 : s.remainingCents, refundedCents: s.refundedCents,
     currency: s.currency, paidAt: s.paidAt, eligible: s.eligible, resume: s.eligible && s.liveSession, message: s.eligible ? null : s.block,
     test: !paymentConfig().livemode,
   };

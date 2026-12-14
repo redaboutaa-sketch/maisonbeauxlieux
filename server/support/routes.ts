@@ -70,8 +70,15 @@ export function registerSupportRoutes(app: Express, ticket = issueConversion) {
     await reissueClaim(user.id, referenceSchema.parse(req.body?.reference));
     return { ok: true };
   }, 202));
-  app.get("/api/support/threads", safe(async req =>
-    listThreads(await actor(req), { page: z.coerce.number().int().min(0).max(10_000).default(0).parse(req.query.page) })));
+  app.get("/api/support/threads", safe(async req => {
+    const who = await actor(req);
+    const list = await listThreads(who, { page: z.coerce.number().int().min(0).max(10_000).default(0).parse(req.query.page) });
+    if (who.mode !== "client") return list;
+    // Client : statut de paiement de chaque demande (même calcul que l'application et que la fiche).
+    const { clientPaymentSummaries } = await import("../payment/settlement-state");
+    const payments = await clientPaymentSummaries(list.rows.filter(r => r.kind === "space_request" || r.kind === "training_application").map(r => r.id));
+    return { ...list, rows: list.rows.map(r => ({ ...r, payment: payments.get(r.id) ?? null })) };
+  }));
   app.post("/api/team/support/search", safe(async req => listThreads(await actor(req, true), filters.parse(req.body))));
 
   for (const team of [false, true]) {

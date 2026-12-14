@@ -145,6 +145,26 @@ try {
   const mails = async (threadId: string, kind?: string) => (await db.select().from(S.supportMail).where(eq(S.supportMail.threadId, threadId))).filter(m => !kind || m.kind === kind);
   const statusEvents = async (threadId: string) => (await db.select().from(S.agendaEvents).where(and(eq(S.agendaEvents.threadId, threadId), eq(S.agendaEvents.field, "status"))));
   const settlementOrders = async (threadId: string) => db.select().from(S.paymentOrders).where(and(eq(S.paymentOrders.threadId, threadId), eq(S.paymentOrders.kind, "settlement")));
+  // Parité site / application : la liste de l'application, la liste « Mes messages » du site et la fiche donnent le même statut.
+  const findRow = async (who: ReturnType<typeof browser>, threadId: string) => {
+    for (let page = 0; page < 20; page++) {
+      const list = await who(`/api/support/threads?page=${page}`);
+      const row = list.rows.find((r: any) => r.id === threadId);
+      if (row || !list.hasMore) return row;
+    }
+  };
+  const parity = async (who: ReturnType<typeof browser>, threadId: string, key: string | null) => {
+    const appList = await who("/api/coworking/reservations");
+    const appRow = appList.rows?.find((r: any) => r.threadId === threadId);
+    const siteRow = await findRow(who, threadId);
+    assert.ok(appRow, "Demande visible dans l’application"); assert.ok(siteRow, "Demande visible sur le site");
+    assert.deepEqual(appRow.payment ?? null, siteRow.payment ?? null, "Même statut de paiement sur le site et dans l’application");
+    assert.equal(appRow.payment?.key ?? null, key);
+    const panel = await view(who, threadId);
+    if (panel && appRow.payment) { assert.equal(panel.label, appRow.payment.label, "Même libellé dans la fiche"); assert.equal(panel.remainingCents, appRow.payment.remainingCents, "Même reste à régler"); }
+    return appRow.payment;
+  };
+  const modes = async () => { const c = await visitor("/api/payments/config"); const m = await visitor("/api/coworking/meta"); return [c.settlement.rental, m.onlinePayment]; };
   const payWebhook = async (sessionId: string, type = "checkout.session.completed") => { pay(sessionId); const e = await webhook(type, mock.sessions.get(sessionId)); return (await settle(e.id)).outcome; };
 
   // ——— 0. Réglage désactivé par défaut ; réservation confirmée avant l'activation ———
@@ -153,6 +173,9 @@ try {
   const closed = await settleNow(clientA, historical, 409);
   assert.match(closed.message, /pas ouvert/);
   assert.equal(mock.creates, 0);
+  assert.deepEqual(await modes(), ["off", false], "Configuration exposée : paiement des réservations confirmées fermé");
+  const { requestPaymentText } = await import("../shared/payment-text");
+  assert.doesNotMatch(requestPaymentText("off").text + requestPaymentText("off").short, /Stripe|espace client/, "Fermé : aucun paiement en ligne annoncé");
   ok("Réglage « paiement des réservations confirmées » désactivé par défaut : aucun bouton, aucune session (activation explicite de la direction)");
 
   await new Promise(r => setTimeout(r, 20));
@@ -162,6 +185,14 @@ try {
   const [settingAfter] = await db.select().from(S.planningSettings).where(eq(S.planningSettings.key, "confirmed_online_payment"));
   assert.equal(settingAfter.updatedAt.getTime(), settingRow.updatedAt.getTime(), "La date d’activation ne bouge pas sur une simple modification du motif");
   await planner(ROLE_PATH, "PUT", { enabled: false, reason: "Essai responsable planning" }, 403);
+  assert.deepEqual(await modes(), ["open", true], "Configuration exposée : ouvert, sans changement de code");
+  {
+    const { requestPaymentText } = await import("../shared/payment-text");
+    const open = requestPaymentText("open");
+    assert.equal(open.text, "Après confirmation de votre réservation par notre équipe, vous pourrez régler votre réservation directement depuis votre espace client.");
+    assert.equal(open.secure, "Paiement sécurisé par Stripe");
+    assert.doesNotMatch(open.text + open.short, /modalités habituelles|Aucun paiement en ligne/);
+  }
 
   // ——— 19. Réservation antérieure : statut incertain → à vérifier, aucune session automatique ———
   assert.equal(await view(clientA, historical), null, "Historique : rien n’est proposé au client");
@@ -184,7 +215,33 @@ try {
   await visitor(`/api/payments/thread/${a}/settle`, "POST", { surface: "site" }, 401);
   await clientA(`/api/team/payments/thread/${a}`, "GET", undefined, 403);
   await settleNow(clientA, a, 400, { surface: "site", amount: 1, amountCents: 100 });
-  ok("Réservation confirmée non réglée : bouton proposé (39,00 € restants, EUR) ; client d’un autre compte, visiteur et client sur l’API équipe refusés ; un montant envoyé par le navigateur est rejeté");
+  const pa = await parity(clientA, a, "unpaid");
+  assert.deepEqual([pa.label, pa.dueCents, pa.remainingCents, pa.eligible], ["Confirmée, non réglée", 3900, 3900, true]);
+  // Demande déposée depuis le site par un client connecté : mêmes règles, même statut dans l'application.
+  {
+    await resetLimits();
+    const day = nextDay();
+    const q = await visitor("/api/agenda/rental/quote", "POST", { spaceId: room.id, slot: { start: `${day}T09:00`, end: `${day}T13:00` }, formula: "half_day", guests: 1 });
+    const site = await clientA("/api/agenda/rental", "POST", { key: randomUUID(), firstName: "Ambre", lastName: "Fixture", email: "client-a@example.invalid", phone: "0600000000",
+      spaceId: room.id, slot: { start: `${day}T09:00`, end: `${day}T13:00` }, formula: "half_day", guests: 1, use: "Soins visage", quote: q.fingerprint });
+    const [st] = await db.select().from(S.supportThreads).where(eq(S.supportThreads.reference, site.reference));
+    assert.equal((await parity(clientA, st.id, "awaiting_confirmation")).label, "En attente de confirmation");
+    await decide(st.id, { status: "confirmed" });
+    const ps = await parity(clientA, st.id, "unpaid");
+    assert.equal(ps.remainingCents, pa.remainingCents, "Même montant pour une demande du site et de l’application");
+    await decide(st.id, { status: "cancelled", reason: "Fin du contrôle de parité" });
+    assert.equal((await parity(clientA, st.id, "cancelled")).label, "Annulée");
+    // Adresse différente de celle du compte : jamais rattachée d'office (rattachement par code, demande d'un tiers protégée).
+    await resetLimits();
+    const day2 = nextDay();
+    const q2 = await visitor("/api/agenda/rental/quote", "POST", { spaceId: room.id, slot: { start: `${day2}T09:00`, end: `${day2}T13:00` }, formula: "half_day", guests: 1 });
+    const other = await clientA("/api/agenda/rental", "POST", { key: randomUUID(), firstName: "Tiers", lastName: "Fixture", email: "tiers@example.invalid", phone: "0600000000",
+      spaceId: room.id, slot: { start: `${day2}T09:00`, end: `${day2}T13:00` }, formula: "half_day", guests: 1, use: "Soins visage", quote: q2.fingerprint });
+    const [ot] = await db.select().from(S.supportThreads).where(eq(S.supportThreads.reference, other.reference));
+    assert.equal(ot.clientId, null, "Autre adresse : non rattachée");
+    assert.equal(st.clientId, userA.id, "Adresse du compte : rattachée d’office");
+  }
+  ok("Réservation confirmée non réglée : bouton proposé (39,00 € restants, EUR), même statut et même montant sur le site et dans l’application (demande déposée sur l’un ou l’autre, rattachée d’office à l’adresse du compte) ; client d’un autre compte, visiteur et client sur l’API équipe refusés ; un montant envoyé par le navigateur est rejeté");
 
   // ——— 9, 10. Double clic, sessions concurrentes ———
   const clicks = await Promise.allSettled([settleNow(clientA, a), clientA(`/api/payments/thread/${a}/settle`, "POST", { surface: "site" })]);
@@ -226,6 +283,8 @@ try {
   // ——— 2. Réservation payée : bouton absent (site et application) ———
   const mine = await clientA(`/api/agenda/my/${a}`);
   assert.ok(mine.events.some((e: any) => e.field === "payment" && e.to === "paid"), "Historique client : règlement visible");
+  const pp = await parity(clientA, a, "paid");
+  assert.deepEqual([pp.label, pp.paidCents, pp.remainingCents, pp.eligible, Boolean(pp.paidAt)], ["Confirmée et payée", 3900, 0, false, true]);
   ok("Réservation réglée : aucun bouton, statut « Réglée » avec montant et date ; l’historique client montre le règlement");
 
   // ——— 13, 12. Session expirée ou création refusée : réservation toujours confirmée, nouvel essai ———
@@ -263,6 +322,7 @@ try {
   assert.equal((await settle(r2.id)).outcome, "remboursement_succeeded");
   const ra = await view(clientA, a);
   assert.deepEqual([ra.state, ra.refundedCents, ra.eligible], ["refunded", 3900, false]);
+  assert.equal((await parity(clientA, a, "refunded")).label, "Remboursée");
   assert.equal((await dossier(a)).status, "confirmed", "Remboursement ≠ annulation automatique");
   await settleNow(clientA, a, 409);
   ok("Remboursement (déclenché dans Stripe) : « Remboursement en cours » puis « Remboursée » (39,00 €), sans nouvel encaissement proposé ni annulation automatique de la réservation");
@@ -273,10 +333,12 @@ try {
   const DAY4 = nextDay();
   const fr = await request(clientA, { start: `${DAY4}T09:00`, end: `${DAY4}T11:00` }, "hour");
   await decide(fr.threadId, { status: "confirmed", forfait: pack.id });
-  assert.equal(await view(clientA, fr.threadId), null);
+  const vf = await view(clientA, fr.threadId);
+  assert.deepEqual([vf.label, vf.eligible, vf.remainingCents], ["Couverte par un forfait", false, 0], "Forfait : affiché comme tel, sans montant à régler");
+  assert.equal((await parity(clientA, fr.threadId, "forfait")).remainingCents, 0);
   assert.equal((await team(fr.threadId)).state, "none");
   await settleNow(clientA, fr.threadId, 409);
-  ok("Réservation réglée par forfait : « Aucun paiement requis », aucun bouton ni session");
+  ok("Réservation réglée par forfait : « Couverte par un forfait » (site et application), aucun montant, aucun bouton ni session");
 
   // ——— 5. Règlement manuel ———
   const m = await confirmed(clientA);
@@ -287,6 +349,7 @@ try {
   assert.equal((await db.select().from(S.paymentSettlements).where(eq(S.paymentSettlements.threadId, m))).length, 1, "Saisie idempotente");
   const vm = await view(clientA, m);
   assert.deepEqual([vm.state, vm.eligible, vm.paidCents], ["paid", false, 3900]);
+  assert.equal((await parity(clientA, m, "manual")).label, "Réglée manuellement");
   await settleNow(clientA, m, 409);
   t = await team(m);
   assert.equal(t.method, "hors ligne"); assert.equal(t.manualCents, 3900); assert.equal(t.actions.void, false);
@@ -347,6 +410,8 @@ try {
   assert.equal((await view(clientA, d16)).state, "paid", "Paiement réalisé toujours affiché");
   const pausedView = await view(clientA, historical);
   assert.equal(pausedView.eligible, false); assert.match(pausedView.message, /momentanément indisponible/);
+  assert.deepEqual(await modes(), ["paused", false], "Paiements coupés : textes « momentanément indisponible », aucun bouton");
+  assert.equal((await parity(clientA, historical, "unpaid")).eligible, false);
   process.env.PAYMENTS_ENABLED = "true";
   ok("PAYMENTS_ENABLED=false : aucune nouvelle session ; les paiements réalisés restent affichés");
 
@@ -361,6 +426,8 @@ try {
   const bReq = await request(clientA, { start: `${DAYB}T09:00`, end: `${DAYB}T13:00` });
   await decide(bReq.threadId, { status: "payment" });
   assert.equal(await view(clientA, bReq.threadId), null, "Parcours B : pas de section règlement");
+  const hb = await parity(clientA, bReq.threadId, "awaiting_payment");
+  assert.deepEqual([hb.label, hb.remainingCents, hb.eligible], ["En attente de paiement", 3900, true], "Option : montant de la commande ouverte, identique partout");
   await settleNow(clientA, bReq.threadId, 409);
   await resetLimits();
   const bs = await clientA(`/api/payments/thread/${bReq.threadId}/checkout`, "POST", { surface: "site" });
@@ -368,6 +435,7 @@ try {
   assert.equal((await dossier(bReq.threadId)).status, "confirmed");
   const vbB = await view(clientA, bReq.threadId);
   assert.equal(vbB.state, "paid"); assert.equal(vbB.eligible, false);
+  assert.equal((await parity(clientA, bReq.threadId, "paid")).remainingCents, 0);
   ok("Parcours « sous réserve du paiement » inchangé (option, paiement, confirmation) ; une fois confirmée, la réservation est « Réglée » et aucun second paiement n’est proposé");
 
   // ——— Équipe : lien de paiement, dispense ; demande non rattachée ———

@@ -9,11 +9,15 @@ import { supportApi, supportDate, supportError } from "@/lib/support-api";
 import { categories, statuses, type RequestKind, type SupportCategory, type SupportContext, type SupportStatus } from "@shared/support";
 import { Dossier } from "@/components/agenda/dossier";
 import { OwnReview } from "@/components/reviews/own-review";
+import type { ClientPayment } from "@shared/coworking";
 
+const euroCents = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 export type ThreadSummary = {
   id: string; reference: string; kind: RequestKind; category: SupportCategory; status: SupportStatus; subject: string;
   context: SupportContext; createdAt: string; updatedAt: string; unread: number; unreadThrough: number | null;
   name?: string; email?: string; assigneeId?: number | null;
+  /** Client : statut de paiement calculé par le serveur (même libellé que l'application). */
+  payment?: ClientPayment | null;
 };
 export type ThreadList = { rows: ThreadSummary[]; hasMore: boolean; unread: number; unreadThreads?: number };
 export type Message = { id: number; author: "client" | "team" | "note"; authorName: string | null; body: string; createdAt: string };
@@ -47,6 +51,9 @@ export function ThreadRows({ rows, selected, onSelect, reviewThreshold }: {
             {row.name && `${row.name} · `}{row.reference} · {categories[row.category]} · Conversation : {statuses[row.status]}
             {reviewThreshold != null && row.status === "archived" && Date.parse(row.updatedAt) <= reviewThreshold && " · Conservation à vérifier"}
           </span>
+          {row.payment && <span className="mt-1 block text-xs" data-testid="thread-payment"><strong>Paiement :</strong> {row.payment.label}
+            {row.payment.remainingCents > 0 ? ` · reste ${euroCents(row.payment.remainingCents)}` : row.payment.paidCents > 0 && !row.payment.refundedCents ? ` · ${euroCents(row.payment.paidCents)} réglés` : ""}
+            {row.payment.eligible && row.payment.remainingCents > 0 ? " · payable en ligne" : ""}</span>}
           <span className="mt-1 block text-xs text-muted-foreground">{supportDate(row.updatedAt)}</span>
         </button>
       </li>)}

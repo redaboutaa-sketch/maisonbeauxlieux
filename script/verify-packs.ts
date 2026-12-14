@@ -201,7 +201,9 @@ try {
   mine = (await clientA("/api/coworking/forfaits")).rows.find((r: any) => r.id === pack.id);
   assert.equal(mine.availableMinutes, 360, "4 h débitées");
   assert.equal(mock.creates, creates);
-  assert.equal((await clientA(`/api/payments/thread/${r1.threadId}`)).settlement, null, "Aucun paiement proposé (réglée par forfait)");
+  const covered = (await clientA(`/api/payments/thread/${r1.threadId}`)).settlement;
+  assert.deepEqual([covered.label, covered.eligible, covered.remainingCents], ["Couverte par un forfait", false, 0], "Aucun paiement proposé (réglée par forfait)");
+  assert.equal((await clientA("/api/coworking/reservations")).rows.find((r: any) => r.threadId === r1.threadId).payment.key, "forfait", "Application : « Couverte par un forfait »");
   const D3 = nextDay();
   const r2 = await appRequest(clientA, room2.id, { start: `${D3}T09:00`, end: `${D3}T11:00` }, "hour");
   await decide(r2.threadId, { status: "confirmed", forfait: pack.id }, 409);
