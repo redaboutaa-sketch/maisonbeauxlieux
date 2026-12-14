@@ -6,6 +6,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { agendaDossiers, agendaPolicies, bookings, coworkingFavorites, creditUses, FORFAIT_TYPES, spaces, supportNotifications, supportThreads, users } from "@shared/schema";
 import { agendaId, formulas, rentalForm, scheduleGaps, shortSpaceName } from "@shared/agenda";
+import { clientPaymentSummaries, settlementModes } from "../payment/settlement-state";
 import { appRequestInput, availabilityQuery, COWORKING_API_VERSION, deletionRequestInput, type AppReservation } from "@shared/coworking";
 import { contentValue, spaceImage, spaceImageAlt } from "@shared/seo";
 import { storage } from "../storage";
@@ -72,10 +73,12 @@ export async function ownReservations(userId: number): Promise<AppReservation[]>
     unread: sql<number>`(select count(*)::int from ${supportNotifications} n where n.thread_id = ${supportThreads.id} and n.audience = 'client' and n.read_at is null)` })
     .from(agendaDossiers).innerJoin(supportThreads, eq(supportThreads.id, agendaDossiers.threadId)).leftJoin(spaces, eq(spaces.id, agendaDossiers.spaceId))
     .where(and(eq(supportThreads.clientId, userId), eq(agendaDossiers.kind, "rental"))).orderBy(desc(agendaDossiers.updatedAt)).limit(200);
+  const payments = await clientPaymentSummaries(rows.map(r => r.d.threadId));
   return rows.map(({ d, t, space, unread }) => ({
     threadId: d.threadId, reference: t.reference, status: d.status, spaceId: d.spaceId, spaceName: space ? shortSpaceName(space) : d.snapshot?.title ?? null,
     formula: (d.form?.formula as string) ?? null, slot: d.current ?? null, price: d.validatedPrice ?? d.snapshot?.price ?? null,
     proposal: d.status === "proposed" || d.status === "confirmed" ? d.proposal ?? null : null, createdAt: t.createdAt.toISOString(), updatedAt: d.updatedAt.toISOString(), unread,
+    payment: payments.get(d.threadId) ?? null,
   }));
 }
 
@@ -90,8 +93,9 @@ export function registerCoworkingRoutes(app: Express) {
     return { version: COWORKING_API_VERSION, minClientVersion: 1,
       // Version de grille servie (même valeur que /api/tarifs sur le site) : contrôle après publication.
       tarif: await currentTarif(),
-      // Réservation immédiate : non activée (validation par l'équipe en V1). Paiement en ligne : hors périmètre.
-      instantBooking: false, onlinePayment: false, timezone: "Europe/Paris",
+      // Réservation immédiate : non activée (validation par l'équipe). Paiement en ligne : après confirmation, selon le réglage
+      // de la direction (même source que /api/payments/config).
+      instantBooking: false, onlinePayment: (await settlementModes()).rental === "open", timezone: "Europe/Paris",
       contact: { address: contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville"),
         phone: contentValue(data, "contact", "phone", "03.20.16.09.15"), email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com") } };
   }, "public"));

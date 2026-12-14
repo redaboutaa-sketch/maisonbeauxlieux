@@ -7,8 +7,9 @@ import { CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supportApi, supportError } from "@/lib/support-api";
 import { formatParis } from "@shared/agenda";
+import type { SettlementMode } from "@shared/payment-text";
 
-export type PaymentConfig = { enabled: boolean; test: boolean; packs: { enabled: boolean; reason: string | null; validity: string | null;
+export type PaymentConfig = { enabled: boolean; test: boolean; settlement?: { rental: SettlementMode; training: SettlementMode }; packs: { enabled: boolean; reason: string | null; validity: string | null;
   catalog?: { hours: number; name: string; enabled: boolean; validity: string | null }[] } };
 export type PaymentOrder = {
   id: string; reference: string; kind: "rental" | "pack" | "settlement"; label: string; amountCents: number; payment: "due" | "succeeded" | "expired" | "cancelled" | "exception";

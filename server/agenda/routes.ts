@@ -4,6 +4,8 @@ import { z } from "zod";
 import { agendaId, dateKey, fundingModes, keys, monthKey, rentalForm, rentalQuoteInput, scheduleInput, sessionInput, slotInput, trainingForm, trainingQuoteInput, yyyyMm } from "@shared/agenda";
 import { getActor, limit, SupportError } from "../support/service";
 import { db } from "../db";
+import { eq } from "drizzle-orm";
+import { users } from "@shared/schema";
 import { answerProposal, assessRental, decideDossier, decisionInput, dossierDetail, submitAgenda, teamDossiers } from "./dossiers";
 import { addBlock, planning, releaseBlock, roomConfiguration, savePolicy, validLocal, validSlot } from "./rooms";
 import { priceTraining, publicSessions, saveSession, teamSessions } from "./sessions";
@@ -73,7 +75,14 @@ export function registerAgendaRoutes(app: Express, ticket = issueConversion) {
   }));
   app.post("/api/agenda/rental", api(async req => {
     const input = rentalForm.parse(req.body);
-    const { threadId: _thread, ...receipt } = await submitAgenda("rental", input, req.ip ?? "unknown");
+    // Client connecté qui dépose la demande à l'adresse de son compte : rattachée d'office, comme dans l'application (même suivi,
+    // même paiement). Une autre adresse garde le rattachement par code, pour ne jamais lier la demande d'un tiers.
+    let origin: { clientId: number; channel: "site" } | undefined;
+    if (req.session.userId) {
+      const [account] = await db.select({ email: users.email }).from(users).where(eq(users.id, req.session.userId));
+      if (account && account.email.trim().toLowerCase() === input.email.trim().toLowerCase()) origin = { clientId: req.session.userId, channel: "site" };
+    }
+    const { threadId: _thread, ...receipt } = await submitAgenda("rental", input, req.ip ?? "unknown", origin);
     return { ...receipt, audienceTicket: receipt.created ? ticket(req, { name: "submit_space_request", spaceId: input.spaceId }) : undefined };
   }));
   app.get("/api/agenda/my/:threadId", api(async req => dossierDetail(uuid.parse(req.params.threadId), await actor(req, "client"))));

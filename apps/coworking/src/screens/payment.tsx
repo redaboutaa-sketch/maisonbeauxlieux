@@ -5,11 +5,12 @@ import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CreditCard } from "lucide-react";
 import { api } from "../api";
+import type { SettlementMode } from "@shared/payment-text";
 import { dayLong, dayOfIso, timeParis, useMe } from "../lib";
 import { ErrorBox, Notice, PageHead, Shell, Skeleton } from "../ui";
 import { LoginPrompt } from "./account";
 
-export type PaymentConfig = { enabled: boolean; test: boolean; packs: { enabled: boolean; reason: string | null; validity: string | null;
+export type PaymentConfig = { enabled: boolean; test: boolean; settlement?: { rental: SettlementMode; training: SettlementMode }; packs: { enabled: boolean; reason: string | null; validity: string | null;
   catalog?: { hours: number; name: string; enabled: boolean; validity: string | null }[] } };
 export type Order = {
   id: string; reference: string; kind: "rental" | "pack" | "settlement"; label: string; amountCents: number; payment: "due" | "succeeded" | "expired" | "cancelled" | "exception";
@@ -101,6 +102,19 @@ export function SettlementPanel({ threadId }: { threadId: string }) {
   </section>;
 }
 
+/** Bouton « Payer ma réservation » d'une ligne de liste : même route serveur que la fiche (montant relu par le serveur). */
+export function SettleButton({ threadId, cents, resume = false }: { threadId: string; cents: number; resume?: boolean }) {
+  const pay = useMutation({
+    mutationFn: () => api<{ url: string }>(`/api/payments/thread/${threadId}/settle`, "POST", { surface: "app" }),
+    onSuccess: data => goToCheckout(data.url),
+  });
+  return <div className="stack" style={{ gap: 4 }}>
+    <button type="button" className="btn btn-primary btn-sm" disabled={pay.isPending} onClick={() => pay.mutate()} data-testid={`button-settle-${threadId}`}>
+      <CreditCard size={16} aria-hidden /> {resume ? "Reprendre le paiement" : "Payer ma réservation"} — {amountText(cents)}</button>
+    <ErrorBox error={pay.error} />
+  </div>;
+}
+
 /** Retour de Stripe : l'état est vérifié par le serveur (jamais déduit de l'adresse), avec un nombre limité de vérifications. */
 export function PaymentReturn() {
   const me = useMe();
@@ -120,7 +134,7 @@ export function PaymentReturn() {
   }, [order, final, tries, query]);
   useEffect(() => { if (order?.fulfillment === "done") { client.invalidateQueries({ queryKey: ["reservations"] }); client.invalidateQueries({ queryKey: ["forfaits"] }); } }, [order?.fulfillment, client]);
   if (me.isLoading) return <Shell><PageHead title="Paiement" /><Skeleton height={140} /></Shell>;
-  if (!me.data) return <Shell><PageHead title="Paiement" /><LoginPrompt reason="Connectez-vous pour vérifier votre paiement. Il est enregistré même si cette page ne s’est pas ouverte." retour={`/paiement/retour?commande=${id}`} /></Shell>;
+  if (!me.data) return <Shell><PageHead title="Paiement" /><LoginPrompt reason="Votre paiement est traité par Stripe et enregistré même si cette page ne s’est pas ouverte. Si vous avez payé depuis l’application installée, revenez-y : le statut s’y actualise automatiquement. Sinon, connectez-vous pour le vérifier." retour={`/paiement/retour?commande=${id}`} /></Shell>;
   if (!valid) return <Shell><PageHead title="Paiement" back="/reservations" /><Notice tone="error">Lien de paiement incomplet. Retrouvez vos réservations et forfaits dans votre compte.</Notice></Shell>;
   const link = order?.kind === "pack" ? <Link href="/forfaits">Voir mes forfaits</Link> : order?.threadId ? <Link href={`/reservations/${order.threadId}`}>Voir ma réservation</Link> : <Link href="/reservations">Mes réservations</Link>;
   let content;

@@ -7,6 +7,7 @@ import { db } from "../db";
 import { and, eq } from "drizzle-orm";
 import { paymentOrders, supportThreads } from "@shared/schema";
 import { paymentConfig, paymentDiagnostic, stripeClient } from "./config";
+import { settlementModes } from "./settlement-state";
 import { clientSettlement, exemptSettlement, manualMethods, openSettlement, recordManualSettlement, sendPaymentLink, startSettlement, teamSettlement, voidSettlement } from "./settlement";
 import { dateKey, money } from "@shared/agenda";
 import { ownOrder, packSales, processEvent, recordEvent, reconcile, retryFulfillment, startCheckout, startPackCheckout, syncOrder, teamOrders, threadOrder, withdrawOrder } from "./service";
@@ -65,7 +66,9 @@ export function registerPaymentRoutes(app: Express) {
   app.get("/api/payments/config", api(async () => {
     const config = paymentConfig();
     const packs = await packSales();
-    return { enabled: config.enabled, test: !config.livemode, packs: { enabled: packs.enabled, reason: packs.reason, validity: packs.enabled ? packs.rule(10)?.label ?? null : null,
+    // settlement : paiement des réservations confirmées tel que le client le vit (réglage de la direction + interrupteur général) ;
+    // les deux interfaces en tirent leurs textes, sans valeur codée en dur.
+    return { enabled: config.enabled, test: !config.livemode, settlement: await settlementModes(), packs: { enabled: packs.enabled, reason: packs.reason, validity: packs.enabled ? packs.rule(10)?.label ?? null : null,
       catalog: packs.catalog.map(({ hours, name, enabled, validity }) => ({ hours, name, enabled, validity })) } };
   }, true));
 

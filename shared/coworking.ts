@@ -47,4 +47,7 @@ export type AppReservation = {
   threadId: string; reference: string; status: string; spaceId: number | null; spaceName: string | null;
   formula: string | null; slot: { start: string; end: string } | null; price: string | null;
   proposal: { start: string; end: string } | null; createdAt: string; updatedAt: string; unread: number;
+  /** Statut de paiement calculé par le serveur (même calcul que le site) ; null si sans objet. */
+  payment?: ClientPayment | null;
 };
+export type ClientPayment = { key: string; label: string; dueCents: number; paidCents: number; remainingCents: number; refundedCents: number; paidAt: string | null; eligible: boolean };

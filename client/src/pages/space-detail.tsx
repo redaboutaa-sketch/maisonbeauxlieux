@@ -1,3 +1,5 @@
+import { usePaymentConfig } from "@/components/payment";
+import { requestPaymentText } from "@shared/payment-text";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { rentalHref, shortSpaceName } from "@shared/agenda";
@@ -19,6 +21,7 @@ import { useAudienceView } from "@/lib/audience";
 import { PackShop } from "@/components/packs";
 
 export default function SpaceDetail() {
+  const payments = usePaymentConfig();
   const [, params] = useRoute("/espaces/:slug");
   const { data: space, isLoading } = useQuery<Space>({
     queryKey: ["/api/spaces", params?.slug],
@@ -139,7 +142,7 @@ export default function SpaceDetail() {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-4 text-xs text-[#888]">Montants TTC, sans supplément le week-end. Demande confirmée par l’équipe, aucun paiement en ligne.</p>
+                  <p className="mt-4 text-xs text-[#888]">Montants TTC, sans supplément le week-end. {requestPaymentText(payments.data?.settlement?.rental).short}</p>
                   <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-space">
                     <Link href={rentalHref(space.id)}>
                       Demander ce créneau

@@ -69,7 +69,7 @@ export default function Tarifs() {
     c("tarifs", "cond_0", "Montants TTC, aucun supplément le week-end"),
     c("tarifs", "cond_1", "Sans engagement mensuel ni frais d’inscription"),
     c("tarifs", "cond_2", "Eau, électricité et Wi-Fi inclus"),
-    c("tarifs", "cond_3", "Demande en ligne (site ou application), confirmée par l’équipe : aucun paiement en ligne"),
+    c("tarifs", "cond_3", "Demande en ligne (site ou application), confirmée par l’équipe : aucun paiement à l’envoi, règlement après confirmation"),
   ];
 
   return (
