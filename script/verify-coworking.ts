@@ -6,7 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import express from "express";
 import { createServer } from "node:http";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 if (!/^postgresql:\/\/maison_fixture@127\.0\.0\.1:\d+\/maison_support_fixture$/.test(process.env.DATABASE_URL ?? "")
     || process.env.NODE_ENV !== "test" || process.env.SUPPORT_MAIL_MODE !== "disabled" || process.env.SMTP_HOST) {
@@ -296,10 +296,10 @@ try {
   const hs = createServer(hostApp); await new Promise<void>(res => hs.listen(0, "127.0.0.1", res));
   const hp = (hs.address() as { port: number }).port;
   const { request } = await import("node:http");
-  const get = (p: string, host: string) => new Promise<{ status: number; text: string; robots: string | null; sw: string | null }>((resolve, reject) => {
+  const get = (p: string, host: string) => new Promise<{ status: number; text: string; type: string | null; robots: string | null; sw: string | null }>((resolve, reject) => {
     request({ host: "127.0.0.1", port: hp, path: p, headers: { host } }, res => {
       let text = ""; res.setEncoding("utf8"); res.on("data", c => text += c);
-      res.on("end", () => resolve({ status: res.statusCode ?? 0, text, robots: (res.headers["x-robots-tag"] as string) ?? null, sw: (res.headers["service-worker-allowed"] as string) ?? null }));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, text, type: (res.headers["content-type"] as string) ?? null, robots: (res.headers["x-robots-tag"] as string) ?? null, sw: (res.headers["service-worker-allowed"] as string) ?? null }));
     }).on("error", reject).end();
   });
   assert.match((await get("/espaces/alpha", "app.example.test")).text, /APP/);
@@ -312,6 +312,19 @@ try {
   process.env.COWORKING_ANDROID_PACKAGE = "com.example.fixture"; process.env.COWORKING_ANDROID_CERT_SHA256 = "AA:BB";
   assert.match((await get("/.well-known/assetlinks.json", "app.example.test")).text, /com\.example\.fixture/);
   assert.equal((await get("/.well-known/assetlinks.json", "maisonbeauxlieux.example")).text, "SITE", "Liens d’application jamais publiés sur l’hôte du site");
+  const AASA = "/.well-known/apple-app-site-association";
+  assert.equal((await get(AASA, "app.example.test")).status, 404, "Aucun lien universel sans identifiant Apple");
+  process.env.COWORKING_IOS_APP_ID = "pas-un-team-id.com.maisonbeauxlieux.coworking";
+  assert.equal((await get(AASA, "app.example.test")).status, 404, "Identifiant mal formé : jamais publié");
+  process.env.COWORKING_IOS_APP_ID = "ABCDE12345.com.maisonbeauxlieux.coworking";
+  const aasa = await get(AASA, "app.example.test");
+  assert.equal(aasa.status, 200, "Servi directement, sans redirection");
+  assert.match(aasa.type ?? "", /^application\/json/, "Type de contenu JSON");
+  const links = JSON.parse(aasa.text).applinks.details[0];
+  assert.deepEqual(links.appIDs, ["ABCDE12345.com.maisonbeauxlieux.coworking"]);
+  for (const route of ["/paiement/*", "/reservations/*", "/espaces/*", "/forfaits", "/compte/*"]) assert.ok(links.components.some((c: any) => c["/"] === route), `Route ${route}`);
+  assert.equal((await get(AASA, "maisonbeauxlieux.example")).text, "SITE", "Jamais publié sur l’hôte du site");
+  delete process.env.COWORKING_IOS_APP_ID;
   delete process.env.COWORKING_ANDROID_PACKAGE; delete process.env.COWORKING_ANDROID_CERT_SHA256;
   process.env.COWORKING_APP_PATH = "enabled";
   const pv = await get("/app/reservations/x", "preprod.example");
@@ -319,6 +332,44 @@ try {
   delete process.env.COWORKING_APP_PATH; delete process.env.COWORKING_APP_HOSTS;
   hs.close();
   ok("Hôte dédié : application et routes profondes servies, site vitrine non servi sur cet hôte et inchangé ailleurs, API partagée, robots exclus ; prévisualisation /app uniquement si activée");
+
+  // ——— Suppression effective du compte depuis l'application (App Store 5.1.1(v)) ———
+  {
+    await resetLimits();
+    const ownerIsA = winner === sent;
+    const owner = ownerIsA ? clientA : clientB;
+    const ownerId = ownerIsA ? userA.id : userB.id;
+    const ownerEmail = ownerIsA ? "client-a@example.invalid" : "client-b@example.invalid";
+    const second = browser("second appareil");
+    await second("/api/auth/login", "POST", { email: ownerEmail, password });
+    const blocked = await owner(`${C}/account/deletion-check`);
+    assert.ok(blocked.blockers.some((b: string) => /confirmée est à venir/.test(b)), "Réservation à venir : suppression différée");
+    await owner(`${C}/account/delete`, "POST", { password, confirm: true }, 409);
+    await planner(`${D}/${winner.threadId}`, "PATCH", { status: "cancelled", reason: "Annulation avant suppression du compte (recette)" });
+    assert.deepEqual((await owner(`${C}/account/deletion-check`)).blockers, []);
+    await owner(`${C}/account/delete`, "POST", { password: "mauvais-mot-de-passe", confirm: true }, 400);
+    await owner(`${C}/account/delete`, "POST", { password }, 400);
+    await planner(`${C}/account/delete`, "POST", { password, confirm: true }, 403);
+    await direction(`${C}/account/delete`, "POST", { password, confirm: true }, 403);
+    assert.equal((await planner(`${C}/me`)).user?.email, "planning@example.invalid", "Compte de l’équipe intact");
+    await visitor(`${C}/account/delete`, "POST", { password, confirm: true }, 401);
+    const threadsBefore = await db.select().from(S.supportThreads).where(eq(S.supportThreads.clientId, ownerId));
+    assert.ok(threadsBefore.length > 0);
+    await owner(`${C}/account/delete`, "POST", { password, confirm: true });
+    assert.equal((await owner(`${C}/me`)).user, null, "Session fermée");
+    assert.equal((await second(`${C}/me`)).user, null, "Sessions des autres appareils fermées");
+    await visitor("/api/auth/login", "POST", { email: ownerEmail, password }, 401);
+    const [gone] = await db.select().from(S.users).where(eq(S.users.id, ownerId));
+    assert.equal(gone.firstName, "Compte supprimé"); assert.equal(gone.phone, null); assert.match(gone.email, /@compte-supprime\.invalid$/);
+    const threadsAfter = await db.select().from(S.supportThreads).where(eq(S.supportThreads.clientId, ownerId));
+    assert.equal(threadsAfter.length, threadsBefore.length, "Demandes conservées (traces légales), rattachées au compte anonyme");
+    assert.ok(threadsAfter.every(t => t.name === "Compte supprimé" && t.phone === null && t.email.endsWith("@compte-supprime.invalid")), "Coordonnées effacées des demandes");
+    const msgs = await db.select().from(S.supportMessages).where(and(inArray(S.supportMessages.threadId, threadsAfter.map(t => t.id)), eq(S.supportMessages.author, "client")));
+    assert.ok(msgs.every(m => m.body === "[Message supprimé avec le compte]"), "Messages du client effacés");
+    assert.ok((await db.select().from(S.agendaDossiers).where(inArray(S.agendaDossiers.threadId, threadsAfter.map(t => t.id)))).length >= 1, "Réservations conservées");
+    await owner(`${C}/account/delete`, "POST", { password, confirm: true }, 401);
+    ok("Suppression du compte depuis l’application : différée tant qu’une réservation est à venir ; mot de passe et confirmation exigés ; équipe et visiteur refusés ; suppression immédiate (identité, coordonnées, messages, accès, sessions de tous les appareils) ; réservations et traces légales conservées sans identité");
+  }
 
   await writeFile(path.join(process.env.MAISON_FIXTURE_DIR ?? "/tmp", "coworking-results.txt"), results.join("\n") + "\n");
   console.log(`\n${results.length} groupes de contrôles réussis.`);

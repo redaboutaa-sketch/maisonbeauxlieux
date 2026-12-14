@@ -34,6 +34,14 @@
                 <data android:scheme="https" android:host="app.maisonbeauxlieux.com" android:pathPrefix="/paiement" />
             </intent-filter>
 
+            <!-- Retour depuis la page de paiement ouverte dans le navigateur : maisonbeauxlieux://paiement/retour?commande=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="maisonbeauxlieux" />
+            </intent-filter>
+
         </activity>
 
         <provider

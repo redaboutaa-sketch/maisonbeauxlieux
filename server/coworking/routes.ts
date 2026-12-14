@@ -212,6 +212,22 @@ export function registerCoworkingRoutes(app: Express) {
     }) };
   }));
 
+  // Suppression effective du compte (App Store 5.1.1(v)) : contrôle préalable, puis suppression confirmée par le mot de passe.
+  app.get(`${base}/account/deletion-check`, api(async req => {
+    const user = await account(req);
+    const { deletionBlockers } = await import("../account/deletion");
+    return { blockers: await deletionBlockers(user.id) };
+  }));
+  app.post(`${base}/account/delete`, api(async req => {
+    const user = await account(req);
+    const input = z.object({ password: z.string().min(1).max(200), confirm: z.literal(true) }).strict().parse(req.body);
+    await limit(db, "coworking-account-delete", String(user.id), 5, 3600_000);
+    const { deleteOwnAccount } = await import("../account/deletion");
+    const result = await deleteOwnAccount(user.id, input.password);
+    await new Promise<void>(resolve => req.session.destroy(() => resolve()));
+    return result;
+  }));
+
   app.post(`${base}/account/deletion-request`, api(async req => {
     const user = await account(req);
     const input = deletionRequestInput.parse(req.body);

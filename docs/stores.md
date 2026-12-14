@@ -1,5 +1,7 @@
 # Publication App Store et Google Play — kit préparé (rien n’est soumis)
 
+> **iOS** : la chaîne de publication (Codemagic), la fiche App Store et la confidentialité à jour sont dans `docs/ios/README.md`. Les éléments iOS ci-dessous sont remplacés par ce document.
+
 Captures : `script/store-screenshots.mjs` génère 7 écrans au format Google Play (1080×1920) et iPhone 6,9 pouces (1320×2868), sur un serveur de test à données fictives :
 - bienvenue ;
 - accueil ;
@@ -24,7 +26,7 @@ Captures : `script/store-screenshots.mjs` génère 7 écrans au format Google Pl
   > • retrouvez vos réservations, vos échanges avec l’équipe et vos forfaits d’heures ;
   > • ajoutez une réservation confirmée à votre agenda.
   >
-  > Votre compte est le même que sur maisonbeauxlieux.com. Aucun paiement dans l’application : la réservation est confirmée par l’équipe puis réglée selon ses modalités habituelles.
+  > Votre compte est le même que sur maisonbeauxlieux.com. Après confirmation par l’équipe, vous pouvez régler votre réservation en ligne (paiement sécurisé par Stripe) et acheter vos packs d’heures.
 - **Catégorie** : Entreprise (à confirmer ; alternative : Beauté).
 - **Coordonnées** : e-mail et téléphone publics du site ; politique de confidentialité `https://maisonbeauxlieux.com/confidentialite#application` (section à publier, branche `docs/confidentialite-app`).
 
@@ -69,9 +71,9 @@ Proposition, à valider : un compte dédié `revue-app@…` (adresse de la Maiso
 **Non créé** : la création d’un compte en production demande votre accord.
 
 ## Points requis par les stores, déjà présents dans l’app
-- Suppression du compte accessible depuis l’app : Compte › Supprimer mon compte.
+- Suppression du compte effective depuis l’app (immédiate, mot de passe requis) : Compte › Supprimer mon compte.
 - Fonctions au-delà d’une vitrine : recherche de disponibilités, demandes, suivi, messagerie, forfaits, agenda.
-- Pas de paiement in-app (services physiques réglés hors application) : conforme aux règles Apple 3.1.3(e) et Google Play pour les biens et services physiques.
+- Paiement des services physiques (location d’espaces, packs d’heures) par Stripe Checkout, sans achat intégré : conforme aux règles Apple 3.1.3(e) et Google Play pour les biens et services physiques.
 - Contenu local : le bundle est intégré à l’app, sans simple `server.url`.
 
 ## Ce qu’il vous reste à fournir ou décider

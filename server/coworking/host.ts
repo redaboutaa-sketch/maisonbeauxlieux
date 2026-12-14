@@ -54,10 +54,15 @@ export function registerCoworkingHost(app: Express, distDir: string | null) {
         target: { namespace: "android_app", package_name: pkg, sha256_cert_fingerprints: prints } }]);
     }
     if (appHost && req.path === "/.well-known/apple-app-site-association") {
-      const appId = process.env.COWORKING_IOS_APP_ID;
-      if (!appId) return res.status(404).type("text/plain").send("Introuvable.");
+      // Identifiant d'application Apple = « TEAMID.bundle » (Team ID à 10 caractères fourni par Apple, jamais deviné) ; un format
+      // invalide n'est jamais publié (un fichier faux bloquerait les liens universels jusqu'à la prochaine relecture par iOS).
+      const appId = (process.env.COWORKING_IOS_APP_ID ?? "").trim();
+      if (!/^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$/.test(appId)) return res.status(404).type("text/plain").send("Introuvable.");
       return res.set("Cache-Control", "public, max-age=3600").type("application/json")
-        .send(JSON.stringify({ applinks: { details: [{ appIDs: [appId], components: [{ "/": "/reservations/*" }, { "/": "/espaces/*" }, { "/": "/forfaits" }, { "/": "/compte/*" }, { "/": "/paiement/*" }] }] } }));
+        .send(JSON.stringify({ applinks: { details: [{ appIDs: [appId], components: [
+          { "/": "/paiement/*", comment: "Retour après paiement Stripe" }, { "/": "/reservations/*" }, { "/": "/reservations" },
+          { "/": "/espaces/*" }, { "/": "/forfaits" }, { "/": "/forfaits/*" }, { "/": "/compte/*" },
+        ] }] } }));
     }
     if (req.path.startsWith("/coworking-assets/")) {
       if (!assets) return res.status(404).end();
