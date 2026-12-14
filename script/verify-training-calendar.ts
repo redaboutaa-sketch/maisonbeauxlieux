@@ -136,11 +136,23 @@ try {
   // Session existante (reprise de l'ancien site) : brouillon, 4 places, dans la salle à 5 personnes.
   await direction("/api/admin/agenda/sessions", "POST", { trainingId: tid("blanchiment-dentaire"), variant: null, spaceId: room.id, capacity: 4, staff: 1, location: "Maison Beaux Lieux",
     slots: [{ start: "2027-01-04T09:00", end: "2027-01-04T17:00" }], deadline: null, status: "draft", priceOverride: null });
+  // Session déjà publiée (4 places) avec une demande en attente, comme Pose gel du 18/01 en production : l'import ne doit pas
+  // prévenir la cliente d'une « modification » (incident du 14/12/2026 : horaires identiques jugés modifiés).
+  const published = await direction("/api/admin/agenda/sessions", "POST", { trainingId: tid("pose-gel-capsules"), variant: null, spaceId: room.id, capacity: 4, staff: 1, location: "Maison Beaux Lieux",
+    slots: ["2027-01-18", "2027-01-19", "2027-01-20"].map(d => ({ start: `${d}T09:00`, end: `${d}T17:00` })), deadline: null, status: "published", priceOverride: null });
+  {
+    await resetLimits();
+    const q = await visitor("/api/agenda/training/quote", "POST", { trainingId: tid("pose-gel-capsules"), sessionId: published.id, variant: "Fonds propres" });
+    await visitor("/api/agenda/training", "POST", { key: randomUUID(), firstName: "Attente", lastName: "Import", email: "attente@example.invalid", phone: "0600000000",
+      trainingId: tid("pose-gel-capsules"), sessionId: published.id, variant: "Fonds propres", situation: "professional", funding: "personal", quote: q.fingerprint });
+  }
+  const mailsBefore = (await db.select().from(S.supportMail)).length;
+  const notesBefore = (await db.select().from(S.supportNotifications)).length;
 
   // ——— Import : simulation, application, idempotence ———
   const dry = JSON.parse(runImport().split("\n").join("\n"));
-  assert.equal(dry.mode, "simulation"); assert.equal((await db.select().from(S.agendaSessions)).length, 1, "Simulation : aucune écriture");
-  assert.equal(dry.sessions.filter((s: any) => /ABSENTE/.test(s.état)).length, 17);
+  assert.equal(dry.mode, "simulation"); assert.equal((await db.select().from(S.agendaSessions)).length, 2, "Simulation : aucune écriture");
+  assert.equal(dry.sessions.filter((s: any) => /ABSENTE/.test(s.état)).length, 16);
   runImport("--appliquer", "--creer-manquantes");
   const sessions = await db.select().from(S.agendaSessions);
   assert.equal(sessions.length, 18, "18 sessions, aucun doublon");
@@ -158,8 +170,10 @@ try {
   const again = runImport("--appliquer", "--creer-manquantes");
   assert.equal((await db.select().from(S.agendaSessions)).length, 18, "Seconde exécution : aucun doublon");
   assert.ok(JSON.parse(again.slice(0, again.lastIndexOf("}\n{") + 2) || again).sessions.every((s: any) => s.état === "à jour"));
-  assert.equal((await db.select().from(S.supportMail)).length, 0, "Import : aucune notification");
-  ok("Import des 18 sessions : simulation sans écriture ; application (session reprise 4 → 6 places et publiée, 17 créées, plafond formations 6 dans la salle, locations toujours à 5, délai minimum 60 min : accepté à 1 h 05, refusé à 55 min) ; seconde exécution sans doublon ni changement ; aucune notification");
+  assert.equal((await db.select().from(S.supportMail)).length, mailsBefore, "Import : aucun e-mail (demande en attente comprise)");
+  assert.equal((await db.select().from(S.supportNotifications)).length, notesBefore, "Import : aucune notification Mon compte");
+  assert.equal((await dossier((await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.sessionId, published.id)))[0].threadId)).status, "received", "Demande en attente préservée");
+  ok("Import des 18 sessions : simulation sans écriture ; application (sessions reprises 4 → 6 places (brouillon publié ; publiée avec demande en attente, sans e-mail ni notification), 16 créées, plafond formations 6 dans la salle, locations toujours à 5, délai minimum 60 min : accepté à 1 h 05, refusé à 55 min) ; seconde exécution sans doublon ni changement ; aucune notification");
 
   // ——— Calendrier public : janvier et février ———
   const cal = await visitor("/api/agenda/calendar?months=2027-01,2027-02");
