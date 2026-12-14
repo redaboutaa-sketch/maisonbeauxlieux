@@ -134,7 +134,11 @@ export function PaymentReturn() {
   }, [order, final, tries, query]);
   useEffect(() => { if (order?.fulfillment === "done") { client.invalidateQueries({ queryKey: ["reservations"] }); client.invalidateQueries({ queryKey: ["forfaits"] }); } }, [order?.fulfillment, client]);
   if (me.isLoading) return <Shell><PageHead title="Paiement" /><Skeleton height={140} /></Shell>;
-  if (!me.data) return <Shell><PageHead title="Paiement" /><LoginPrompt reason="Votre paiement est traité par Stripe et enregistré même si cette page ne s’est pas ouverte. Si vous avez payé depuis l’application installée, revenez-y : le statut s’y actualise automatiquement. Sinon, connectez-vous pour le vérifier." retour={`/paiement/retour?commande=${id}`} /></Shell>;
+  // Page ouverte dans le navigateur du téléphone (retour de Stripe) alors que le client a payé depuis l'application installée :
+  // bouton vers l'application (schéma maisonbeauxlieux://), le statut y est relu auprès du serveur.
+  const inBrowserOnPhone = !window.Capacitor?.isNativePlatform?.() && /iPhone|iPad|Android/i.test(navigator.userAgent);
+  const backToApp = inBrowserOnPhone && valid ? <a className="btn btn-primary btn-block" href={`maisonbeauxlieux://paiement/retour?commande=${id}${abandoned ? "&abandon=1" : ""}`} data-testid="back-to-app">Revenir dans l’application</a> : null;
+  if (!me.data) return <Shell><PageHead title="Paiement" />{backToApp}<LoginPrompt reason="Votre paiement est traité par Stripe et enregistré même si cette page ne s’est pas ouverte. Si vous avez payé depuis l’application installée, revenez-y : le statut s’y actualise automatiquement. Sinon, connectez-vous pour le vérifier." retour={`/paiement/retour?commande=${id}`} /></Shell>;
   if (!valid) return <Shell><PageHead title="Paiement" back="/reservations" /><Notice tone="error">Lien de paiement incomplet. Retrouvez vos réservations et forfaits dans votre compte.</Notice></Shell>;
   const link = order?.kind === "pack" ? <Link href="/forfaits">Voir mes forfaits</Link> : order?.threadId ? <Link href={`/reservations/${order.threadId}`}>Voir ma réservation</Link> : <Link href="/reservations">Mes réservations</Link>;
   let content;

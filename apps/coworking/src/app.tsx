@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Redirect, Route, Router, Switch, useLocation } from "wouter";
-import { Assistance, Account, Deletion, Forgot, Login, Notifications, Profile, Register } from "./screens/account";
+import { Assistance, Account, Deletion, DeletionDone, Forgot, Login, Notifications, Profile, Register } from "./screens/account";
 import { Claim } from "./screens/claim";
 import { Forfaits } from "./screens/forfaits";
 import { PaymentReturn } from "./screens/payment";
@@ -56,6 +56,7 @@ export function App() {
       <Route path="/compte/notifications" component={Notifications} />
       <Route path="/compte/assistance" component={Assistance} />
       <Route path="/compte/suppression" component={Deletion} />
+      <Route path="/compte/supprime" component={DeletionDone} />
       <Route path="/compte/rattacher" component={Claim} />
       <Route path="/connexion" component={Login} />
       <Route path="/inscription" component={Register} />

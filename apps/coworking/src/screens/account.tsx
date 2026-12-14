@@ -158,19 +158,49 @@ export function Assistance() {
     </div></Shell>;
 }
 
+/** Suppression effective du compte, depuis l'application (App Store 5.1.1(v)) : immédiate après confirmation du mot de passe. */
 export function Deletion() {
   const me = useMe();
-  const [reason, setReason] = useState("");
-  const [key] = useState(uuid);
-  const send = useMutation({ mutationFn: () => api<{ reference: string }>("/api/coworking/account/deletion-request", "POST", { key, reason: reason.trim() || undefined }) });
+  const client = useQueryClient();
+  const [, navigate] = useLocation();
+  const [password, setPassword] = useState("");
+  const [understood, setUnderstood] = useState(false);
+  const check = useQuery({ queryKey: ["deletion-check"], queryFn: () => api<{ blockers: string[] }>("/api/coworking/account/deletion-check"), enabled: Boolean(me.data), staleTime: 0 });
+  const packs = useQuery({ queryKey: ["forfaits"], queryFn: () => api<{ rows: { availableMinutes: number }[] }>("/api/coworking/forfaits"), enabled: Boolean(me.data) });
+  const remaining = (packs.data?.rows ?? []).reduce((sum, f) => sum + Math.max(0, f.availableMinutes), 0);
+  const remove = useMutation({
+    mutationFn: () => api<{ deleted: boolean }>("/api/coworking/account/delete", "POST", { password, confirm: true }),
+    onSuccess: () => {
+      client.clear();
+      navigator.serviceWorker?.controller?.postMessage("logout");
+      try { sessionStorage.clear(); localStorage.removeItem("mbl-favorites"); } catch { /* */ }
+      navigate("/compte/supprime", { replace: true });
+    },
+  });
   if (me.error) return <SessionError title="Supprimer mon compte" error={me.error} retry={() => me.refetch()} />;
-  if (!me.data) return <Shell><PageHead title="Supprimer mon compte" back="/compte" /><LoginPrompt reason="Connectez-vous pour demander la suppression de votre compte." retour="/compte/suppression" /></Shell>;
+  if (!me.data) return <Shell><PageHead title="Supprimer mon compte" back="/compte" /><LoginPrompt reason="Connectez-vous pour supprimer votre compte." retour="/compte/suppression" /></Shell>;
+  const blockers = check.data?.blockers ?? [];
   return <Shell><PageHead title="Supprimer mon compte" back="/compte" />
+    <form className="stack" style={{ maxWidth: 560 }} onSubmit={(e: FormEvent) => { e.preventDefault(); if (password && understood && !blockers.length) remove.mutate(); }}>
+      <p>La suppression est <strong>immédiate et définitive</strong> : votre nom, vos coordonnées, vos messages et votre accès sont effacés, sur l’application comme sur maisonbeauxlieux.com.</p>
+      <p className="muted">Seules les informations que la loi impose de conserver (réservations réglées, paiements et remboursements, packs achetés) sont gardées pendant la durée légale, sans votre nom ni vos coordonnées.</p>
+      {remaining > 0 && <Notice tone="warn">Il vous reste <strong>{Math.floor(remaining / 60)} h{remaining % 60 ? ` ${remaining % 60} min` : ""}</strong> sur vos packs d’heures : elles seront perdues. Contactez l’équipe avant de supprimer votre compte si vous souhaitez en discuter.</Notice>}
+      {check.isLoading ? <Skeleton height={60} /> : check.error ? <ErrorBox error={check.error} retry={() => check.refetch()} />
+        : blockers.length ? <Notice tone="error" ><strong>Suppression impossible pour le moment</strong>{blockers.map(b => <span key={b}><br />{b}</span>)}</Notice> : <>
+        <div className="field"><label htmlFor="del-password">Mot de passe</label>
+          <input id="del-password" className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>
+        <label className="check"><input type="checkbox" checked={understood} onChange={e => setUnderstood(e.target.checked)} data-testid="deletion-understood" />
+          <span>Je comprends que mon compte sera supprimé définitivement.</span></label>
+        <ErrorBox error={remove.error} />
+        <button type="submit" className="btn btn-primary btn-block" style={{ background: "var(--danger, #9b2c2c)" }} disabled={!password || !understood || remove.isPending} data-testid="button-delete-account">Supprimer définitivement mon compte</button>
+      </>}
+    </form></Shell>;
+}
+
+export function DeletionDone() {
+  return <Shell><PageHead title="Compte supprimé" />
     <div className="stack" style={{ maxWidth: 560 }}>
-      <p>La demande est transmise à l’équipe, qui supprime votre compte et vos données personnelles. Les informations que la loi impose de conserver (par exemple les factures) sont conservées pendant la durée légale, puis supprimées.</p>
-      <p className="muted">Une réservation confirmée à venir doit d’abord être annulée avec l’équipe.</p>
-      <div className="field"><label htmlFor="r">Précision (facultatif)</label><textarea id="r" className="input" maxLength={600} value={reason} onChange={e => setReason(e.target.value)} /></div>
-      {send.isSuccess ? <Notice tone="ok">Demande envoyée (référence {send.data.reference}). L’équipe vous confirme la suppression par e-mail.</Notice> : <ErrorBox error={send.error} />}
-      <button type="button" className="btn btn-primary btn-block" disabled={send.isPending || send.isSuccess} onClick={() => send.mutate()}>Demander la suppression</button>
+      <Notice tone="ok">Votre compte a été supprimé. Merci d’avoir utilisé Maison Beaux Lieux.</Notice>
+      <Link href="/" className="btn btn-ghost btn-block">Retour à l’accueil</Link>
     </div></Shell>;
 }

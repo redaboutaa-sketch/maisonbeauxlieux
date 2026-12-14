@@ -23,10 +23,15 @@ const plugins = window.Capacitor?.Plugins;
 plugins?.App?.addListener?.("backButton", ({ canGoBack }: { canGoBack: boolean }) => { if (canGoBack || window.history.length > 1) window.history.back(); else plugins.App.exitApp?.(); });
 plugins?.App?.addListener?.("resume", () => client.invalidateQueries());
 // Lien https ouvert dans l'application native (e-mail, site) : seule l'origine de l'application est acceptée, chemin interne uniquement.
+// Schéma maisonbeauxlieux://chemin?… : retour depuis la page de paiement ouverte dans Safari / Chrome (même chemins internes).
 plugins?.App?.addListener?.("appUrlOpen", ({ url }: { url: string }) => {
   try {
     const target = new URL(url);
-    if (target.origin !== new URL(import.meta.env.VITE_API_ORIGIN ?? "https://app.maisonbeauxlieux.com").origin) return;
-    window.history.pushState(null, "", `${target.pathname}${target.search}`);
+    const internal = target.protocol === "maisonbeauxlieux:" ? `/${target.host}${target.pathname === "/" ? "" : target.pathname}`
+      : target.origin === new URL(import.meta.env.VITE_API_ORIGIN ?? "https://app.maisonbeauxlieux.com").origin ? target.pathname : null;
+    if (!internal || !/^\/(paiement|reservations|espaces|forfaits|compte)(\/|$)/.test(internal)) return;
+    window.history.pushState(null, "", `${internal}${target.search}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    client.invalidateQueries();
   } catch { /* lien invalide ignoré */ }
 });

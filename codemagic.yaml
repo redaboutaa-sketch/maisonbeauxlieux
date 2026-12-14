@@ -1,0 +1,165 @@
+# Chaîne iOS de Maison Beaux Lieux (application coworking, apps/coworking) — Codemagic, sans Mac local.
+# Procédure complète : docs/ios/codemagic.md. Aucun secret dans ce fichier ni dans le dépôt (public) :
+#   - intégration « App Store Connect » créée dans Codemagic (clé API .p8, Key ID, Issuer ID) : nom ci-dessous ;
+#   - certificat Apple Distribution et profil App Store : gérés par Codemagic (Team settings › Code signing identities) ;
+#   - APP_STORE_APP_ID (identifiant numérique de l'app dans App Store Connect) : variable du groupe « ios_appstore ».
+# Aucune publication publique automatique : TestFlight interne seulement ; la soumission App Review reste une action humaine.
+
+definitions:
+  ios_env: &ios_env
+    node: 24
+    xcode: 27.2          # Capacitor 9 exige Xcode 27+ ; Apple exige le SDK iOS 26+ depuis le 28/04/2026.
+    cocoapods: default   # inutilisé (Swift Package Manager), laissé par défaut
+    vars:
+      BUNDLE_ID: com.maisonbeauxlieux.coworking
+      XCODE_PROJECT: apps/coworking/ios/App/App.xcodeproj
+      XCODE_SCHEME: App
+      VITE_API_ORIGIN: https://app.maisonbeauxlieux.com
+  scripts:
+    - &install
+      name: Dépendances (versions verrouillées)
+      script: |
+        npm ci --no-audit --no-fund
+        (cd apps/coworking && npm ci --no-audit --no-fund)
+    - &checks
+      name: Contrôles TypeScript
+      script: npx tsc --noEmit -p .
+    - &bundle
+      name: Bundle embarqué de l'application (sans server.url)
+      script: |
+        COWORKING_BUILD_VERSION="ios-${CM_COMMIT:0:7}" npm run coworking:build
+    - &sync
+      name: Synchronisation Capacitor iOS
+      script: (cd apps/coworking && npx cap sync ios)
+    - &preflight
+      name: Contrôles App Store (identifiants, droits, confidentialité, icône, absence de secrets)
+      script: node script/ios-preflight.mjs
+
+workflows:
+  # 1. Validation : à chaque pull request et sur demande ; aucune signature, aucune publication.
+  ios-build-validation:
+    name: iOS — validation (sans publication)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment: *ios_env
+    triggering:
+      events: [pull_request]
+      branch_patterns:
+        - pattern: "*"
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - *install
+      - *checks
+      - *bundle
+      - *sync
+      - *preflight
+      - name: Compilation iOS (simulateur, non signée)
+        script: |
+          set -o pipefail
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO build | xcpretty
+      - name: Compilation iOS (appareil, archive non signée)
+        script: |
+          set -o pipefail
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO archive | xcpretty
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" build/App.xcarchive/Products/Applications/App.app/Info.plist
+          plutil -lint apps/coworking/ios/App/App/PrivacyInfo.xcprivacy apps/coworking/ios/App/App/Info.plist apps/coworking/ios/App/App/App.entitlements
+    artifacts:
+      - /tmp/xcodebuild_logs/*.log
+
+  # 2. TestFlight : lancé manuellement (ou étiquette ios-testflight-*) ; distribution interne uniquement.
+  ios-testflight:
+    name: iOS — TestFlight interne
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Maison Beaux Lieux ASC   # nom de l'intégration créée dans Codemagic (clé API App Store Connect)
+    environment:
+      <<: *ios_env
+      groups: [ios_appstore]                      # APP_STORE_APP_ID
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.maisonbeauxlieux.coworking
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: "ios-testflight-*"
+          include: true
+    scripts:
+      - *install
+      - *checks
+      - *bundle
+      - *sync
+      - *preflight
+      - name: Profils de signature (Apple Distribution, profil App Store)
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Numéro de build (dernier build TestFlight + 1)
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" || echo 0)
+          NEXT=$((LATEST + 1))
+          echo "Build $NEXT"
+          (cd apps/coworking/ios/App && agvtool new-version -all "$NEXT")
+      - name: IPA signée
+        script: |
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --config Release
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true          # testeurs internes de l'équipe App Store Connect
+        submit_to_app_store: false          # jamais de soumission automatique
+
+  # 3. Version App Store : depuis une étiquette ios-v1.0.0 posée sur le commit validé en TestFlight.
+  #    Envoie la build et ses notes ; la soumission à App Review est faite à la main dans App Store Connect.
+  ios-appstore-release:
+    name: iOS — version App Store (soumission manuelle)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Maison Beaux Lieux ASC
+    environment:
+      <<: *ios_env
+      groups: [ios_appstore]
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.maisonbeauxlieux.coworking
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: "ios-v*"
+          include: true
+    scripts:
+      - *install
+      - *checks
+      - name: Version marketing = étiquette (ios-v1.0.0 → 1.0.0)
+        script: |
+          VERSION="${CM_TAG#ios-v}"
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Étiquette attendue : ios-vX.Y.Z"; exit 1; }
+          sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $VERSION;/g" apps/coworking/ios/App/App.xcodeproj/project.pbxproj
+      - *bundle
+      - *sync
+      - *preflight
+      - name: Profils de signature
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Numéro de build
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" || echo 0)
+          (cd apps/coworking/ios/App && agvtool new-version -all "$((LATEST + 1))")
+      - name: IPA signée
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --config Release
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true          # disponible aussi en TestFlight pour une dernière vérification
+        submit_to_app_store: false          # validation humaine : soumission App Review depuis App Store Connect
