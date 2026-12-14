@@ -20,12 +20,13 @@ export const settingKeys = {
   packSale30: "pack_sale_30h",
   packSale60: "pack_sale_60h",
   packSale90: "pack_sale_90h",
+  trainingOnlinePayment: "training_online_payment",
 } as const;
 /** Vente en ligne d'un pack donné (en plus du réglage général des packs) : ouverte par défaut, coupée pack par pack. */
 export const packSaleKey = (hours: number) => (({ 10: settingKeys.packSale10, 30: settingKeys.packSale30, 60: settingKeys.packSale60, 90: settingKeys.packSale90 }) as Record<number, SettingKey>)[hours];
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
 export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false,
-  pack_sale_10h: true, pack_sale_30h: true, pack_sale_60h: true, pack_sale_90h: true };
+  training_online_payment: false, pack_sale_10h: true, pack_sale_30h: true, pack_sale_60h: true, pack_sale_90h: true };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
   rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
@@ -34,6 +35,7 @@ export const settingLabels: Record<SettingKey, string> = {
   pack_sale_30h: "Pack 30 h (Business) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
   pack_sale_60h: "Pack 60 h (Expert) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
   pack_sale_90h: "Pack 90 h (Premium) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
+  training_online_payment: "Paiement en ligne des formations confirmées (non validé, désactivé) · Après confirmation de l’inscription par l’équipe, le client peut régler le montant validé en ligne. Aucun paiement avant confirmation (pas de « sous réserve du paiement » pour les formations)",
   pack_online_sales: "Packs d’heures (non validée, désactivée) · Vente en ligne des packs avec paiement Stripe. À activer seulement quand la validité des packs est confirmée : la validité appliquée est celle de la grille si elle est confirmée, sinon la règle de 12 mois en vigueur",
 };
 /** Décisions arrêtées, affichées en lecture seule. */

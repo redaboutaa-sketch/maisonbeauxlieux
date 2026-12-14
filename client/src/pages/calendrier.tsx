@@ -1,71 +1,131 @@
+// Calendrier des formations : sessions publiées (source unique : agenda_sessions, mêmes disponibilités que l'inscription),
+// filtres formation / mois (plusieurs) / disponibilité, mois côte à côte sur ordinateur, empilés sur mobile.
+// Dates seules (aucun horaire affiché, décision du 13/12/2026) ; places calculées sur les inscriptions confirmées.
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
-import { Button } from "@/components/ui/button";
-import { enrollmentHref, monthKey, parisLocal, yyyyMm, type PublicSession } from "@shared/agenda";
+import { CalendarDays, Clock, MapPin, Users } from "lucide-react";
+import { enrollmentHref, type PublicSession } from "@shared/agenda";
 import type { Training } from "@shared/schema";
-import { Choice, ErrorText, Field, RequestShell } from "@/components/agenda/forms";
-import { availabilityLabels, SessionCard } from "@/components/agenda/public-sessions";
-
+import { ErrorText } from "@/components/agenda/forms";
 import { useAudienceView } from "@/lib/audience";
+
+const monthRe = /^20\d{2}-(0[1-9]|1[0-2])$/;
+const monthName = (m: string) => new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
+const dayText = (d: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...opts }).format(new Date(`${d}T12:00:00Z`));
+const euros = (v: string) => `${Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €`;
+const availabilityFilters = { open: "Places disponibles", waitlist: "Complet", closed: "Inscriptions closes" } as const;
+
+function period(s: PublicSession) {
+  const first = s.firstDay ?? s.slots[0]?.start.slice(0, 10);
+  const last = s.lastDay ?? first;
+  if (!first) return "Dates à annoncer";
+  if (first === last) return dayText(first, { weekday: "long", day: "numeric", month: "long" });
+  const sameMonth = first.slice(0, 7) === last.slice(0, 7);
+  return `Du ${dayText(first, { weekday: "long", day: "numeric", ...(sameMonth ? {} : { month: "long" }) })} au ${dayText(last, { weekday: "long", day: "numeric", month: "long" })}`;
+}
+/** Libellé de disponibilité : jamais de compteur artificiel ; capacité inconnue = « à confirmer ». */
+function seatsText(s: PublicSession) {
+  if (s.availability === "cancelled") return "Session annulée";
+  if (s.availability === "closed") return "Inscriptions closes";
+  if (s.availability === "waitlist") return "Complet";
+  if (s.capacity == null) return "Disponibilité à confirmer";
+  if (s.seats === 1) return "Dernière place disponible";
+  return s.seats === s.capacity ? `${s.seats} places disponibles` : `${s.seats} places restantes`;
+}
+
+function SessionTile({ s }: { s: PublicSession }) {
+  const open = s.availability === "open";
+  return <li id={`session-${s.id}`} className="scroll-mt-28" data-testid={`calendar-session-${s.id}`}>
+    <article className="flex h-full flex-col gap-3 rounded-2xl border border-[#e8dccd] bg-white/80 p-5 shadow-[0_1px_0_rgba(90,70,50,0.04)]">
+      <p className="flex items-center gap-2 text-sm font-medium text-[#7d6a5a]"><CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
+        <time dateTime={s.firstDay} className="first-letter:uppercase">{period(s)}</time></p>
+      <h3 className="font-serif text-xl leading-snug text-[#2c2420]"><Link href={`/formations/${s.slug}`} className="hover:underline">{s.title}</Link></h3>
+      <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#5d4c3f]">
+        {s.price && <div><dt className="sr-only">Tarif</dt><dd className="text-base font-semibold text-[#2c2420]" data-testid="calendar-price">{s.priceFrom ? "À partir de " : ""}{euros(s.price)} <span className="text-xs font-normal text-[#8a7766]">TTC</span></dd></div>}
+        {s.days ? <div className="flex items-center gap-1"><dt className="sr-only">Durée</dt><Clock className="h-3.5 w-3.5" aria-hidden /><dd>{s.days} jour{s.days > 1 ? "s" : ""}</dd></div> : null}
+        <div className="flex items-center gap-1"><dt className="sr-only">Lieu</dt><MapPin className="h-3.5 w-3.5" aria-hidden /><dd>Vendeville</dd></div>
+      </dl>
+      <p className={`flex items-center gap-1.5 text-sm font-medium ${open ? "text-[#5f7345]" : "text-[#8a7766]"}`} data-testid="calendar-seats"><Users className="h-4 w-4" aria-hidden />{seatsText(s)}</p>
+      <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
+        {open ? <Link href={enrollmentHref(s.trainingId, s.id)} data-testid="calendar-enroll"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-gradient-to-b from-[#b8945a] to-[#8f6d38] px-5 text-sm font-semibold text-white shadow-sm hover:from-[#a9864d] hover:to-[#7f602f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f6d38] sm:w-auto">
+          Demander une inscription</Link>
+          : <span aria-disabled="true" data-testid="calendar-enroll-disabled" className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md border border-[#d9cbb9] px-5 text-sm text-[#a09080] sm:w-auto">Demander une inscription</span>}
+        <Link href={`/formations/${s.slug}`} className="text-sm font-medium text-[#7d6a5a] underline underline-offset-4">Voir la formation</Link>
+      </div>
+    </article>
+  </li>;
+}
 
 export default function Calendrier() {
   const [, navigate] = useLocation();
   const query = new URLSearchParams(useSearch());
-  const requested = query.get("mois");
-  const month = monthKey.safeParse(requested).success ? requested! : yyyyMm();
   const training = query.get("formation") ?? "";
   const available = query.get("disponibilite") ?? "";
-  const monthly = query.get("vue") === "mois";
+  const requestedMonths = (query.get("mois") ?? "").split(",").filter(m => monthRe.test(m));
   const update = (key: string, value: string) => {
     if (value) query.set(key, value); else query.delete(key);
+    query.delete("vue");
     const next = query.toString();
-    navigate(`/calendrier${next ? `?${next}` : ""}`);
+    navigate(`/calendrier${next ? `?${next}` : ""}`, { replace: true });
   };
   const trainingList = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
-  const selected = trainingList.data?.find(t => t.slug === training);
-  const api = new URLSearchParams({ month, ...(training ? { training } : {}), ...(available ? { availability: available } : {}) });
-  const listing = useQuery<PublicSession[]>({ queryKey: [`/api/agenda/calendar?${api}`], staleTime: 0 });
+  const listing = useQuery<PublicSession[]>({ queryKey: ["/api/agenda/calendar?upcoming=1"], staleTime: 0 });
   useAudienceView("view_calendar", listing.isSuccess ? "calendar" : undefined, { placement: "calendar" });
-  const [year, monthNumber] = month.split("-").map(Number);
-  const start = new Date(Date.UTC(year, monthNumber - 1, 1));
-  const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const offset = (start.getUTCDay() + 6) % 7;
-  const monthLabel = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(start);
-  const rows = listing.data || [];
-  const anchorFor = (s: PublicSession) => `session-${s.id}`;
-  return <RequestShell heading="Calendrier des formations" paragraph="Consultez les sessions publiées. Une demande ne réserve pas une place tant que l’équipe n’a pas confirmé l’inscription.">
-    <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-3">
-      <Choice id="filter-calendar-training" label="Formation" value={training} change={v => update("formation", v)}
-        items={(trainingList.data || []).map(t => [t.slug, t.title])} placeholder="Toutes" />
-      <Field id="filter-calendar-month" label="Mois" type="month" value={month} change={v => { if (monthKey.safeParse(v).success) update("mois", v); }} />
-      <Choice id="filter-calendar-open" label="Disponibilité" value={available} change={v => update("disponibilite", v)} items={Object.entries(availabilityLabels)} placeholder="Toutes" />
-    </div>
-    <div className="hidden flex-wrap gap-2 sm:flex">
-      <Button size="sm" aria-pressed={!monthly} variant={monthly ? "outline" : "default"} onClick={() => update("vue", "")}>Vue liste</Button>
-      <Button size="sm" aria-pressed={monthly} variant={monthly ? "default" : "outline"} onClick={() => update("vue", "mois")}>Vue mensuelle</Button>
-    </div>
-    <h2 className="font-serif text-xl font-bold capitalize">{monthLabel}</h2>
-    {listing.isPending && <p role="status">Chargement…</p>}
-    <ErrorText error={listing.error || trainingList.error} />
-    {listing.data?.length === 0 && <section className="space-y-3 rounded-lg border p-5">
-      <p>Les prochaines dates seront annoncées prochainement.</p>
-      <Button size="sm" asChild><Link href={enrollmentHref(selected?.id)}>Être informé des prochaines dates</Link></Button>
-    </section>}
-    {monthly && <div className="hidden sm:block">
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold" aria-hidden>{["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map(d => <span key={d}>{d}</span>)}</div>
-      <ol className="mt-2 grid grid-cols-7 gap-1" aria-label={`Sessions de ${monthLabel}`}>
-        {Array.from({ length: offset }, (_, i) => <li key={`pad-${i}`} aria-hidden />)}
-        {Array.from({ length: days }, (_, i) => {
-          const day = i + 1;
-          const iso = `${month}-${String(day).padStart(2, "0")}`;
-          return <li key={iso} className="min-h-20 min-w-0 space-y-1 rounded border bg-card p-1 text-xs">
-            <time dateTime={iso} className="font-semibold">{day}</time>
-            {rows.filter(session => session.slots.some(slot => parisLocal(slot.start).slice(0, 10) <= iso && parisLocal(new Date(Date.parse(slot.end) - 1)).slice(0, 10) >= iso))
-              .map(session => <a href={`#${anchorFor(session)}`} key={session.id} className="block break-words rounded bg-muted px-1 py-0.5 underline">{session.title}{session.availability === "cancelled" ? " (annulée)" : ""}</a>)}
-          </li>;
+  const all = (listing.data ?? []).filter(s => s.availability !== "cancelled");
+  const monthOf = (s: PublicSession) => (s.firstDay ?? s.slots[0].start).slice(0, 7);
+  const availableMonths = Array.from(new Set(all.map(monthOf))).sort().slice(0, 12);
+  // Sans sélection : les deux premiers mois qui ont des sessions publiées.
+  const months = requestedMonths.length ? [...requestedMonths].sort() : availableMonths.slice(0, 2);
+  const shown = all.filter(s => (!training || s.slug === training) && (!available || s.availability === available));
+  const toggleMonth = (m: string) => {
+    const next = months.includes(m) ? months.filter(x => x !== m) : [...months, m].sort();
+    update("mois", next.join(","));
+  };
+  const chip = (active: boolean) => `min-h-10 rounded-full border px-4 text-sm capitalize transition ${active ? "border-[#8f6d38] bg-[#8f6d38] text-white" : "border-[#d9cbb9] bg-white text-[#5d4c3f] hover:border-[#b8945a]"}`;
+  const selectClass = "block h-11 w-full rounded-md border border-[#d9cbb9] bg-white px-3 text-sm text-[#2c2420] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b8945a]";
+  return <div className="bg-[#faf6f1]">
+    <section className="mx-auto max-w-6xl px-5 pb-6 pt-12 sm:px-8 sm:pt-16">
+      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#9a7b4f]">Maison Beaux Lieux · Vendeville, près de Lille</p>
+      <h1 className="mt-3 font-serif text-4xl leading-tight text-[#2c2420] sm:text-5xl">Calendrier des formations</h1>
+      <p className="mt-4 max-w-2xl text-lg text-[#5d4c3f]">Découvrez nos prochaines sessions de formation esthétique en petits groupes et choisissez les dates qui vous conviennent.</p>
+    </section>
+    <section className="mx-auto max-w-6xl space-y-5 px-5 sm:px-8" aria-label="Filtres">
+      <div className="grid gap-4 rounded-2xl border border-[#e8dccd] bg-white/70 p-5 md:grid-cols-2">
+        <div className="space-y-1.5"><label htmlFor="filter-calendar-training" className="text-sm font-medium text-[#5d4c3f]">Formation</label>
+          <select id="filter-calendar-training" className={selectClass} value={training} onChange={e => update("formation", e.target.value)}>
+            <option value="">Toutes les formations</option>{(trainingList.data ?? []).filter(t => t.isActive).map(t => <option key={t.slug} value={t.slug}>{t.title}</option>)}</select></div>
+        <div className="space-y-1.5"><label htmlFor="filter-calendar-open" className="text-sm font-medium text-[#5d4c3f]">Disponibilité</label>
+          <select id="filter-calendar-open" className={selectClass} value={available} onChange={e => update("disponibilite", e.target.value)}>
+            <option value="">Toutes les sessions</option>{Object.entries(availabilityFilters).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+        <fieldset className="md:col-span-2"><legend className="mb-1.5 text-sm font-medium text-[#5d4c3f]">Mois (plusieurs choix possibles)</legend>
+          <div className="flex flex-wrap gap-2" data-testid="calendar-months">{availableMonths.map(m => <button key={m} type="button" aria-pressed={months.includes(m)} className={chip(months.includes(m))} onClick={() => toggleMonth(m)}>{monthName(m)}</button>)}
+            {!availableMonths.length && listing.isSuccess && <span className="text-sm text-[#8a7766]">Aucune session publiée pour le moment.</span>}</div></fieldset>
+      </div>
+      <div className="flex flex-col gap-1 rounded-2xl bg-[#7d6a5a] px-6 py-5 text-[#faf6f1] sm:flex-row sm:items-center sm:justify-between" data-testid="calendar-capacity">
+        <p className="font-serif text-xl">6 places maximum par session</p>
+        <p className="text-sm text-[#efe4d6]">Des formations en petits groupes pour favoriser un accompagnement personnalisé.</p>
+      </div>
+    </section>
+    <section className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+      {listing.isPending && <p role="status">Chargement des sessions…</p>}
+      <ErrorText error={listing.error || trainingList.error} />
+      <div className={`grid gap-8 ${months.length > 1 ? "lg:grid-cols-2" : ""}`} data-testid="calendar-month-grid">
+        {months.map(m => {
+          const rows = shown.filter(s => monthOf(s) === m);
+          return <section key={m} aria-labelledby={`month-${m}`} className="space-y-4" data-testid={`calendar-month-${m}`}>
+            <h2 id={`month-${m}`} className="border-b border-[#e3d4c1] pb-2 font-serif text-2xl capitalize text-[#2c2420]">{monthName(m)}
+              <span className="ml-2 align-middle text-sm font-normal normal-case text-[#8a7766]">{rows.length} session{rows.length > 1 ? "s" : ""}</span></h2>
+            {rows.length === 0 ? <p className="text-sm text-[#8a7766]">Aucune session ne correspond à ces filtres ce mois-ci.</p>
+              : <ul className={`grid gap-4 ${months.length === 1 ? "md:grid-cols-2" : ""}`}>{rows.map(s => <SessionTile key={s.id} s={s} />)}</ul>}
+          </section>;
         })}
-      </ol>
-    </div>}
-    {rows.length > 0 && <ul className="space-y-3">{rows.map(session => <li key={session.id} id={anchorFor(session)} className="scroll-mt-28"><ul><SessionCard session={session} /></ul></li>)}</ul>}
-  </RequestShell>;
+      </div>
+      {listing.isSuccess && !all.length && <div className="mt-6 space-y-3 rounded-2xl border border-[#e8dccd] bg-white/70 p-6">
+        <p>Les prochaines dates seront annoncées prochainement.</p>
+        <Link href={enrollmentHref()} className="inline-flex min-h-11 items-center rounded-md border border-[#b8945a] px-5 text-sm font-semibold text-[#8f6d38]">Être informé des prochaines dates</Link>
+      </div>}
+      <p className="mt-10 max-w-3xl text-sm text-[#8a7766]">Une demande d’inscription ne réserve pas de place : l’équipe la confirme selon les places disponibles. Tarifs TTC par session, toutes journées comprises. Lieu : Maison Beaux Lieux, 21 bis rue de Faches, 59175 Vendeville.</p>
+    </section>
+  </div>;
 }

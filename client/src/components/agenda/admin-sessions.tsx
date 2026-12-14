@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Choice, Dates, ErrorText, Field, SlotList } from "./forms";
 
 type Values = z.infer<typeof sessionInput>;
-type SessionRow = Omit<Values, "deadline"> & { id: string; title: string; confirmed: number; deadline: string | null };
+type SessionRow = Omit<Values, "deadline"> & { id: string; title: string; confirmed: number; deadline: string | null;
+  pending?: number; remaining?: number; dueCents?: number; paidCents?: number; firstAt?: string; lastAt?: string };
+const money = (c = 0) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 0 });
+const dayOf = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short" }).format(new Date(iso));
 export const agendaAdmin = "/api/admin/agenda";
 export const agendaTeam = "/api/team/agenda";
 export function invalidateAgenda(cache: ReturnType<typeof useQueryClient>) {
@@ -49,7 +52,7 @@ function SessionEditor({ initial, trainings, spaces, close }: { initial?: Sessio
       <Choice id="admin-session-room" label="Salle du planning" value={values.spaceId ? String(values.spaceId) : ""} change={v => changes({ spaceId: v ? Number(v) : null })}
         items={spaces.map(s => [String(s.id), shortSpaceName(s.name)])} placeholder="Aucune salle interne (lieu externe)" />
       <Field id="admin-session-staff" label="Intervenant·e·s présent·e·s (formateur·rice, assistant·e·s) *" value={values.staff ?? ""} change={v => changes({ staff: v ? Number(v) : null })} type="number" min={1} max={20} required />
-      <Field id="admin-session-capacity" label="Places apprenant (capacité de la salle − intervenant·e·s) *" value={values.capacity} change={v => changes({ capacity: v })} type="number" min={initial?.confirmed || 1} max={200} required />
+      <Field id="admin-session-capacity" label="Places apprenant (plafond formations de la salle, sinon capacité − intervenant·e·s) *" value={values.capacity} change={v => changes({ capacity: v })} type="number" min={initial?.confirmed || 1} max={200} required />
       <Field id="admin-session-deadline" label="Clôture, heure de Paris (par défaut au début)" value={values.deadline ?? ""} change={v => changes({ deadline: v || null })} type="datetime-local" />
       <Field id="admin-session-trainer" label="Formateur ou formatrice (publié si renseigné)" value={values.trainer ?? ""} change={v => changes({ trainer: v })} maxLength={140} />
       <Choice id="admin-session-status" label="État" value={values.status} change={v => changes({ status: v as Values["status"] })} items={statuses} />
@@ -88,9 +91,20 @@ export function SessionsAdmin() {
     {edit && (row || edit === "new") && trainings.data && spaces.data && <SessionEditor key={edit} initial={row} trainings={trainings.data} spaces={spaces.data} close={() => setEdit(null)} />}
     {sessions.isPending && <p role="status">Chargement…</p>}
     {sessions.data?.length === 0 && <p>Aucune session validée. Créez un brouillon à partir de dates confirmées.</p>}
+    {(() => {
+      const upcoming = (sessions.data ?? []).filter(s => s.status === "published" && s.lastAt && Date.parse(s.lastAt) > Date.now()).sort((a, b) => (a.firstAt ?? "").localeCompare(b.firstAt ?? "")).slice(0, 24);
+      return upcoming.length > 0 && <div className="overflow-x-auto rounded-lg border" data-testid="sessions-overview">
+        <table className="w-full text-sm"><caption className="p-2 text-left font-medium">Prochaines sessions publiées</caption>
+          <thead><tr className="text-left text-muted-foreground"><th className="p-2">Dates</th><th className="p-2">Formation</th><th className="p-2 text-right">Confirmées</th><th className="p-2 text-right">En attente</th><th className="p-2 text-right">Places restantes</th><th className="p-2 text-right">Réglé / dû</th></tr></thead>
+          <tbody>{upcoming.map(s => <tr key={s.id} className="border-t">
+            <td className="whitespace-nowrap p-2">{s.firstAt && s.lastAt ? (dayOf(s.firstAt) === dayOf(s.lastAt) ? dayOf(s.firstAt) : `${dayOf(s.firstAt)} → ${dayOf(s.lastAt)}`) : "—"}</td>
+            <td className="p-2">{s.title}</td><td className="p-2 text-right">{s.confirmed} / {s.capacity}</td><td className="p-2 text-right">{s.pending ?? 0}</td>
+            <td className="p-2 text-right">{(s.remaining ?? 0) === 0 ? <strong>Complet</strong> : s.remaining}</td>
+            <td className="p-2 text-right">{money(s.paidCents)} / {money(s.dueCents)}</td></tr>)}</tbody></table></div>;
+    })()}
     <ul className="space-y-3">{sessions.data?.map(s => <li key={s.id} className="space-y-2 rounded-lg border p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h3 className="font-semibold">{s.title} · {sessionStates[s.status]}</h3><p className="text-sm text-muted-foreground">{s.confirmed} / {s.capacity} confirmés · {s.location}</p></div>
+        <div><h3 className="font-semibold">{s.title} · {sessionStates[s.status]}</h3><p className="text-sm text-muted-foreground">{s.confirmed} / {s.capacity} confirmés · {s.pending ?? 0} en attente · {(s.remaining ?? 0) === 0 ? "complet" : `${s.remaining} place(s) restante(s)`} · {s.location}</p></div>
         {!["cancelled", "completed"].includes(s.status) && <Button size="sm" variant="outline" onClick={() => setEdit(s.id)}>Modifier</Button>}
       </div><SlotList slots={s.slots} />
     </li>)}</ul>

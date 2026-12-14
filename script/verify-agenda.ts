@@ -106,13 +106,16 @@ try {
   const nowFull = (await visitor(`${pub}/training/${training.id}`))[0];
   assert.equal(nowFull.availability, "waitlist");
   assert.equal(nowFull.seats, 0);
-  const fullQuote = await visitor(`${pub}/training/quote`, "POST", trainingSelection);
-  const waiting = await visitor(`${pub}/training`, "POST", { ...enrollment, email: "waiting@example.invalid", key: randomUUID(), quote: fullQuote.fingerprint });
-  assert.ok((await admin(`${dossiers}?status=waitlist`)).rows.some(r => r.reference === waiting.reference));
+  // Décision du 13/12/2026 : session complète = aucune nouvelle demande (pas de liste d'attente).
+  const fullQuote = await visitor(`${pub}/training/quote`, "POST", trainingSelection, 409);
+  assert.match(fullQuote.message, /complète/);
   const confirmed = (await admin(`${dossiers}?status=confirmed`)).rows[0];
   await admin(`${dossiers}/${confirmed.id}`, "PATCH", { status: "cancelled", reason: "Demande annulée en test" });
   assert.equal((await visitor(`${pub}/training/${training.id}`))[0].seats, 1);
-  assert.equal((await admin(`${dossiers}?status=waitlist`)).rows.length, 1, "Aucun passage automatique de la liste d’attente");
+  assert.equal((await admin(`${dossiers}?status=waitlist`)).rows.length, 0, "Aucune demande en liste d’attente");
+  // Une place libérée : une nouvelle demande est de nouveau acceptée.
+  const freedQuote = await visitor(`${pub}/training/quote`, "POST", trainingSelection);
+  await visitor(`${pub}/training`, "POST", { ...enrollment, email: "after-cancel@example.invalid", key: randomUUID(), quote: freedQuote.fingerprint });
   const remaining = (await admin(`${dossiers}?kind=training`)).rows.filter(r => r.status === "received" || r.status === "waitlist");
   await admin(`${root}/sessions/${sessionId}`, "PATCH", { ...definition, capacity: 2, status: "published" });
   for (const row of remaining) await admin(`${dossiers}/${row.id}`, "PATCH", { status: "confirmed" });

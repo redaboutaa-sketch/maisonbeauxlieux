@@ -12,6 +12,12 @@ const slotText = (slot: { start: string; end: string }) => {
   const day = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(slot.start));
   return `${day}, ${parisLocal(slot.start).slice(11, 16)}–${parisLocal(slot.end).slice(11, 16)}`;
 };
+/** Formation : dates seules (aucun horaire communiqué, décision du 13/12/2026). */
+const datesText = (slots: { start: string }[]) => {
+  const days = Array.from(new Set(slots.map(s => parisLocal(s.start).slice(0, 10)))).sort();
+  const f = (d: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
+  return days.length > 1 ? `du ${f(days[0])} au ${f(days[days.length - 1])}` : f(days[0]);
+};
 const link = (origin: string, threadId: string) => `${origin}/mon-compte?vue=messages&fil=${threadId}`;
 
 async function spaceName(id: number | null | undefined) {
@@ -24,10 +30,11 @@ async function spaceName(id: number | null | undefined) {
 export async function payableNotice(threadId: string, origin: string) {
   const state = await settlementState(db, threadId);
   if (!state.payableAfterClaim || state.remainingCents <= 0) return null;
+  const training = state.dossier?.kind === "training";
   return [
-    "Votre réservation est confirmée. Vous pouvez dès maintenant régler votre réservation en ligne.",
+    training ? "Votre inscription est confirmée. Vous pouvez dès maintenant la régler en ligne." : "Votre réservation est confirmée. Vous pouvez dès maintenant régler votre réservation en ligne.",
     `Montant à régler : ${money(state.remainingCents)} TTC`,
-    `Payer ma réservation : ${link(origin, threadId)}`,
+    `${training ? "Payer mon inscription" : "Payer ma réservation"} : ${link(origin, threadId)}`,
     state.clientId ? "" : "Pour payer en ligne, connectez-vous ou créez un compte avec cette adresse e-mail, puis rattachez la demande (Mon compte → Mes messages).",
   ].filter(Boolean).join("\n");
 }
@@ -37,24 +44,29 @@ type Job = { kind: string; threadId: string; eventKey: string; claimId: string |
 export async function paymentMail(job: Job, reference: string, origin: string): Promise<{ subject: string; body: string } | { skip: string }> {
   const state = await settlementState(db, job.threadId);
   const dossier = state.dossier;
-  if (!dossier?.current) return { skip: "dossier_missing" };
-  const space = await spaceName(dossier.spaceId);
+  const training = dossier?.kind === "training";
+  const slots = training ? state.sessionSlots ?? [] : dossier?.current ? [dossier.current] : [];
+  if (!dossier || !slots.length) return { skip: "dossier_missing" };
+  const space = training ? dossier.snapshot.title : await spaceName(dossier.spaceId);
+  const when = training ? datesText(slots) : slotText(slots[0]);
+  const what = training ? "Formation" : "Espace";
+  const noun = training ? "inscription" : "réservation";
   if (job.kind === "payment") {
     const orderId = job.eventKey.replace(/^payment-mail:/, "");
     const [order] = await db.select().from(paymentOrders).where(eq(paymentOrders.id, orderId));
     if (!order || order.payment !== "succeeded" || order.threadId !== job.threadId) return { skip: "payment_missing" };
     return {
-      subject: state.remainingCents === 0 ? "Paiement reçu : votre réservation est réglée" : "Paiement reçu pour votre réservation",
+      subject: state.remainingCents === 0 ? `Paiement reçu : votre ${noun} est réglée` : `Paiement reçu pour votre ${noun}`,
       body: [
-        `Référence de réservation : ${reference}`,
-        `Espace : ${space}`,
-        `Date et créneau : ${slotText(dossier.current)}`,
+        `Référence : ${reference}`,
+        `${what} : ${space}`,
+        `${training ? "Dates" : "Date et créneau"} : ${when}`,
         `Montant réglé : ${money(order.amountCents)} TTC`,
         `Date du paiement : ${order.paidAt ? formatParis(order.paidAt.toISOString()) : "—"}`,
         `Statut du règlement : ${state.remainingCents === 0 ? "réglée" : `partiellement réglée (reste ${money(state.remainingCents)})`}`,
         `Référence du paiement : ${order.reference}`,
         "",
-        "Votre réservation reste confirmée ; ce message ne la modifie pas.",
+        `Votre ${noun} reste confirmée ; ce message ne la modifie pas.`,
         `Votre espace client : ${link(origin, job.threadId)}`,
       ].join("\n"),
     };
@@ -68,16 +80,16 @@ export async function paymentMail(job: Job, reference: string, origin: string): 
     if (claim && digest(claimCode(claim.id)) === claim.digest) code = claimCode(claim.id);
   }
   return {
-    subject: "Votre réservation est confirmée : réglez-la en ligne",
+    subject: training ? "Votre inscription est confirmée : réglez-la en ligne" : "Votre réservation est confirmée : réglez-la en ligne",
     body: [
-      "Votre réservation est confirmée. Vous pouvez dès maintenant régler votre réservation en ligne.",
+      training ? "Votre inscription est confirmée. Vous pouvez dès maintenant la régler en ligne." : "Votre réservation est confirmée. Vous pouvez dès maintenant régler votre réservation en ligne.",
       "",
-      `Référence de réservation : ${reference}`,
-      `Espace : ${space}`,
-      `Date et créneau : ${slotText(dossier.current)}`,
+      `Référence : ${reference}`,
+      `${what} : ${space}`,
+      `${training ? "Dates" : "Date et créneau"} : ${when}`,
       `Montant à régler : ${money(state.remainingCents)} TTC`,
       "",
-      `Payer ma réservation : ${link(origin, job.threadId)}`,
+      `${training ? "Payer mon inscription" : "Payer ma réservation"} : ${link(origin, job.threadId)}`,
       "Le montant est vérifié de nouveau avant le paiement, sur la page sécurisée de Stripe.",
       ...(state.clientId ? [] : ["", "Pour payer en ligne, connectez-vous ou créez un compte avec cette adresse e-mail, puis, dans Mon compte → Mes messages, rattachez la demande avec la référence ci-dessus et ce code personnel valable 24 heures :", code ?? "(demandez un nouveau code depuis Mon compte → Mes messages)"]),
     ].join("\n"),

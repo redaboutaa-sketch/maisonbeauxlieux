@@ -68,6 +68,11 @@ export const scheduleInput = z.object({
    * Faux (décision du 07/12/2026) : les horaires sont ceux du client ; les marges ne s'appliquent qu'entre deux occupations.
    */
   edgeMargins: z.boolean().optional(),
+  /**
+   * Formations (décision du 13/12/2026) : places apprenant maximum par session dans cette salle, intervenant·e·s non
+   * compté·e·s. Absent : règle générale (capacité totale = apprenant·e·s + intervenant·e·s). Les locations restent à `capacity`.
+   */
+  trainingSeats: z.number().int().min(1).max(50).optional(),
   rates: z.array(z.object({
     formula: z.enum(keys(formulas)), min: z.number().int().min(1).max(1440), max: z.number().int().min(1).max(1440),
     /** Pas de durée au-delà du minimum (ex. 30 : 60, 90, 120 min…). Absent : toute durée entre les bornes. */
@@ -93,7 +98,7 @@ export type Appointment = z.infer<typeof appointmentInput>;
  * Durées de location uniquement : les durées des formations ne sont pas concernées.
  */
 export const proposedSpaceRules: Omit<Schedule, "reason"> = {
-  capacity: 5, before: 15, after: 15, lead: 120, startStep: 15, hourlyOffer: false,
+  capacity: 5, before: 15, after: 15, lead: 60, startStep: 15, hourlyOffer: false,
   openings: [1, 2, 3, 4, 5, 6].map(day => ({ day, start: "09:00", end: "20:00" })), appointmentDays: [0],
   rates: [{ formula: "hour", min: 60, max: 630, step: 30 }, { formula: "half_day", min: 240, max: 240 }, { formula: "full_day", min: 480, max: 480 }],
 };
@@ -126,6 +131,10 @@ export type Slot = { start: string; end: string };
 export type PublicSession = {
   id: string; trainingId: number; title: string; slug: string; duration: string; location: string; trainer: string | null;
   slots: Slot[]; seats: number; availability: "open" | "waitlist" | "closed" | "cancelled"; variant: string | null; deadline: string | null;
+  /** Tarif de la session (dérogation, variante imposée, sinon le plus bas des variantes du catalogue) ; priceFrom : plusieurs variantes possibles. */
+  price?: string | null; priceFrom?: boolean; capacity?: number;
+  /** Jours de la session (heure de Paris, sans horaire affiché) : premier, dernier, nombre de jours. */
+  firstDay?: string; lastDay?: string; days?: number;
 };
 export type AgendaQuote = {
   fingerprint: string; price: string | null; currency: "EUR"; availability: string;

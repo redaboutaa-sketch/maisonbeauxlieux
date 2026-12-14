@@ -50,8 +50,8 @@ export const PUBLIC_PAGES = {
     image: "/images/section-accueil.png",
   },
   "/calendrier": {
-    title: "Calendrier des formations esthétiques | Maison Beauxlieux",
-    description: "Consultez les prochaines sessions de formation publiées à Vendeville, près de Lille, et adressez une demande d’inscription à l’équipe.",
+    title: "Calendrier des formations esthétiques 2027 près de Lille | Maison Beaux Lieux",
+    description: "Découvrez les formations esthétiques de Maison Beaux Lieux à Vendeville, près de Lille. Consultez les prochaines sessions, les tarifs et les disponibilités.",
     label: "Calendrier",
     image: "/images/hero-formations.png",
   },
@@ -254,6 +254,18 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       offers: training.priceOptions?.length
         ? trainingPriceOptions(training).map(option => ({ "@type": "Offer", name: option.label, price: option.price, priceCurrency: "EUR", url: canonical }))
         : { "@type": "Offer", name: "Fonds propres", price: training.price, priceCurrency: "EUR", url: canonical },
+    });
+    // Calendrier : sessions publiées à venir (dates seules, sans horaire ; tarif TTC de la session ; lieu de la Maison).
+    if (path === "/calendrier" && data.sessions?.length) graph.push({
+      "@type": "ItemList", "@id": `${canonical}#sessions`, name: "Sessions de formation à venir",
+      itemListElement: data.sessions.filter(s => s.availability !== "cancelled" && s.firstDay).slice(0, 40).map((s, i) => ({
+        "@type": "ListItem", position: i + 1,
+        item: { "@type": "CourseInstance", "@id": `${canonical}#session-${s.id}`, name: s.title, courseMode: "onsite",
+          startDate: s.firstDay, endDate: s.lastDay, location: { "@type": "Place", name: s.location, address: parsedAddress ? { "@type": "PostalAddress", streetAddress: parsedAddress[1], postalCode: parsedAddress[2], addressLocality: parsedAddress[3], addressCountry: "FR" } : address },
+          ...(s.price ? { offers: { "@type": "Offer", price: s.price, priceCurrency: "EUR", url: `${SITE_URL}/inscription-formation?formation=${s.trainingId}&session=${s.id}`,
+            availability: s.availability === "open" ? "https://schema.org/InStock" : "https://schema.org/SoldOut" } } : {}),
+          instanceOf: { "@type": "Course", name: s.title, url: `${SITE_URL}/formations/${s.slug}`, provider: { "@id": orgId } } },
+      })),
     });
     if (faq.length) graph.push({
       "@type": "FAQPage", "@id": `${canonical}#faq`,

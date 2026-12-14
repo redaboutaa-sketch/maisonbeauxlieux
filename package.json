@@ -28,6 +28,7 @@
     "db:payment": "tsx script/sync-support-dev.ts payment",
     "payments:check": "bash script/verify-support-isolated.sh --payments && bash script/verify-support-isolated.sh --settlement && bash script/verify-support-isolated.sh --packs",
     "payments:settlement": "bash script/verify-support-isolated.sh --settlement",
+    "agenda:calendar": "bash script/verify-support-isolated.sh --training-calendar",
     "payments:packs": "bash script/verify-support-isolated.sh --packs",
     "payments:reconcile": "tsx script/payments.ts",
     "planning:check": "bash script/verify-support-isolated.sh --planning",

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supportApi, supportError } from "@/lib/support-api";
 import { emitAudience } from "@/lib/audience";
-import { formatParis, priceEUR, type AgendaQuote, type Slot } from "@shared/agenda";
+import { formatParis, parisLocal, priceEUR, type AgendaQuote, type Slot } from "@shared/agenda";
 
 export const selectClass = "block h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm focus-visible:outline focus-visible:outline-primary";
 export const blankPerson = { firstName: "", lastName: "", email: "", phone: "", organisation: "", message: "", website: "" };
@@ -61,11 +61,17 @@ export function SlotList({ slots }: { slots: Slot[] }) {
     {formatParis(slot.start)} → {formatParis(slot.end)}
   </li>)}</ul>;
 }
+/** Formation : dates seules, sans horaire (décision du 13/12/2026). */
+export function DayList({ slots }: { slots: Slot[] }) {
+  const days = Array.from(new Set(slots.map(slot => parisLocal(slot.start).slice(0, 10)))).sort();
+  const f = (d: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
+  return <p className="text-sm">{days.length > 1 ? `Du ${f(days[0])} au ${f(days[days.length - 1])} (${days.length} jours)` : days[0] ? f(days[0]) : "Dates à annoncer"}</p>;
+}
 export function QuoteDisplay({ data }: { data: Omit<AgendaQuote, "fingerprint"> }) {
   return <dl className="grid gap-3 rounded-lg border bg-muted/40 p-4 text-sm sm:grid-cols-2">
     <div><dt className="font-medium">Sélection</dt><dd>{data.title}{data.variant && ` · ${data.variant}`}</dd></div>
     <div><dt className="font-medium">Durée</dt><dd>{data.duration}</dd></div>
-    <div><dt className="font-medium">Dates (heure de Paris)</dt><dd>{data.dateSlots.length ? <SlotList slots={data.dateSlots} /> : "Prochaines dates à annoncer"}</dd></div>
+    <div><dt className="font-medium">{data.location ? "Dates" : "Dates (heure de Paris)"}</dt><dd>{data.dateSlots.length ? (data.location ? <DayList slots={data.dateSlots} /> : <SlotList slots={data.dateSlots} />) : "Prochaines dates à annoncer"}</dd></div>
     {data.location && <div><dt className="font-medium">Lieu</dt><dd>{data.location}</dd></div>}
     <div><dt className="font-medium">Tarif affiché</dt><dd>{priceEUR(data.price)}</dd></div>
     {data.availability === "unknown" && <div><dt className="font-medium">Disponibilité</dt><dd>Disponibilité à confirmer</dd></div>}

@@ -1,14 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ArrowUpRight, Bell, CalendarDays, MapPin } from "lucide-react";
-import { calendarHref, enrollmentHref, formatParis, type PublicSession } from "@shared/agenda";
+import { calendarHref, enrollmentHref, formatParis, parisLocal, type PublicSession } from "@shared/agenda";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "./forms";
 import { emitAudience } from "@/lib/audience";
 import { TRAINING_SESSION_DISPLAY_LIMIT } from "@shared/seo";
 
-export const availabilityLabels = { open: "Places disponibles", waitlist: "Complet · Liste d’attente", closed: "Inscriptions closes", cancelled: "Annulée" } as const;
+export const availabilityLabels = { open: "Places disponibles", waitlist: "Complet", closed: "Inscriptions closes", cancelled: "Annulée" } as const;
+/** Dates d'une session sans horaire (décision du 13/12/2026) : « lundi 4 janvier 2027 » ou « du … au … ». */
+export function sessionDates(session: Pick<PublicSession, "slots" | "firstDay" | "lastDay">) {
+  const days = session.firstDay ? [session.firstDay, session.lastDay ?? session.firstDay] : [session.slots[0]?.start, session.slots[session.slots.length - 1]?.start].map(d => d && parisLocal(d).slice(0, 10));
+  const f = (d: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
+  if (!days[0]) return "Dates à annoncer";
+  return days[0] === days[1] ? f(days[0]!) : `Du ${f(days[0]!)} au ${f(days[1]!)}`;
+}
 export function SessionCard({ session }: { session: PublicSession }) {
   const open = session.availability === "open";
   return <li className="space-y-3 rounded-lg border bg-card p-4">
@@ -17,14 +24,12 @@ export function SessionCard({ session }: { session: PublicSession }) {
       <Badge variant={open ? "secondary" : "outline"}>{open ? `${session.seats} place${session.seats > 1 ? "s" : ""}` : availabilityLabels[session.availability]}</Badge>
     </div>
     <p className="flex items-start gap-2 text-sm text-muted-foreground"><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{session.location}{session.trainer && ` · ${session.trainer}`}</p>
-    <ul className="space-y-1">
-      {session.slots.map(slot => <li key={slot.start} className="flex items-start gap-2 text-sm"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />{formatParis(slot.start)} → {formatParis(slot.end)}</li>)}
-    </ul>
+    <p className="flex items-start gap-2 text-sm"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />{sessionDates(session)}{session.days && session.days > 1 ? ` · ${session.days} jours` : ""}</p>
     {session.variant && <p className="text-sm">Variante : {session.variant}</p>}
     {session.deadline && session.availability !== "cancelled" && <p className="text-sm text-muted-foreground">Clôture : {formatParis(session.deadline)}</p>}
-    {(open || session.availability === "waitlist") && <Button size="sm" asChild><Link href={enrollmentHref(session.trainingId, session.id)} onClick={() => emitAudience("select_session", {
+    {open && <Button size="sm" asChild><Link href={enrollmentHref(session.trainingId, session.id)} onClick={() => emitAudience("select_session", {
       trainingId: session.trainingId, sessionId: session.id, placement: window.location.pathname === "/calendrier" ? "calendar" : "next_sessions",
-    })}>{open ? "Demander une inscription" : "Demander la liste d’attente"}</Link></Button>}
+    })}>Demander une inscription</Link></Button>}
   </li>;
 }
 export function UpcomingSessions({ trainingId, slug, variant }: { trainingId?: number; slug?: string; variant?: "home" }) {

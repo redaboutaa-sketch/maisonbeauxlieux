@@ -71,7 +71,7 @@ Valeurs effectivement configurées (préproduction, `proposedSpaceRules` dans `s
 |---|---|---|
 | `capacity` | 5 | toutes les personnes présentes (professionnel·le, formateur·rice, assistant·e·s, client·e·s ou apprenant·e·s) |
 | `before` / `after` | 15 / 15 min | préparation avant, nettoyage après |
-| `lead` | 120 min | heure du serveur, à chaque confirmation, proposition et déplacement |
+| `lead` | 60 min (décision du 13/12/2026 : réservation jusqu’à 1 h avant ; 120 min auparavant) | heure du serveur, à chaque confirmation, proposition et déplacement |
 | `openings` | lun.–sam. 09:00–20:00 | D1 |
 | `appointmentDays` | dimanche | D1 |
 | `startStep` | 15 min | débuts 09:15, 09:30… |

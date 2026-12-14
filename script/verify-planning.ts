@@ -562,10 +562,10 @@ try {
     if (ok2 && formula === "full_day") assert.equal(res.price, "80.00", "Journée : prix du catalogue");
     if (ok2 && formula === "hour") assert.equal(res.price, null, "Aucun prix horaire créé sans offre horaire publiée");
   }
-  // Délai de 2 heures (heure serveur) : un début dans 1 h est refusé.
-  const soonStart = new Date(Math.ceil((Date.now() + 60 * 60_000) / 900_000) * 900_000);
+  // Délai de 1 heure (heure serveur, décision du 13/12/2026) : un début dans 30 à 45 min est refusé.
+  const soonStart = new Date(Math.ceil((Date.now() + 30 * 60_000) / 900_000) * 900_000);
   const soonSlot = { start: parisLocal(soonStart).slice(0, 16), end: parisLocal(new Date(soonStart.getTime() + 3600_000)).slice(0, 16) };
-  assert.match((await quoteOf(ask(rp1.id, soonSlot), 409)).message, /délai minimum de réservation n’est pas respecté \(2 h/);
+  assert.match((await quoteOf(ask(rp1.id, soonSlot), 409)).message, /délai minimum de réservation n’est pas respecté \(1 h/);
   // Conflit dû aux seules marges : A 09:15–13:15 (demi-journée), B 13:30–14:30 refusé (30 min requises), 13:45 accepté.
   const rentWith = async (body: ReturnType<typeof ask>, email: string, first: string, last: string, clientLinked = false) => {
     await resetLimits();
