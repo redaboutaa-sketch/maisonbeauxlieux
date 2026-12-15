@@ -123,7 +123,8 @@ export const paymentJournal = pgTable("payment_journal", {
 export const paymentSettlements = pgTable("payment_settlements", {
   id: uuid("id").primaryKey(),
   threadId: uuid("thread_id").notNull().references(() => supportThreads.id),
-  kind: text("kind").$type<"manual" | "exempt" | "open">().notNull(),
+  /** verify : règlement déclaré « à vérifier » lors d'une régularisation rétroactive (aucun montant, aucune transaction). */
+  kind: text("kind").$type<"manual" | "exempt" | "open" | "verify">().notNull(),
   amountCents: integer("amount_cents"),
   /** Règlement hors ligne : especes · carte · cheque · virement · autre. */
   method: text("method"),

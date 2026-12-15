@@ -5,8 +5,12 @@ import { getActor, SupportError } from "../support/service";
 import { board, monthSummary, overview, requestList, fiche, search, reservations, sessionImpact, type RequestView } from "./board";
 import {
   attachSession, convertInput, convertQuestion, createTeamRequest, grantRole, moveDossier, moveInput, previewMove, resolveAlert,
-  revokeRole, takeThread, teamMembers, teamRequestInput, updateSetting, withdrawMove,
+  revokeRole, setRetroGrant, takeThread, teamMembers, teamRequestInput, updateSetting, withdrawMove,
 } from "./actions";
+import { regularize, retroInput, retroPreview } from "./retro";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { agendaEvents, users } from "@shared/schema";
+import { db } from "../db";
 import { cancelForfaitSlot, correctForfaitUse, forfaitLedger, recordPurchaseDate } from "./credit";
 import { packAdmin, setPackStatus } from "./packs";
 import { fixedDecisions, permissionsFor, readSettings, settingDefaults, settingLabels, type SettingKey } from "./permissions";
@@ -49,7 +53,8 @@ export function registerPlanningRoutes(app: Express) {
     return monthSummary(await team(req), q.month, q.space);
   }));
   app.get(`${base}/requests`, api(async req => {
-    const q = z.object({ view: z.enum(["todo", "waiting", "unassigned", "unread", "mine", "confirmed", "closed", "all"]).default("todo"),
+    const q = z.object({ view: z.enum(["todo", "waiting", "unassigned", "unread", "mine", "confirmed", "closed", "retro", "all"]).default("todo"),
+      when: z.enum(["upcoming", "past"]).optional(), sort: z.enum(["created", "slot"]).optional(),
       type: z.enum(["rental", "training", "interest", "question"]).optional(), q: z.string().trim().max(160).optional(),
       period: z.coerce.number().int().refine(v => [7, 30, 90, 365].includes(v)).optional(), page: z.coerce.number().int().min(0).max(5000).default(0) }).parse(req.query);
     return requestList(await team(req), { ...q, view: q.view as RequestView, q: q.q || undefined });
@@ -57,7 +62,11 @@ export function registerPlanningRoutes(app: Express) {
   app.post(`${base}/requests`, api(async req => createTeamRequest(await team(req), teamRequestInput.parse(req.body))));
   app.get(`${base}/fiche/:id`, api(async req => fiche(await team(req), uuid.parse(req.params.id))));
   app.get(`${base}/search`, api(async req => search(await team(req), z.string().trim().min(2).max(160).parse(req.query.q))));
-  app.get(`${base}/reservations`, api(async req => reservations(await team(req), z.enum(["upcoming", "past", "cancelled"]).default("upcoming").parse(req.query.filter))));
+  app.get(`${base}/reservations`, api(async req => reservations(await team(req), z.enum(["upcoming", "past", "cancelled", "completed", "unpaid"]).default("upcoming").parse(req.query.filter))));
+  // Gestion rétroactive (réglage de la direction, permission vérifiée côté serveur à chaque appel).
+  app.post(`${base}/dossiers/:id/retro/preview`, api(async req => retroPreview(await team(req), uuid.parse(req.params.id),
+    z.object({ spaceId: id.optional(), slot: z.object({ start: z.string().max(40), end: z.string().max(40) }).strict().optional() }).strict().parse(req.body))));
+  app.post(`${base}/dossiers/:id/retro`, api(async req => regularize(await team(req), uuid.parse(req.params.id), retroInput.parse(req.body))));
   app.get(`${base}/sessions/:id/impact`, api(async req => sessionImpact(await team(req), uuid.parse(req.params.id))));
   app.post(`${base}/threads/:id/take`, api(async req => takeThread(await team(req), uuid.parse(req.params.id))));
   app.post(`${base}/threads/:id/convert`, api(async req => convertQuestion(await team(req), uuid.parse(req.params.id), convertInput.parse(req.body))));
@@ -90,14 +99,21 @@ export function registerPlanningRoutes(app: Express) {
   app.get(`${base}/team`, api(async req => {
     const actor = await team(req);
     const settings = await readSettings();
+    const history = await db.select({ to: agendaEvents.to, reason: agendaEvents.reason, at: agendaEvents.at, data: agendaEvents.data, first: users.firstName, last: users.lastName })
+      .from(agendaEvents).leftJoin(users, eq(users.id, agendaEvents.actorId)).where(and(eq(agendaEvents.field, "setting"), sql`${agendaEvents.threadId} is null`)).orderBy(desc(agendaEvents.id)).limit(200);
     return { members: await teamMembers(actor), settings: Object.entries(settingLabels).map(([key, label]) => {
       const row = settings.rows.find(r => r.key === key);
-      return { key, label, enabled: row?.enabled ?? settingDefaults[key as SettingKey], reason: row?.reason ?? (row ? null : key === "rules_derogation" || key === "pack_online_sales" || key === "confirmed_online_payment" || key === "training_online_payment" ? "Non validée : désactivée par défaut" : "Décision de la direction du 29/11/2026 (valeur par défaut)"), updatedAt: row?.updatedAt?.toISOString() ?? null };
+      return { key, label, enabled: row?.enabled ?? settingDefaults[key as SettingKey], reason: row?.reason ?? (row ? null : ["rules_derogation", "pack_online_sales", "confirmed_online_payment", "training_online_payment", "retro_management", "past_online_payment"].includes(key) ? "Non validée : désactivée par défaut" : "Décision de la direction du 29/11/2026 (valeur par défaut)"), updatedAt: row?.updatedAt?.toISOString() ?? null,
+        history: history.filter(h => (h.data as { key?: string } | null)?.key === key).slice(0, 5).map(h => ({ to: h.to, reason: h.reason, at: h.at.toISOString(), by: h.first ? `${h.first} ${h.last?.[0] ?? ""}.`.trim() : null })) };
     }), decisions: fixedDecisions };
   }));
   app.post(`${base}/team/roles`, api(async req => grantRole(await team(req), z.object({
     email: z.string().trim().email().max(254).transform(v => v.toLowerCase()), role: z.enum(["planning", "accueil"]), verified: z.literal(true) }).strict().parse(req.body))));
   app.post(`${base}/team/roles/:id/revoke`, api(async req => revokeRole(await team(req), id.parse(req.params.id))));
+  app.put(`${base}/team/retro-grants/:id`, api(async req => {
+    const body = z.object({ enabled: z.boolean(), reason: z.string().trim().min(4).max(400) }).strict().parse(req.body);
+    return setRetroGrant(await team(req), id.parse(req.params.id), body.enabled, body.reason);
+  }));
   app.put(`${base}/team/settings/:key`, api(async req => {
     const body = z.object({ enabled: z.boolean(), reason: z.string().trim().min(4).max(400) }).strict().parse(req.body);
     return updateSetting(await team(req), z.string().max(60).parse(req.params.key), body.enabled, body.reason);

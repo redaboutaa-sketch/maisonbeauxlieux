@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { planningSettings } from "@shared/schema";
 import { db } from "../db";
 import { SupportError, type Actor, type TeamRole, type Tx } from "../support/service";
@@ -21,12 +21,15 @@ export const settingKeys = {
   packSale60: "pack_sale_60h",
   packSale90: "pack_sale_90h",
   trainingOnlinePayment: "training_online_payment",
+  retroManagement: "retro_management",
+  pastOnlinePayment: "past_online_payment",
 } as const;
 /** Vente en ligne d'un pack donné (en plus du réglage général des packs) : ouverte par défaut, coupée pack par pack. */
 export const packSaleKey = (hours: number) => (({ 10: settingKeys.packSale10, 30: settingKeys.packSale30, 60: settingKeys.packSale60, 90: settingKeys.packSale90 }) as Record<number, SettingKey>)[hours];
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
 export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false,
-  training_online_payment: false, pack_sale_10h: true, pack_sale_30h: true, pack_sale_60h: true, pack_sale_90h: true };
+  training_online_payment: false, pack_sale_10h: true, pack_sale_30h: true, pack_sale_60h: true, pack_sale_90h: true,
+  retro_management: false, past_online_payment: false };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
   rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
@@ -36,6 +39,8 @@ export const settingLabels: Record<SettingKey, string> = {
   pack_sale_60h: "Pack 60 h (Expert) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
   pack_sale_90h: "Pack 90 h (Premium) · Vente en ligne de ce pack, si la vente des packs est ouverte (ouvert par défaut)",
   training_online_payment: "Paiement en ligne des formations confirmées (non validé, désactivé) · Après confirmation de l’inscription par l’équipe, le client peut régler le montant validé en ligne. Aucun paiement avant confirmation (pas de « sous réserve du paiement » pour les formations)",
+  retro_management: "Gestion rétroactive des réservations (non validée, désactivée) · Autorise les utilisateurs habilités à confirmer, créer et régulariser des réservations concernant des créneaux antérieurs. Chaque opération est motivée et tracée. Direction : habilitée dès l’activation ; responsable planning : sur permission nominative accordée par la direction ; jamais l’accueil",
+  past_online_payment: "Règlement en ligne d’une prestation passée (non validé, désactivé) · Le client peut régler en ligne, depuis son espace, une location passée confirmée et non réglée. Sans effet tant que le paiement en ligne des réservations confirmées est fermé ; jamais de paiement déclenché automatiquement",
   pack_online_sales: "Packs d’heures (non validée, désactivée) · Vente en ligne des packs avec paiement Stripe. À activer seulement quand la validité des packs est confirmée : la validité appliquée est celle de la grille si elle est confirmée, sinon la règle de 12 mois en vigueur",
 };
 /** Décisions arrêtées, affichées en lecture seule. */
@@ -49,6 +54,8 @@ export type Permissions = {
   confirm: "always" | "catalog" | "never"; propose: boolean; refuse: boolean;
   moveNow: boolean; proposeMove: boolean; cancelConfirmed: boolean; manualPrice: boolean; priceException: boolean;
   rules: boolean; assign: boolean; take: boolean; createRequest: boolean; retroactive: boolean; convert: boolean; attach: boolean;
+  /** Gestion rétroactive sans limite d'ancienneté : réglage de la direction activé, et direction ou responsable planning habilité nommément. */
+  retroManage: boolean;
   legacy: boolean; teamAccess: boolean; siteContent: boolean;
 };
 
@@ -56,11 +63,18 @@ export async function readSettings(store: typeof db | Tx = db) {
   const rows = await store.select().from(planningSettings).where(inArray(planningSettings.key, Object.values(settingKeys)));
   const enabled = (key: SettingKey) => rows.find(row => row.key === key)?.enabled ?? settingDefaults[key];
   return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), packOnlineSales: enabled(settingKeys.packOnlineSales),
-    confirmedOnlinePayment: enabled(settingKeys.confirmedOnlinePayment),
+    confirmedOnlinePayment: enabled(settingKeys.confirmedOnlinePayment), retroManagement: enabled(settingKeys.retroManagement), pastOnlinePayment: enabled(settingKeys.pastOnlinePayment),
     packSale: (hours: number) => { const key = packSaleKey(hours); return key ? enabled(key) : false; }, rows };
 }
 
-export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement: boolean }): Permissions {
+/** Permission nominative de gestion rétroactive (responsable planning), accordée par la direction : même table que les réglages, motif et auteur. */
+export const retroGrantKey = (userId: number) => `retro_grant:${userId}`;
+export async function retroGranted(userId: number, store: typeof db | Tx = db) {
+  const [row] = await store.select({ enabled: planningSettings.enabled }).from(planningSettings).where(and(eq(planningSettings.key, retroGrantKey(userId))));
+  return Boolean(row?.enabled);
+}
+
+export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement: boolean; retroManagement?: boolean; retroGranted?: boolean }): Permissions {
   const role: TeamRole = actor.role ?? (actor.mode === "admin" ? "direction" : "agent");
   const lead = role === "direction" || role === "planning";
   // « agent » : ancien périmètre conservé (fils attribués, décisions sur ces fils, pas de planning).
@@ -78,12 +92,16 @@ export function permissionsOf(actor: Actor, settings: { priceExceptionAgreement:
     manualPrice: lead || legacyAgent, priceException: lead && settings.priceExceptionAgreement,
     rules: lead, assign: lead, take: role === "accueil" || lead, createRequest: role !== "agent", retroactive: lead,
     convert: role !== "agent", attach: role !== "agent",
+    // Jamais l'accueil ni l'ancien périmètre « agent » : direction, ou responsable planning habilité nommément.
+    retroManage: Boolean(settings.retroManagement) && (role === "direction" || (role === "planning" && Boolean(settings.retroGranted))),
     legacy: role !== "agent", teamAccess: role === "direction", siteContent: role === "direction",
   };
 }
 
 export async function permissionsFor(actor: Actor, store: typeof db | Tx = db) {
-  return permissionsOf(actor, await readSettings(store));
+  const settings = await readSettings(store);
+  const role = actor.role ?? (actor.mode === "admin" ? "direction" : "agent");
+  return permissionsOf(actor, { ...settings, retroGranted: role === "planning" && settings.retroManagement ? await retroGranted(actor.id, store) : false });
 }
 
 export function require(allowed: boolean, message: string) {

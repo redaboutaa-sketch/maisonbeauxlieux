@@ -44,6 +44,12 @@ export async function confirmedPaymentSetting(store: Store = db, kind: "rental" 
   return { enabled: Boolean(row?.enabled), since: row?.enabled ? row.updatedAt : null };
 }
 
+/** Réglage « règlement en ligne d'une prestation passée » (désactivé par défaut, décision non validée). */
+export async function pastOnlinePayment(store: Store = db) {
+  const [row] = await store.select({ enabled: planningSettings.enabled }).from(planningSettings).where(eq(planningSettings.key, settingKeys.pastOnlinePayment));
+  return Boolean(row?.enabled);
+}
+
 export type SettlementSnapshot = Awaited<ReturnType<typeof settlementState>>;
 
 /**
@@ -80,13 +86,15 @@ export async function settlementState(store: Store, threadId: string, now = new 
   const remainingCents = Math.max(0, dueCents - paidOnlineCents - manualCents);
   const exempt = active.some(e => e.kind === "exempt");
   const opened = active.some(e => e.kind === "open");
+  // Régularisation rétroactive : règlement déclaré « à vérifier » par l'équipe (aucune preuve de paiement ni d'impayé).
+  const flagged = active.some(e => e.kind === "verify");
   const dueOrder = orders.find(o => o.payment === "due");
   const live = (o: Order | undefined) => Boolean(o && attempts.some(a => a.orderId === o.id && (a.status === "creating" || (a.status === "open" && a.expiresAt > now))));
   const lastSettlement = orders.find(o => o.kind === "settlement" && o.payment !== "due");
   const lastAttempt = attempts.filter(a => a.orderId === (dueOrder ?? lastSettlement)?.id).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
   const anomaly = orders.some(o => o.payment === "exception" || o.fulfillment === "exception" || (o.kind === "settlement" && o.exception));
   const historical = !orders.length && !manual.length && !opened && !exempt
-    && (!setting.since || !confirmation || confirmation.at < setting.since);
+    && (flagged || !setting.since || !confirmation || confirmation.at < setting.since);
   const rental = dossier?.kind === "rental" || (dossier?.kind === "training" && Boolean(session));
   const confirmed = dossier?.status === "confirmed" || dossier?.status === "completed";
 
@@ -109,12 +117,14 @@ export async function settlementState(store: Store, threadId: string, now = new 
   const ended = dossier?.kind === "training" ? Boolean(session && session.lastAt.getTime() <= now.getTime())
     : Boolean(dossier?.current && Date.parse(dossier.current.end) <= now.getTime());
   const retro = Boolean((dossier?.form as { retro?: unknown } | undefined)?.retro);
+  // Réglage distinct de la direction (désactivé par défaut) : règlement en ligne d'une location passée, confirmée et non réglée.
+  const pastOnline = dossier?.kind === "rental" && (retro || ended) ? await pastOnlinePayment(store) : false;
   const common = !setting.enabled ? "Le paiement en ligne des réservations confirmées n’est pas ouvert."
     : !config.enabled ? "Le paiement en ligne est momentanément indisponible. Contactez l’équipe."
-    : dossier?.status !== "confirmed" ? "Cette réservation n’est pas payable en ligne."
-    : retro ? "Réservation enregistrée après coup : règlement à voir avec l’équipe."
+    : dossier?.status !== "confirmed" && !(pastOnline && dossier?.status === "completed") ? "Cette réservation n’est pas payable en ligne."
+    : retro && !pastOnline ? "Réservation enregistrée après coup : règlement à voir avec l’équipe."
     : dossier?.kind === "training" && session?.status === "cancelled" ? "Cette session est annulée."
-    : ended ? (dossier?.kind === "training" ? "La formation est passée : le règlement se fait avec l’équipe." : "Le créneau est passé : le règlement se fait avec l’équipe.")
+    : ended && !pastOnline ? (dossier?.kind === "training" ? "La formation est passée : le règlement se fait avec l’équipe." : "Le créneau est passé : le règlement se fait avec l’équipe.")
     : !payableStates.includes(state) ? (state === "paid" ? "Cette réservation est déjà réglée." : state === "verify" ? "Le règlement de cette réservation est en cours de vérification par l’équipe."
       : state === "none" ? "Aucun paiement n’est demandé pour cette réservation." : "Le paiement en ligne n’est pas disponible pour cette réservation : l’équipe revient vers vous.")
     : remainingCents <= 0 ? "Aucun montant restant à régler."

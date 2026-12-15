@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
-  agendaDossiers, agendaEvents, creditUses, agendaOccupations, agendaSessions, planningAlerts, planningRoles, spaces, supportAgents, supportHistory, supportThreads, users,
+  agendaDossiers, agendaEvents, creditUses, agendaOccupations, agendaSessions, planningAlerts, planningRoles, planningSettings, spaces, supportAgents, supportHistory, supportThreads, users,
 } from "@shared/schema";
 import { agendaId, appointmentInput, formatParis, formulas, keys, money, parisLocal, scheduleGapLabels, scheduleGaps, shortSpaceName, slotInput, type Schedule, type Slot } from "@shared/agenda";
 import { categoryKeys } from "@shared/support";
@@ -13,7 +13,7 @@ import { agreementInput, assessRental, checkVersion, raiseAlert, recordDecision,
 import { adjustForfaitUse } from "./credit";
 import { forfaitBalance } from "./balance";
 import { notifyAgendaClient, priceTraining, snapshot } from "../agenda/sessions";
-import { permissionsFor, require as allow, saveSetting, isSettingKey } from "./permissions";
+import { permissionsFor, require as allow, saveSetting, isSettingKey, readSettings, retroGrantKey, settingDefaults, type SettingKey } from "./permissions";
 import { afterDossierChange } from "../payment/settlement";
 
 const time = (iso: string) => formatParis(iso, "time");
@@ -328,9 +328,10 @@ export async function createTeamRequest(actor: Actor, input: z.infer<typeof team
       const slot = validSlot(input.slot);
       // Saisie rétroactive : réservation déjà réalisée (suivi), direction ou responsable planning, motif obligatoire, aucun e-mail au client.
       const retro = input.retroReason ? { retro: 1 } : null; // motif conservé dans l'événement interne seulement
-      if (retro && !perms.retroactive) throw new SupportError(403, "La saisie rétroactive relève du responsable planning ou de la direction.");
+      if (retro && !perms.retroactive && !perms.retroManage) throw new SupportError(403, "La saisie rétroactive relève du responsable planning ou de la direction.");
       await lockRooms(tx, [input.spaceId]);
-      const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests }, slot, false, undefined, { retro: Boolean(retro) });
+      // Gestion rétroactive habilitée : aucune limite d'ancienneté ; sinon, saisie rétroactive limitée (RETRO_DAYS).
+      const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests }, slot, false, undefined, { retro: retro ? (perms.retroManage ? "any" : true) : false });
       const { thread } = await createSupportThread(tx, { key: input.key, fingerprint, kind: "space_request", category: "location", subject: `Demande de location · ${quote.title}`,
         name, email: input.email, phone: input.phone || null, message, context: { spaceId: input.spaceId, label: quote.title }, enteredBy: actor.id, silent: Boolean(retro) });
       await tx.insert(agendaDossiers).values({ threadId: thread.id, kind: "rental", spaceId: input.spaceId, current: slot, snapshot: snapshot(quote),
@@ -373,7 +374,9 @@ export async function teamMembers(actor: Actor) {
   const agents = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email, teamRole: planningRoles.role })
     .from(supportAgents).innerJoin(users, eq(users.id, supportAgents.userId)).leftJoin(planningRoles, and(eq(planningRoles.userId, users.id), isNull(planningRoles.revokedAt)))
     .where(isNull(supportAgents.revokedAt));
-  return [...rows.map(r => ({ ...r, effective: "direction" })), ...agents.map(a => ({ ...a, role: "client", effective: a.teamRole ?? "agent" }))];
+  const all = await db.select({ key: planningSettings.key, enabled: planningSettings.enabled, reason: planningSettings.reason, updatedAt: planningSettings.updatedAt }).from(planningSettings);
+  const grantOf = (id: number) => { const g = all.find(r => r.key === retroGrantKey(id)); return g ? { enabled: g.enabled, reason: g.reason, updatedAt: g.updatedAt.toISOString() } : null; };
+  return [...rows.map(r => ({ ...r, effective: "direction", retroGrant: null })), ...agents.map(a => ({ ...a, role: "client", effective: a.teamRole ?? "agent", retroGrant: a.teamRole === "planning" ? grantOf(a.id) : null }))];
 }
 
 export async function grantRole(actor: Actor, input: { email: string; role: "planning" | "accueil"; verified: true }) {
@@ -386,6 +389,9 @@ export async function grantRole(actor: Actor, input: { email: string; role: "pla
       .onConflictDoUpdate({ target: supportAgents.userId, set: { grantedBy: actor.id, grantedAt: new Date(), revokedAt: null } });
     await tx.insert(planningRoles).values({ userId: user.id, role: input.role, grantedBy: actor.id })
       .onConflictDoUpdate({ target: planningRoles.userId, set: { role: input.role, grantedBy: actor.id, grantedAt: new Date(), revokedAt: null } });
+    // Passage à l'accueil : la permission de gestion rétroactive tombe (jamais conservée hors du rôle de responsable planning).
+    if (input.role !== "planning") await tx.update(planningSettings).set({ enabled: false, reason: "Rôle changé : permission retirée", updatedBy: actor.id, updatedAt: new Date() })
+      .where(and(eq(planningSettings.key, retroGrantKey(user.id)), eq(planningSettings.enabled, true)));
     return { ok: true, userId: user.id };
   });
 }
@@ -394,6 +400,8 @@ export async function revokeRole(actor: Actor, userId: number) {
   const perms = await permissionsFor(actor);
   allow(perms.teamAccess, "Réservé à la direction.");
   await db.update(planningRoles).set({ revokedAt: new Date() }).where(and(eq(planningRoles.userId, userId), isNull(planningRoles.revokedAt)));
+  await db.update(planningSettings).set({ enabled: false, reason: "Rôle retiré : permission retirée", updatedBy: actor.id, updatedAt: new Date() })
+    .where(and(eq(planningSettings.key, retroGrantKey(userId)), eq(planningSettings.enabled, true)));
   return { ok: true };
 }
 
@@ -401,7 +409,24 @@ export async function updateSetting(actor: Actor, key: string, enabled: boolean,
   const perms = await permissionsFor(actor);
   allow(perms.teamAccess, "Réservé à la direction.");
   if (!isSettingKey(key)) throw new SupportError(404, "Réglage inconnu.");
+  const previous = (await readSettings()).rows.find(r => r.key === key)?.enabled ?? settingDefaults[key as SettingKey];
   await saveSetting(key, enabled, reason, actor.id);
+  // Historique des décisions : chaque changement (auteur, date réelle, motif) reste lisible, même après un nouveau changement.
+  await db.insert(agendaEvents).values({ actorId: actor.id, field: "setting", from: previous ? "enabled" : "disabled", to: enabled ? "enabled" : "disabled", reason, data: { key } });
+  return { ok: true };
+}
+
+/**
+ * Permission nominative « gestion rétroactive » accordée par la direction à un responsable planning (jamais à l'accueil).
+ * Stockée comme un réglage (motif, auteur, date) et tracée ; sans effet tant que la décision de la direction est désactivée.
+ */
+export async function setRetroGrant(actor: Actor, userId: number, enabled: boolean, reason: string) {
+  const perms = await permissionsFor(actor);
+  allow(perms.teamAccess, "Réservé à la direction.");
+  const [member] = await db.select({ role: planningRoles.role }).from(planningRoles).where(and(eq(planningRoles.userId, userId), isNull(planningRoles.revokedAt)));
+  if (enabled && member?.role !== "planning") throw new SupportError(409, "Cette permission s’accorde seulement à un responsable planning (jamais à l’accueil).");
+  await saveSetting(retroGrantKey(userId) as SettingKey, enabled, reason, actor.id);
+  await db.insert(agendaEvents).values({ actorId: actor.id, field: "setting", to: enabled ? "enabled" : "disabled", reason, data: { key: "retro_grant", userId } });
   return { ok: true };
 }
 

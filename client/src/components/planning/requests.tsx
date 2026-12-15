@@ -10,7 +10,9 @@ import { RequestItem } from "./home";
 import { Sheet, type SheetTarget } from "./sheet";
 
 const views = [["todo", "À traiter"], ["waiting", "En attente du client"], ["unassigned", "Non attribuées"], ["unread", "Messages non lus"], ["mine", "Mes demandes"],
-  ["confirmed", "Confirmées"], ["closed", "Clôturées"], ["all", "Toutes"]] as const;
+  ["confirmed", "Confirmées"], ["closed", "Clôturées"], ["retro", "Anciennes à régulariser"], ["all", "Toutes"]] as const;
+const whens = [["", "Toutes les périodes"], ["upcoming", "Créneaux à venir"], ["past", "Créneaux passés"]] as const;
+const sorts = [["", "Par défaut"], ["slot", "Date de prestation"], ["created", "Date de demande"]] as const;
 const types = [["", "Tous types"], ["rental", "Locations"], ["training", "Inscriptions"], ["interest", "Demandes de dates"], ["question", "Questions sans date"]] as const;
 const periods = [["", "Toute période"], ["7", "7 derniers jours"], ["30", "30 derniers jours"], ["90", "90 derniers jours"], ["365", "12 derniers mois"]] as const;
 type Search = { threads: RequestRow[]; legacyMessages: { id: number; name: string; subject: string | null; createdAt: string; excerpt: string; provenance: string }[];
@@ -23,8 +25,10 @@ export function RequestsView({ rooms }: { rooms: { id: number; name: string }[] 
   const q = url.get("q") || "";
   const period = url.get("periode") || "";
   const page = Number(url.get("page") || 0);
+  const when = url.get("creneau") || "";
+  const sort = url.get("tri") || "";
   const [draft, setDraft] = useState(q);
-  const params = new URLSearchParams({ view, page: String(page), ...(type && { type }), ...(q && { q }), ...(period && { period }) });
+  const params = new URLSearchParams({ view, page: String(page), ...(type && { type }), ...(q && { q }), ...(period && { period }), ...(when && { when }), ...(sort && { sort }) });
   const list = useQuery<{ rows: RequestRow[]; more: boolean }>({ queryKey: [`${T}/requests?${params}`], staleTime: 0, refetchInterval: 30_000 });
   const legacy = useQuery<Search>({ queryKey: [`${T}/search?q=${encodeURIComponent(q)}`], enabled: q.length >= 2, staleTime: 0 });
   const overview = useQuery<Overview>({ queryKey: [`${T}/overview`], staleTime: 30_000 });
@@ -44,14 +48,16 @@ export function RequestsView({ rooms }: { rooms: { id: number; name: string }[] 
       <div><h1 className="pl-h1">Demandes</h1><p className="text-sm text-[color:var(--pl-muted)]">Locations, inscriptions, demandes de dates et questions sans date, avec leur conversation.</p></div>
       {overview.data?.permissions.createRequest && <button type="button" className="pl-btn pl-btn-primary" aria-pressed={creating} onClick={() => setCreating(!creating)}>Nouvelle demande (téléphone, accueil)</button>}
     </div>
-    {creating && <section className="pl-card p-4"><NewRequest rooms={rooms} retro={Boolean(overview.data?.permissions.retroactive)} done={(_m, id) => { setCreating(false); url.set({ fiche: `t:${id}` }); }} /></section>}
+    {creating && <section className="pl-card p-4"><NewRequest rooms={rooms} retro={Boolean(overview.data?.permissions.retroactive || overview.data?.permissions.retroManage)} unlimited={Boolean(overview.data?.permissions.retroManage)} done={(_m, id) => { setCreating(false); url.set({ fiche: `t:${id}` }); }} /></section>}
     <div className="flex flex-wrap gap-1" role="group" aria-label="Files de travail">
       {views.filter(([k]) => k !== "unassigned" || overview.data?.permissions.allThreads !== false).map(([k, v]) =>
-        <button key={k} type="button" className="pl-btn" aria-pressed={view === k} onClick={() => url.set({ filtre: k, page: null })}>{v}</button>)}
+        <button key={k} type="button" className="pl-btn" aria-pressed={view === k} onClick={() => url.set({ filtre: k, page: null })} data-testid={`view-${k}`}>{v}{k === "retro" && overview.data?.kpis.retroPending ? ` (${overview.data.kpis.retroPending.count})` : ""}</button>)}
     </div>
     <form className="pl-toolbar" onSubmit={e => { e.preventDefault(); url.set({ q: draft.trim() || null, page: null }); }}>
       <label className="pl-field"><span>Type</span><select value={type} onChange={e => url.set({ type: e.target.value || null, page: null })}>{types.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label className="pl-field"><span>Période</span><select value={period} onChange={e => url.set({ periode: e.target.value || null, page: null })}>{periods.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="pl-field"><span>Créneau</span><select value={when} onChange={e => url.set({ creneau: e.target.value || null, page: null })} data-testid="filter-when">{whens.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="pl-field"><span>Trier par</span><select value={sort} onChange={e => url.set({ tri: e.target.value || null, page: null })}>{sorts.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="pl-field"><span>Demandes reçues</span><select value={period} onChange={e => url.set({ periode: e.target.value || null, page: null })}>{periods.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label className="pl-field"><span>Rechercher (nom, e-mail, référence)</span><input type="search" value={draft} maxLength={160} onChange={e => setDraft(e.target.value)} /></label>
       <button type="submit" className="pl-btn">Rechercher</button>
     </form>
@@ -78,7 +84,7 @@ export function RequestsView({ rooms }: { rooms: { id: number; name: string }[] 
   </div>;
 }
 
-export function NewRequest({ rooms, done, retro = false }: { rooms: { id: number; name: string }[]; done: (message: string, threadId: string) => void; retro?: boolean }) {
+export function NewRequest({ rooms, done, retro = false, unlimited = false }: { rooms: { id: number; name: string }[]; done: (message: string, threadId: string) => void; retro?: boolean; unlimited?: boolean }) {
   const key = useRef(newKey());
   const trainings = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
   const [form, setForm] = useState({ kind: "rental", channel: "phone", firstName: "", lastName: "", email: "", phone: "", note: "",
@@ -116,10 +122,10 @@ export function NewRequest({ rooms, done, retro = false }: { rooms: { id: number
       </>}
       {retro && form.kind === "rental" && <label htmlFor="n-past" className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">
         <input id="n-past" type="checkbox" checked={form.past} onChange={e => set({ past: e.target.checked })} data-testid="new-request-past" />
-        Réservation déjà réalisée (saisie rétroactive, {RETRO_DAYS} derniers jours)</label>}
+        Réservation déjà réalisée (saisie rétroactive{unlimited ? ", sans limite d’ancienneté" : `, ${RETRO_DAYS} derniers jours`})</label>}
       {past && <div className="sm:col-span-2 lg:col-span-3">
         {field("n-retro-reason", "Motif de la saisie rétroactive * (interne)", <input id="n-retro-reason" required minLength={4} maxLength={400} value={form.retroReason} onChange={e => set({ retroReason: e.target.value })} />)}
-        <p className="mt-1 text-xs text-[color:var(--pl-muted)]">Suivi interne : aucun e-mail n’est envoyé au client pour cette réservation, ni à sa confirmation ni ensuite. Elle reste visible dans son espace Mon compte. Un forfait peut être débité à la confirmation.</p>
+        <p className="mt-1 text-xs text-[color:var(--pl-muted)]">Suivi interne : aucun e-mail n’est envoyé au client pour cette réservation, ni à sa confirmation ni ensuite. Elle reste visible dans son espace Mon compte. Un forfait peut être débité à la confirmation.{unlimited ? " Ouvrez ensuite la fiche et choisissez « Régulariser » pour confirmer, déclarer le règlement ou le forfait." : ""}</p>
       </div>}
       {form.kind === "interest" && <>
         {field("n-training", "Formation *", <select id="n-training" required value={form.trainingId} onChange={e => set({ trainingId: e.target.value, variant: "" })}><option value="">Choisir</option>{(trainings.data ?? []).filter(t => t.isActive).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select>)}

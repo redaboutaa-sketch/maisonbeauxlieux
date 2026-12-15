@@ -7,7 +7,7 @@ export type Role = "direction" | "planning" | "accueil" | "agent";
 export type Permissions = {
   role: Role; board: boolean; fullNames: boolean; amounts: boolean; allThreads: boolean;
   confirm: "always" | "catalog" | "never"; propose: boolean; refuse: boolean; moveNow: boolean; proposeMove: boolean; cancelConfirmed: boolean;
-  manualPrice: boolean; priceException: boolean; rules: boolean; assign: boolean; take: boolean; createRequest: boolean; retroactive?: boolean; convert: boolean; attach: boolean;
+  manualPrice: boolean; priceException: boolean; rules: boolean; assign: boolean; take: boolean; createRequest: boolean; retroactive?: boolean; retroManage?: boolean; convert: boolean; attach: boolean;
   legacy: boolean; teamAccess: boolean; siteContent: boolean;
 };
 export const roleLabels: Record<Role, string> = { direction: "Direction", planning: "Responsable planning", accueil: "Équipe accueil", agent: "Membre (attributions)" };
@@ -36,6 +36,7 @@ export type Overview = {
   now: string; today: string; permissions: Permissions;
   kpis: { arrivalsToday: { count: number; byRoom: { spaceId: number; name: string; count: number }[] }; toProcess: { count: number; oldest: string | null };
     waitingClient: { count: number; oldest: string | null };
+    retroPending?: { count: number; oldest: string | null };
     nextTraining: null | { sessionId: string; title: string; start: string; room: string | null; location: string; seats: number; capacity: number } };
   todo: RequestRow[]; waiting: RequestRow[]; arrivals: Entry[]; next: Entry[];
   conflicts: { room: string; spaceId: number; a: ConflictSide; b: ConflictSide }[];
@@ -54,7 +55,9 @@ export type Fiche = {
     proposalQuote: null | { price: string | null; title: string }; current: Slot | null; proposal: (Slot & { spaceId?: number }) | null; spaceId: number | null;
     form: Record<string, string | number | null>; funding: string | null; fundingStatus: string | null; validatedPrice: string | null; validatedReason: string | null;
     trainingId: number | null; sessionId: string | null; session: null | { id: string; slots: Slot[]; location: string; status: string; capacity: number; title: string };
-    version: string; events: FicheEvent[]; amountsHidden?: boolean;
+    version: string; events: FicheEvent[]; amountsHidden?: boolean; completedAt?: string | null;
+    /** Créneau antérieur à la date actuelle : régularisation proposée aux personnes habilitées (contrôle serveur à chaque opération). */
+    retro?: null | { past: boolean; enabled: boolean; allowed: boolean; ended: boolean; actions: ("confirm" | "move" | "complete" | "forfait" | "cancel" | "close")[]; reason: string | null; canOverrideConflict: boolean };
     proposalDeadlines?: { issuedAt: string; remindAt: string; expiresAt: string } | null;
     /** Règles appliquées au créneau demandé (demande à traiter) : la confirmation exige des règles complètes. */
     rules?: { state: "checked" | "incomplete" | "appointment" | "outside" | "lead" | "step" | "past" | "unknown"; gaps: string[]; derogation: boolean } | null;
