@@ -92,7 +92,7 @@ Le motif apparaît aussi comme « motif interne » dans l’historique de la fic
 - **Demandes** :
   - file « Anciennes à régulariser » ;
   - filtre « Créneau » : toutes les périodes, à venir, passés ;
-  - tri par date de prestation ou par date de demande.
+  - tri : par défaut (« À traiter » : plus récentes d’abord ; « Anciennes à régulariser » : plus anciennes d’abord), demandes les plus récentes, les plus anciennes, ou date de prestation.
 - **Réservations** :
   - confirmées à venir, passées, prestations réalisées ;
   - **passées non réglées** (direction et planning, d’après l’état de règlement réel) ;
