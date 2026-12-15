@@ -1,4 +1,6 @@
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import type { Space, Training } from "@shared/schema";
 import { enrollmentHref, rentalHref } from "@shared/agenda";
 import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { ReviewExcerpt } from "@/components/reviews/public-reviews";
@@ -25,6 +27,38 @@ import {
 const sectionTitle = "font-serif text-3xl font-semibold leading-tight text-[#362820] sm:text-4xl";
 const eyebrow = "font-sans text-[11px] font-semibold uppercase tracking-[.2em] text-[#875442]";
 const paragraph = "text-[15px] leading-relaxed text-[#67564e] sm:text-base sm:leading-relaxed";
+
+// Liens HTML vers chaque fiche active (noms issus de la base) : l'accueil était la seule page sans lien vers les fiches.
+function CatalogLinks() {
+  const { data: spaces } = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
+  const { data: trainings } = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
+  if (!spaces?.length && !trainings?.length) return null;
+  const linkClass = "text-[#744937] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#875442]";
+  return (
+    <section className="bg-[#fffcf8] py-12 sm:py-16" aria-label="Espaces et formations" data-testid="section-catalog-links">
+      <div className="mx-auto grid max-w-5xl gap-8 px-5 sm:px-6 md:grid-cols-2">
+        {!!spaces?.length && (
+          <div>
+            <h2 className="font-serif text-2xl font-semibold text-[#362820]">Espaces à louer à Vendeville</h2>
+            <ul className="mt-4 space-y-2 text-[15px]">
+              {spaces.map(s => <li key={s.id}><Link href={`/espaces/${s.slug}`} className={linkClass}>{s.name}</Link></li>)}
+            </ul>
+            <p className="mt-4 text-sm"><Link href="/espaces" className={linkClass}>Tous les espaces et cabines</Link></p>
+          </div>
+        )}
+        {!!trainings?.length && (
+          <div>
+            <h2 className="font-serif text-2xl font-semibold text-[#362820]">Formations beauté</h2>
+            <ul className="mt-4 space-y-2 text-[15px]">
+              {trainings.map(t => <li key={t.id}><Link href={`/formations/${t.slug}`} className={linkClass}>{t.title}</Link></li>)}
+            </ul>
+            <p className="mt-4 text-sm"><Link href="/formations" className={linkClass}>Toutes les formations</Link></p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
   const { c, img } = useSiteContent();
@@ -183,6 +217,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <CatalogLinks />
 
       <section className="relative isolate overflow-hidden bg-[#3e2d25]" data-testid="section-image-formations">
         <div className="absolute inset-0 -z-10">
