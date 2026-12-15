@@ -1,4 +1,6 @@
 // Paiement en ligne (Stripe Checkout hébergé, paiement ponctuel) des locations acceptées et des packs d'heures.
+import { type TaxBreakdown } from "@shared/vat";
+const toCentsSafe = (v: string) => { try { return Number(toCents(v)); } catch { return null; } };
 // Principes : le serveur calcule le montant ; une option temporaire protège le créneau (même contrôle de chevauchement que
 // les réservations) ; la réalisation (réservation confirmée, pack attribué) n'a lieu qu'une fois, après un paiement vérifié
 // auprès de Stripe, depuis le webhook, le retour client ou la réconciliation — jamais sur un simple clic ou une URL de retour.
@@ -86,7 +88,7 @@ const packExpiry = (rule: PackRule, purchasedOn: string) => rule.kind === "month
  * Acceptation « sous réserve du paiement » : le créneau a été revérifié (assessRental, verrou de la salle) par l'appelant.
  * Crée l'occupation exclusive (même table et même contrôle que les réservations confirmées) et la commande à payer.
  */
-export async function holdRental(tx: Tx, input: { threadId: string; clientId: number | null; spaceId: number; slot: Slot; price: string; label: string; formula: string | null; actorId: number; now?: Date }) {
+export async function holdRental(tx: Tx, input: { threadId: string; clientId: number | null; spaceId: number; slot: Slot; price: string; label: string; formula: string | null; actorId: number; now?: Date; tax?: TaxBreakdown }) {
   const config = paymentConfig();
   if (!config.enabled) throw new SupportError(409, "Le paiement en ligne n’est pas ouvert : confirmez avec un règlement auprès de l’équipe.");
   if (!input.clientId) throw new SupportError(409, "Le demandeur n’a pas de compte client rattaché : il ne peut pas payer en ligne. Confirmez avec un règlement auprès de l’équipe ou invitez-le à rattacher sa demande.");
@@ -108,7 +110,9 @@ export async function holdRental(tx: Tx, input: { threadId: string; clientId: nu
   const [order] = await tx.insert(paymentOrders).values({
     id, reference: reference(), kind: "rental", userId: input.clientId, threadId: input.threadId, spaceId: input.spaceId, amountCents: cents, currency: "eur",
     label: input.label, tarifVersion: tarif.version, tarifFingerprint: tarif.fingerprint, livemode: config.livemode, occupationId, holdUntil, createdBy: input.actorId,
-    terms: { slot: input.slot, formula: input.formula, price: input.price, taxes: "TTC", acceptedBy: "équipe", conditions: "Réservation confirmée à réception du paiement." },
+    // Montant encaissé = price (TTC). Tarif horaire HT : décomposition du devis conservée telle quelle (aucun recalcul, jamais de TVA ajoutée ici).
+    terms: { slot: input.slot, formula: input.formula, price: input.price, taxes: "TTC", ...(input.tax && toCentsSafe(input.price) === input.tax.ttcCents && { tax: input.tax }),
+      acceptedBy: "équipe", conditions: "Réservation confirmée à réception du paiement." },
   }).returning();
   await journal(tx, id, "option_creee", "equipe", { holdUntil: holdUntil.toISOString(), amountCents: cents }, { actorId: input.actorId });
   return order;

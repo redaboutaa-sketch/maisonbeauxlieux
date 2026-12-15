@@ -79,6 +79,9 @@ elif [[ "${1:-}" == "--packs" ]]; then
 elif [[ "${1:-}" == "--retro" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-retro.ts "$@"
+elif [[ "${1:-}" == "--vat" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-vat.ts "$@"
 elif [[ "${1:-}" == "--settlement" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-settlement.ts "$@"

@@ -94,7 +94,7 @@ export async function previewMove(actor: Actor, threadId: string, input: z.infer
   const { d, t } = await moveContext(db, actor, threadId);
   const slot = validSlot(input.slot);
   const { room, policy } = await roomConfiguration(db, input.spaceId);
-  const fields = { spaceId: input.spaceId, slot, formula: d.form.formula as keyof typeof formulas, guests: Number(d.form.guests), offer: d.form.offer === "lancement" ? "lancement" as const : undefined };
+  const fields = { spaceId: input.spaceId, slot, formula: d.form.formula as keyof typeof formulas, guests: Number(d.form.guests), offer: d.form.offer === "lancement" ? "lancement" as const : undefined, ...(typeof d.form.seats === "number" && { seats: d.form.seats }) };
   const conflicts = await findConflicts(db, input.spaceId, slot, policy, { threadId });
   let quote: Awaited<ReturnType<typeof assessRental>> | null = null;
   let blocker: string | null = null;

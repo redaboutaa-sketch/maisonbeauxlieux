@@ -9,7 +9,7 @@ import type { Space } from "@shared/schema";
 import { spaceImage, spaceImageAlt } from "@shared/seo";
 import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
-import { fromPrice } from "@shared/tarif";
+import { fromPrice, priceLabels } from "@shared/tarif";
 import { euros, useTarifs } from "@/lib/tarifs";
 
 
@@ -20,6 +20,8 @@ function SpaceCard({ space }: { space: Space }) {
   const tarifs = useTarifs();
   const published = tarifs.data?.spaces.find(s => s.id === space.id);
   const from = published ? fromPrice(published.formats) : null;
+  // Libellés servis par la grille (régime HT/TTC, unité par poste) : aucune mention codée en dur.
+  const label = from ? priceLabels({ formula: from.unit === "heure" ? "hour" : from.unit === "demi-journée" ? "half_day" : "full_day", price: from.price, taxes: from.taxes, priceTtc: from.priceTtc }, Boolean(published?.seats)) : null;
 
   return (
     <div className="group" data-testid={`card-space-${space.id}`}>
@@ -46,10 +48,14 @@ function SpaceCard({ space }: { space: Space }) {
         <p className="mt-2 text-sm text-[#888] line-clamp-2 leading-relaxed">
           {space.description}
         </p>
-        {from && <div className="mt-4 flex items-baseline gap-1" data-testid={`text-space-from-${space.id}`}>
-          <span className="text-sm text-[#888]">À partir de</span>
-          <span className="text-2xl font-bold text-primary">{euros(from.price)}</span>
-          <span className="text-sm text-[#888]">{from.unit === "heure" ? "l’heure" : from.unit === "demi-journée" ? "la demi-journée" : "la journée"} TTC</span>
+        {from && label && <div className="mt-4" data-testid={`text-space-from-${space.id}`}>
+          <div className="flex flex-wrap items-baseline gap-1">
+            <span className="text-sm text-[#888]">À partir de</span>
+            <span className="text-2xl font-bold text-primary">{label.amount}</span>
+            <span className="text-sm text-[#888]">{label.unit}</span>
+          </div>
+          {label.ttcHint && <p className="text-xs text-[#888]">{label.ttcHint}</p>}
+          {published?.seats && from.unit === "heure" && <p className="text-xs text-[#888]" data-testid={`text-space-per-seat-${space.id}`}>Tarif d’un poste individuel, pas de la salle entière.</p>}
         </div>}
         <div className="mt-5 flex gap-3">
           <Link href={`/espaces/${space.slug}`}>

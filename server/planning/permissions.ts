@@ -23,13 +23,15 @@ export const settingKeys = {
   trainingOnlinePayment: "training_online_payment",
   retroManagement: "retro_management",
   pastOnlinePayment: "past_online_payment",
+  hourlyPricesHt: "hourly_prices_ht",
+  seatBooking: "seat_booking",
 } as const;
 /** Vente en ligne d'un pack donné (en plus du réglage général des packs) : ouverte par défaut, coupée pack par pack. */
 export const packSaleKey = (hours: number) => (({ 10: settingKeys.packSale10, 30: settingKeys.packSale30, 60: settingKeys.packSale60, 90: settingKeys.packSale90 }) as Record<number, SettingKey>)[hours];
 export type SettingKey = typeof settingKeys[keyof typeof settingKeys];
 export const settingDefaults: Record<SettingKey, boolean> = { price_exception_agreement: true, rules_derogation: false, pack_online_sales: false, confirmed_online_payment: false,
   training_online_payment: false, pack_sale_10h: true, pack_sale_30h: true, pack_sale_60h: true, pack_sale_90h: true,
-  retro_management: false, past_online_payment: false };
+  retro_management: false, past_online_payment: false, hourly_prices_ht: false, seat_booking: false };
 export const settingLabels: Record<SettingKey, string> = {
   price_exception_agreement: "D3 (validée) · Direction et responsable planning peuvent appliquer un montant différent du catalogue, avec motif interne et accord daté du client",
   rules_derogation: "Dérogation (non validée, désactivée) · Confirmer ou proposer sur simple motif un créneau hors des plages d’ouverture ou dans un espace aux règles incomplètes (direction et responsable planning)",
@@ -41,6 +43,8 @@ export const settingLabels: Record<SettingKey, string> = {
   training_online_payment: "Paiement en ligne des formations confirmées (non validé, désactivé) · Après confirmation de l’inscription par l’équipe, le client peut régler le montant validé en ligne. Aucun paiement avant confirmation (pas de « sous réserve du paiement » pour les formations)",
   retro_management: "Gestion rétroactive des réservations (non validée, désactivée) · Autorise les utilisateurs habilités à confirmer, créer et régulariser des réservations concernant des créneaux antérieurs. Chaque opération est motivée et tracée. Direction : habilitée dès l’activation ; responsable planning : sur permission nominative accordée par la direction ; jamais l’accueil",
   past_online_payment: "Règlement en ligne d’une prestation passée (non validé, désactivé) · Le client peut régler en ligne, depuis son espace, une location passée confirmée et non réglée. Sans effet tant que le paiement en ligne des réservations confirmées est fermé ; jamais de paiement déclenché automatiquement",
+  hourly_prices_ht: "Tarifs horaires HT (non validé, désactivé) · Les tarifs horaires des espaces sont des montants hors taxes : le site et l’application affichent « HT / heure », et chaque devis à l’heure ajoute une fois la TVA au taux confirmé ci-dessous (montant TTC réglé, y compris en ligne). Sans effet tant qu’aucun taux de TVA n’est confirmé. Demi-journées, journées, packs et formations restent TTC. Les demandes déjà reçues gardent leur montant ; tout écart à la confirmation exige l’accord daté du client (D3)",
+  seat_booking: "Réservation par poste (non validée, désactivée) · Dans les espaces à postes individuels dont le nombre réel de postes est renseigné et la réservation par poste ouverte (règles de l’espace), le client choisit le nombre de postes : montant = tarif × postes × durée, plusieurs locations simultanées dans la limite des postes, jamais de surréservation. Désactivée : une location privatise la salle",
   pack_online_sales: "Packs d’heures (non validée, désactivée) · Vente en ligne des packs avec paiement Stripe. À activer seulement quand la validité des packs est confirmée : la validité appliquée est celle de la grille si elle est confirmée, sinon la règle de 12 mois en vigueur",
 };
 /** Décisions arrêtées, affichées en lecture seule. */
@@ -64,6 +68,7 @@ export async function readSettings(store: typeof db | Tx = db) {
   const enabled = (key: SettingKey) => rows.find(row => row.key === key)?.enabled ?? settingDefaults[key];
   return { priceExceptionAgreement: enabled(settingKeys.priceExceptionAgreement), rulesDerogation: enabled(settingKeys.rulesDerogation), packOnlineSales: enabled(settingKeys.packOnlineSales),
     confirmedOnlinePayment: enabled(settingKeys.confirmedOnlinePayment), retroManagement: enabled(settingKeys.retroManagement), pastOnlinePayment: enabled(settingKeys.pastOnlinePayment),
+    hourlyPricesHt: enabled(settingKeys.hourlyPricesHt), seatBooking: enabled(settingKeys.seatBooking),
     packSale: (hours: number) => { const key = packSaleKey(hours); return key ? enabled(key) : false; }, rows };
 }
 

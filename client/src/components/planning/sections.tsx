@@ -51,7 +51,32 @@ export function Spaces({ catalog, overview }: { catalog?: ReactNode; overview?: 
 }
 
 type TeamData = { members: { id: number; firstName: string; lastName: string; email: string; effective: Role | "direction"; retroGrant?: { enabled: boolean; reason: string; updatedAt: string } | null }[];
-  settings: { key: string; label: string; enabled: boolean; reason: string | null; updatedAt: string | null; history?: { to: string | null; reason: string | null; at: string; by: string | null }[] }[]; decisions?: { key: string; label: string }[] };
+  settings: { key: string; label: string; enabled: boolean; reason: string | null; updatedAt: string | null; history?: { to: string | null; reason: string | null; at: string; by: string | null }[] }[]; decisions?: { key: string; label: string }[];
+  vat?: { rateBp: number | null; rates: { bp: number; label: string }[]; history: { to: string | null; reason: string | null; at: string; by: string | null }[] } };
+
+/** Taux de TVA applicable (direction) : jamais supposé ; motif et confirmation explicite ; historique. */
+function VatRate({ vat, htOn, refresh }: { vat: NonNullable<TeamData["vat"]>; htOn: boolean; refresh: () => void }) {
+  const [rate, setRate] = useState<string>(vat.rateBp == null ? "" : String(vat.rateBp));
+  const [reason, setReason] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const save = useMutation({ mutationFn: () => supportApi(`${T}/team/vat-rate`, "PUT", { rateBp: rate ? Number(rate) : null, reason, confirmed: true }),
+    onSuccess: () => { setReason(""); setConfirmed(false); refresh(); } });
+  const current = vat.rates.find(r => r.bp === vat.rateBp)?.label;
+  return <div className="space-y-1 rounded border p-2 text-sm" data-testid="vat-rate">
+    <p><strong>Taux de TVA applicable aux tarifs horaires HT</strong> · {current ? <span className="pl-chip" data-tone="ok">{current}</span> : <span className="pl-chip">Non confirmé</span>}
+      {htOn && !current && " · « Tarifs horaires HT » reste sans effet tant qu’aucun taux n’est confirmé."}</p>
+    <p className="text-xs">À confirmer d’après le régime fiscal de la société (expert-comptable). Aucun montant déjà accepté ou encaissé n’est modifié ; seuls les nouveaux devis à l’heure l’utilisent, si « Tarifs horaires HT » est activé.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="pl-field"><span>Taux</span><select value={rate} onChange={e => setRate(e.target.value)}><option value="">Non confirmé</option>{vat.rates.map(r => <option key={r.bp} value={r.bp}>{r.label}</option>)}</select></label>
+      <label className="pl-field"><span>Motif</span><input value={reason} onChange={e => setReason(e.target.value)} maxLength={400} /></label>
+      <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> Je confirme ce taux</label>
+      <button type="button" className="pl-btn" disabled={!confirmed || reason.trim().length < 4 || save.isPending || rate === (vat.rateBp == null ? "" : String(vat.rateBp))} onClick={() => save.mutate()}>Enregistrer</button>
+    </div>
+    {save.error && <p role="alert" className="pl-alert">{supportError(save.error)}</p>}
+    {vat.history.length > 0 && <details className="text-xs"><summary className="cursor-pointer">Historique ({vat.history.length})</summary><ul className="mt-1 space-y-1">
+      {vat.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} · {h.to}{h.by ? ` par ${h.by}` : ""}{h.reason ? ` · ${h.reason}` : ""}</li>)}</ul></details>}
+  </div>;
+}
 
 export function TeamAccess({ legacy }: { legacy?: ReactNode }) {
   const cache = useQueryClient();
@@ -102,6 +127,7 @@ export function TeamAccess({ legacy }: { legacy?: ReactNode }) {
           {s.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} · {h.to === "enabled" ? "activée" : "désactivée"}{h.by ? ` par ${h.by}` : ""}{h.reason ? ` · ${h.reason}` : ""}</li>)}</ul></details>}
       </div>)}
       {setting.error && <p role="alert" className="pl-alert">{supportError(setting.error)}</p>}
+      {data.data?.vat && <VatRate vat={data.data.vat} htOn={Boolean(data.data.settings.find(s => s.key === "hourly_prices_ht")?.enabled)} refresh={refresh} />}
     </section>
     {legacy && <details className="pl-card p-3"><summary className="cursor-pointer font-medium">Messagerie d’équipe complète (accès agents, journal des e-mails)</summary><div className="mt-3">{legacy}</div></details>}
   </div>;

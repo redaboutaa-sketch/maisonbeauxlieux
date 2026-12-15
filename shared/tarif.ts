@@ -1,4 +1,5 @@
 import type { Schedule } from "./agenda";
+import type { TaxConfig } from "./vat";
 
 /** Prix d'un espace dans une grille, en euros TTC, chaînes décimales exactes (2 décimales, type des colonnes de spaces). */
 export type GridSpacePrices = {
@@ -101,10 +102,20 @@ export function openingSummary(openings: Schedule["openings"], appointmentDays: 
 }
 
 /** Grille publique servie par /api/tarifs : mêmes formats et prix que le catalogue de l'application. */
-export type TarifFormat = { formula: "hour" | "half_day" | "full_day"; label: string; min: number; max: number; step: number | null; price: string | null };
+export type TarifFormat = {
+  formula: "hour" | "half_day" | "full_day"; label: string; min: number; max: number; step: number | null; price: string | null;
+  /** Régime du prix affiché : « HT » pour le tarif horaire seulement quand la direction l'a confirmé (avec un taux), sinon « TTC ». */
+  taxes: "HT" | "TTC";
+  /** Équivalent TTC d'un prix HT (calculé par le serveur) ; égal à price pour un prix TTC. */
+  priceTtc: string | null;
+};
+/** Postes individuels d'un espace partagé : tarif « par poste » ; réservation de plusieurs postes ouverte ou non. */
+export type SpaceSeats = { perSeat: true; count: number | null; booking: boolean };
 export type PublicTarifs = {
   version: string | null; effectiveFrom: string | null; fingerprint: string; currency: "EUR"; taxes: "TTC"; hours: string | null;
-  spaces: { id: number; slug: string; name: string; surface: number; formats: TarifFormat[]; packs: { hours: number; price: string }[] }[];
+  /** Régime de taxe en vigueur (source unique) : tarifs horaires HT seulement si confirmé par la direction avec un taux. */
+  tax: TaxConfig;
+  spaces: { id: number; slug: string; name: string; surface: number; formats: TarifFormat[]; packs: { hours: number; price: string }[]; seats: SpaceSeats | null }[];
 };
 /** « 4 h », « 7 h », « 1 h 30 ». */
 export const durationText = (minutes: number) => `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}` : ""}`;
@@ -112,9 +123,31 @@ export const durationText = (minutes: number) => `${Math.floor(minutes / 60)} h$
 export function fromPrice(formats: TarifFormat[]) {
   const priced = formats.filter(f => f.price != null).sort((a, b) => Number(a.price) - Number(b.price));
   const f = priced[0];
-  return f ? { price: f.price!, unit: f.formula === "hour" ? "heure" : f.formula === "half_day" ? "demi-journée" : "journée" } : null;
+  return f ? { price: f.price!, unit: f.formula === "hour" ? "heure" : f.formula === "half_day" ? "demi-journée" : "journée", taxes: f.taxes ?? "TTC", priceTtc: f.priceTtc ?? f.price! } : null;
 }
 
 /** Offre de lancement (packs avec heures offertes) : retirée du menu, de la page et du plan du site à la bascule de grille. */
 export const LAUNCH_OFFER_KEY = { section: "navigation", key: "offre_lancement" } as const;
 export const launchOfferHidden = (value?: string | null) => value === "masquee";
+
+const eurosText = (value: string) => `${Number(value).toLocaleString("fr-FR", { minimumFractionDigits: Number(value) % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
+/**
+ * Libellés d'un prix publié, calculés depuis la grille servie (jamais codés en dur) :
+ * - amount : « 20 € HT » ou « 20 € TTC » ;
+ * - unit : « / heure », « / heure / poste » (postes individuels), « / demi-journée », « / journée » ;
+ * - ttcHint : « soit 24 € TTC » pour un prix HT, sinon null.
+ */
+export function priceLabels(f: Pick<TarifFormat, "formula" | "price"> & { taxes?: "HT" | "TTC"; priceTtc?: string | null }, perSeat = false) {
+  const taxes = f.taxes ?? "TTC";
+  const unit = f.formula === "hour" ? (perSeat ? "/ heure / poste" : "/ heure") : f.formula === "half_day" ? "/ demi-journée" : "/ journée";
+  return {
+    amount: f.price == null ? null : `${eurosText(f.price)} ${taxes}`, unit,
+    ttcHint: f.price != null && taxes === "HT" && f.priceTtc ? `soit ${eurosText(f.priceTtc)} TTC` : null,
+  };
+}
+/** Mention générale sous une grille : régime réel de chaque formule. */
+export function taxNotice(tax: { hourlyHt: boolean; vatRateBp: number | null } | undefined) {
+  return tax?.hourlyHt && tax.vatRateBp != null
+    ? `Tarifs horaires hors taxes (TVA ${(tax.vatRateBp / 100).toLocaleString("fr-FR")} % en sus, montant TTC indiqué) ; demi-journées, journées et packs TTC`
+    : "Montants TTC";
+}

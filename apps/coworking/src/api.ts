@@ -36,11 +36,15 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   return data as T;
 }
 
-export type Format = { formula: "hour" | "half_day" | "full_day"; label: string; min: number; max: number; step: number | null; price: string | null };
+export type Format = { formula: "hour" | "half_day" | "full_day"; label: string; min: number; max: number; step: number | null; price: string | null;
+  /** Régime servi par le serveur : « HT » pour le tarif horaire seulement si la direction l'a confirmé ; priceTtc = équivalent TTC. */
+  taxes?: "HT" | "TTC"; priceTtc?: string | null };
 export type Space = {
   id: number; slug: string; name: string; description: string; surface: number; equipment: string[]; uses: string[]; image: string; imageAlt: string;
   formats: Format[]; forfaits: { hours: number; price: string }[]; rulesComplete: boolean; startStep: number | null; appointmentDays: number[];
   openings: { day: number; start: string; end: string }[]; margins: { before: number | null; after: number | null }; leadMinutes: number | null; capacity: number | null;
+  /** Postes individuels (tarif horaire « par poste ») ; booking : réservation de plusieurs postes ouverte. */
+  seats?: { perSeat: true; count: number | null; booking: boolean } | null;
 };
 export type Me = { id: number; firstName: string; lastName: string; email: string; hasPhone: boolean } | null;
 export type Forfait = {
@@ -58,7 +62,7 @@ export const endpoints = {
   catalog: () => api<Space[]>("/api/coworking/catalog"),
   availability: (q: { date: string; formula: string; minutes?: number; space?: number }) =>
     api<{ results: SpaceAvailability[]; checkedAt: string }>(`/api/coworking/availability?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))}`),
-  quote: (body: { spaceId: number; slot: { start: string; end: string }; formula: string; guests: number }) => api<AgendaQuote>("/api/agenda/rental/quote", "POST", body),
+  quote: (body: { spaceId: number; slot: { start: string; end: string }; formula: string; guests: number; seats?: number }) => api<AgendaQuote>("/api/agenda/rental/quote", "POST", body),
   reservations: () => api<{ rows: AppReservation[] }>("/api/coworking/reservations"),
   reservation: (id: string) => api<ReservationDetail>(`/api/coworking/reservations/${id}`),
   favorites: () => api<{ ids: number[] }>("/api/coworking/favorites"),

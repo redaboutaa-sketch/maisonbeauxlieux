@@ -903,10 +903,10 @@ export async function registerRoutes(
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "ID invalide" });
       const { name, description, surface, capacity, hourlyPrice, halfDayPrice, dayPrice, price10h, price30h, price60h, price90h, equipment, usageTypes } = req.body;
-      // Montants TTC exacts (euros, 2 décimales au plus) : jamais de valeur libre enregistrée dans le catalogue.
+      // Montants exacts (euros, 2 décimales au plus ; tarif horaire HT si la direction l'a confirmé, sinon TTC) : jamais de valeur libre.
       const prices = { hourlyPrice, halfDayPrice, dayPrice, price10h, price30h, price60h, price90h };
       const invalid = Object.entries(prices).filter(([, v]) => v != null && v !== "" && !/^\d{1,8}(?:[.,]\d{1,2})?$/.test(String(v).trim()));
-      if (invalid.length) return res.status(400).json({ message: "Montant invalide : indiquez un prix en euros TTC (ex. 39 ou 39,50)." });
+      if (invalid.length) return res.status(400).json({ message: "Montant invalide : indiquez un prix en euros (ex. 39 ou 39,50)." });
       const amount = (v: unknown) => String(v).trim().replace(",", ".");
       const updated = await storage.updateSpace(id, {
         name, description,

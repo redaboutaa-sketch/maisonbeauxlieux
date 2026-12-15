@@ -1,3 +1,4 @@
+import { taxConfig } from "./tax";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
@@ -215,6 +216,7 @@ export async function publicTarifs(): Promise<PublicTarifs> {
   return {
     ...version, currency: "EUR" as const, taxes: "TTC" as const,
     hours: summaries.length === 1 ? summaries[0] : null,
-    spaces: rooms.map(r => ({ id: r.id, slug: r.slug, name: r.name, surface: r.surface, formats: r.formats, packs: r.forfaits })),
+    tax: await taxConfig(),
+    spaces: rooms.map(r => ({ id: r.id, slug: r.slug, name: r.name, surface: r.surface, formats: r.formats, packs: r.forfaits, seats: r.seats })),
   };
 }

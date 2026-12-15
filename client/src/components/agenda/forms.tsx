@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { amountLines } from "@shared/vat";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { CheckCircle2 } from "lucide-react";
@@ -73,7 +74,8 @@ export function QuoteDisplay({ data }: { data: Omit<AgendaQuote, "fingerprint"> 
     <div><dt className="font-medium">Durée</dt><dd>{data.duration}</dd></div>
     <div><dt className="font-medium">{data.location ? "Dates" : "Dates (heure de Paris)"}</dt><dd>{data.dateSlots.length ? (data.location ? <DayList slots={data.dateSlots} /> : <SlotList slots={data.dateSlots} />) : "Prochaines dates à annoncer"}</dd></div>
     {data.location && <div><dt className="font-medium">Lieu</dt><dd>{data.location}</dd></div>}
-    <div><dt className="font-medium">Tarif affiché</dt><dd>{priceEUR(data.price)}</dd></div>
+    {amountLines(data)?.map(line => <div key={line.key} data-testid={`quote-${line.key}`}><dt className="font-medium">{line.label}</dt><dd>{line.value}</dd></div>)
+      ?? <div><dt className="font-medium">Tarif affiché</dt><dd>{priceEUR(data.price)}</dd></div>}
     {data.availability === "unknown" && <div><dt className="font-medium">Disponibilité</dt><dd>Disponibilité à confirmer</dd></div>}
     {data.availability === "waitlist" && <div><dt className="font-medium">Disponibilité</dt><dd>Session complète : demande en liste d’attente</dd></div>}
   </dl>;
