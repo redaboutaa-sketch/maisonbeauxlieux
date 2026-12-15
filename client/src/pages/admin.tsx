@@ -727,7 +727,7 @@ export default function Admin() {
       onLogout={async () => { await logout(); setLocation("/"); }}>
       {section === "planning" && <PlanningHome />}
       {section === "demandes" && <RequestsView rooms={roomList.length ? roomList : []} />}
-      {section === "reservations" && !legacyTab && <Reservations open={id => setLocation(`/admin?section=demandes&filtre=all&fiche=t:${id}`)} />}
+      {section === "reservations" && !legacyTab && <Reservations amounts={Boolean(me.permissions.amounts)} open={id => setLocation(`/admin?section=demandes&filtre=all&fiche=t:${id}`)} />}
       {section === "espaces" && !legacyTab && <Spaces overview={overview} />}
       {section === "paiements" && <Payments />}
       {section === "packs" && <Packs />}

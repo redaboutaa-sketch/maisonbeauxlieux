@@ -135,6 +135,15 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
     } else if (job.kind === "team") {
       subject = "Une demande ou un message est à traiter";
       body = `Un dossier attend votre attention : ${thread.reference}.\n\nConnectez-vous à la messagerie d’équipe pour le consulter : ${config.origin}/mon-compte?vue=equipe`;
+    } else if (job.kind === "status" && /^regul:\d+$/.test(job.eventKey)) {
+      // Régularisation administrative d'une prestation passée (option explicite de l'équipe) : jamais d'invitation à payer.
+      const { regularizationMail } = await import("../planning/retro");
+      const mail = await regularizationMail(job.threadId, Number(job.eventKey.slice(6)), thread.reference, follow).catch(() => null);
+      if (!mail) {
+        await finish("failed", "regularization_event_missing");
+        continue;
+      }
+      ({ subject, body } = mail);
     } else if (job.kind === "status" && proposalMailKey(job.eventKey)) {
       // D4 : rappel ou expiration d'une proposition (modèle dédié, initiale ou déplacement selon l'événement d'émission).
       const { kind, proposalEvent } = proposalMailKey(job.eventKey)!;

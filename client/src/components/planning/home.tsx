@@ -109,7 +109,7 @@ export function PlanningHome() {
     </div>
     {overview.isError && <p role="alert" className="pl-alert">{supportError(overview.error)}</p>}
     {notice && <p role="status" className="pl-success">{notice}</p>}
-    {extra === "request" && <section className="pl-card p-4"><NewRequest rooms={rooms} retro={Boolean(p?.retroactive)} done={(m, id) => { setExtra(null); setNotice(m); url.set({ fiche: `t:${id}` }); }} /></section>}
+    {extra === "request" && <section className="pl-card p-4"><NewRequest rooms={rooms} retro={Boolean(p?.retroactive || p?.retroManage)} unlimited={Boolean(p?.retroManage)} done={(m, id) => { setExtra(null); setNotice(m); url.set({ fiche: `t:${id}` }); }} /></section>}
     {extra === "block" && <section className="pl-card p-4"><BlockForm rooms={rooms as never} open /></section>}
     {o && <section className="pl-nextcard pl-card" aria-label="Prochaine arrivée" data-testid="next-arrival">
       {nextArrival ? <button type="button" onClick={ev => openEntry(nextArrival, ev.currentTarget)} data-entry={nextArrival.id}>
@@ -125,6 +125,8 @@ export function PlanningHome() {
         () => url.set({ section: "demandes", filtre: "todo", vue: null, fiche: null }), "kpi-todo")}
       {kpiButton("En attente du client", o.kpis.waitingClient.count, o.kpis.waitingClient.count ? `Depuis ${age(o.kpis.waitingClient.oldest!, o.now)} pour la plus ancienne` : "Aucune proposition en attente",
         () => url.set({ section: "demandes", filtre: "waiting", vue: null, fiche: null }), "kpi-waiting")}
+      {(o.kpis.retroPending?.count ?? 0) > 0 && kpiButton("Anciennes demandes à régulariser", o.kpis.retroPending!.count, `Créneau passé, toujours en attente${o.kpis.retroPending!.oldest ? ` · la plus ancienne : ${age(o.kpis.retroPending!.oldest, o.now)}` : ""}`,
+        () => url.set({ section: "demandes", filtre: "retro", vue: null, fiche: null }), "kpi-retro")}
       {kpiButton("Prochaine formation", o.kpis.nextTraining ? dayLabel(o.kpis.nextTraining.start.slice(0, 10)) : "—",
         o.kpis.nextTraining ? `${o.kpis.nextTraining.title} · ${o.kpis.nextTraining.seats}/${o.kpis.nextTraining.capacity} places${o.kpis.nextTraining.room ? ` · ${o.kpis.nextTraining.room}` : ""}` : "Aucune session publiée",
         () => o.kpis.nextTraining ? url.set({ vue: "jour", date: o.kpis.nextTraining.start.slice(0, 10) }) : url.set({ section: "formations" }), "kpi-training")}

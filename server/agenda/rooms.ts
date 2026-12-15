@@ -94,13 +94,14 @@ const hm = (total: number) => `${String(Math.floor(total / 60)).padStart(2, "0")
  * Occupation technique comprise : préparation avant et nettoyage après doivent tenir dans une plage validée
  * (09:00–20:00 avec 15/15 min ⇒ créneau client 09:15–19:45). Débuts alignés sur le pas configuré.
  */
-export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date, retro = false) {
+/** retro : false (créneau futur exigé), true (saisie rétroactive limitée à RETRO_DAYS), "any" (gestion rétroactive habilitée, sans limite d'ancienneté). */
+export function checkSchedule(policy: Schedule | null, slot: Slot, now: Date, retro: boolean | "any" = false) {
   const { start, end } = slotDates(slot);
   const startLocal = parisLocal(start);
   const endLocal = parisLocal(end);
   // Saisie rétroactive (direction, planning) : créneau passé accepté dans la limite de RETRO_DAYS ; les autres règles s'appliquent.
-  const past = retro && start <= now;
-  if (past && start.getTime() < now.getTime() - RETRO_DAYS * 86_400_000) throw new SupportError(400, `Saisie rétroactive limitée aux ${RETRO_DAYS} derniers jours.`);
+  const past = Boolean(retro) && start <= now;
+  if (past && retro !== "any" && start.getTime() < now.getTime() - RETRO_DAYS * 86_400_000) throw new SupportError(400, `Saisie rétroactive limitée aux ${RETRO_DAYS} derniers jours.`);
   if (!past && start <= now) throw new SupportError(400, "La date de début doit être future.");
   // Délai minimum non renseigné : aucun contrôle automatique, mais la disponibilité reste « à confirmer » (voir scheduleGaps).
   if (!past && policy?.lead != null && start.getTime() < now.getTime() + policy.lead * 60_000) {

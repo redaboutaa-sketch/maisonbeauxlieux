@@ -8,7 +8,8 @@ import { db } from "../db";
 import { SupportError, threadScopeFor, type Actor } from "../support/service";
 import { historicalInactive, historicalOccupations, slotsOverlap } from "../agenda/rooms";
 import { slotRules, versionOf, withoutAmounts } from "../agenda/dossiers";
-import { displayName, permissionsFor, type Permissions } from "./permissions";
+import { displayName, permissionsFor, readSettings, type Permissions } from "./permissions";
+import { settlementState } from "../payment/settlement-state";
 import { clientForfaits } from "./credit";
 import { forfaitBalance } from "./balance";
 import { activeDeadlines } from "./deadlines";
@@ -176,7 +177,12 @@ export async function monthSummary(actor: Actor, month: string, space?: number) 
 
 // ——— Demandes : lecture commune fils + dossiers ———
 
-export type RequestView = "todo" | "waiting" | "unassigned" | "unread" | "mine" | "confirmed" | "closed" | "all";
+/** Début de la prestation (location : créneau ; formation : première séance), pour les filtres de période et le tri. */
+const prestationStart = sql`coalesce((${agendaDossiers.current}->>'start')::timestamptz, (select s.first_at from agenda_sessions s where s.id = ${agendaDossiers.sessionId}))`;
+/** Demandes anciennes à régulariser : encore en attente alors que la prestation a commencé. */
+const retroPending = sql`${agendaDossiers.status} in ('received','review','incomplete','waitlist','proposed') and ${prestationStart} <= now()`;
+
+export type RequestView = "todo" | "waiting" | "unassigned" | "unread" | "mine" | "confirmed" | "closed" | "retro" | "all";
 const todoStates = ["received", "review", "incomplete"];
 const closedStates = ["refused", "cancelled", "completed"];
 
@@ -194,11 +200,12 @@ function requestFilter(view: RequestView, actor: Actor): SQL | undefined {
     case "mine": return eq(supportThreads.assigneeId, actor.id);
     case "confirmed": return eq(agendaDossiers.status, "confirmed");
     case "closed": return or(inArray(agendaDossiers.status, closedStates), and(isNull(agendaDossiers.threadId), inArray(supportThreads.status, ["resolved", "archived"])));
+    case "retro": return retroPending;
     default: return undefined;
   }
 }
 
-export async function requestRows(actor: Actor, perms: Permissions, where: SQL | undefined, limit: number, offset = 0, order: "oldest" | "recent" = "recent") {
+export async function requestRows(actor: Actor, perms: Permissions, where: SQL | undefined, limit: number, offset = 0, order: "oldest" | "recent" | "slot" = "recent") {
   const rows = await db.select({ t: supportThreads, d: agendaDossiers, assignee: users.firstName, assigneeLast: users.lastName,
     lastAuthor: sql<string | null>`(select m.author from ${supportMessages} m where m.thread_id = ${supportThreads.id} and m.author <> 'note' order by m.id desc limit 1)`,
     lastBody: sql<string | null>`(select left(m.body, 160) from ${supportMessages} m where m.thread_id = ${supportThreads.id} and m.author <> 'note' order by m.id desc limit 1)`,
@@ -206,7 +213,7 @@ export async function requestRows(actor: Actor, perms: Permissions, where: SQL |
     unread: sql<boolean>`exists (select 1 from ${supportNotifications} n where n.thread_id = ${supportThreads.id} and n.audience = 'team' and n.recipient_id = ${actor.id} and n.read_at is null and n.kind in ('created','message'))`,
   }).from(supportThreads).leftJoin(agendaDossiers, eq(agendaDossiers.threadId, supportThreads.id)).leftJoin(users, eq(users.id, supportThreads.assigneeId))
     .where(and(threadScopeFor(actor), where))
-    .orderBy(order === "oldest" ? asc(supportThreads.createdAt) : desc(supportThreads.updatedAt), desc(supportThreads.id)).limit(limit).offset(offset);
+    .orderBy(order === "slot" ? sql`${prestationStart} desc nulls last` : order === "oldest" ? asc(supportThreads.createdAt) : desc(supportThreads.updatedAt), desc(supportThreads.id)).limit(limit).offset(offset);
   return rows.map(({ t, d, assignee, assigneeLast, lastAuthor, lastBody, lastAt, unread }) => ({
     threadId: t.id, reference: t.reference, threadKind: t.kind, kind: d?.kind ?? "question", category: t.category, subject: t.subject,
     name: displayName(t.name, perms.fullNames), conversation: t.status, demande: d?.status ?? null, createdAt: t.createdAt.toISOString(),
@@ -216,18 +223,21 @@ export async function requestRows(actor: Actor, perms: Permissions, where: SQL |
   }));
 }
 
-export async function requestList(actor: Actor, query: { view: RequestView; type?: string; q?: string; period?: number; page: number }) {
+export async function requestList(actor: Actor, query: { view: RequestView; type?: string; q?: string; period?: number; page: number; when?: "upcoming" | "past"; sort?: "created" | "slot" }) {
   const perms = await permissionsFor(actor);
   if (!perms.allThreads && query.view === "unassigned") throw new SupportError(403, "Cette file est réservée aux rôles d’équipe.");
   const where: (SQL | undefined)[] = [requestFilter(query.view, actor)];
   if (query.type === "question") where.push(isNull(agendaDossiers.threadId));
   else if (query.type) where.push(eq(agendaDossiers.kind, query.type as "rental"));
   if (query.period) where.push(gt(supportThreads.createdAt, new Date(Date.now() - query.period * 86_400_000)));
+  if (query.when === "upcoming") where.push(sql`${prestationStart} > now()`);
+  else if (query.when === "past") where.push(sql`${prestationStart} <= now()`);
   if (query.q) {
     const needle = query.q.toLowerCase();
     where.push(or(...[supportThreads.name, supportThreads.email, supportThreads.subject, supportThreads.reference].map(col => sql`strpos(lower(${col}), ${needle}) > 0`)));
   }
-  const rows = await requestRows(actor, perms, and(...where), 31, query.page * 30, query.view === "todo" ? "oldest" : "recent");
+  const rows = await requestRows(actor, perms, and(...where), 31, query.page * 30,
+    query.sort === "slot" ? "slot" : query.sort === "created" ? "oldest" : query.view === "todo" || query.view === "retro" ? "oldest" : "recent");
   return { rows: rows.slice(0, 30), more: rows.length > 30 };
 }
 
@@ -249,6 +259,9 @@ export async function overview(actor: Actor, now = new Date()) {
   const next = upcoming.filter(e => arrivalKinds.includes(e.kind) && Date.parse(e.start) >= now.getTime()).slice(0, 6);
   const todo = await requestRows(actor, perms, requestFilter("todo", actor), 200, 0, "oldest");
   const waiting = await requestRows(actor, perms, requestFilter("waiting", actor), 200, 0, "oldest");
+  // Compteur des dossiers historiques à régulariser (aucune confirmation automatique).
+  const [retro] = await db.select({ count: sql<number>`count(*)::int`, oldest: sql<string | null>`min(${prestationStart})` }).from(agendaDossiers)
+    .innerJoin(supportThreads, eq(supportThreads.id, agendaDossiers.threadId)).where(and(threadScopeFor(actor), retroPending));
   const [nextSession] = await db.select({ s: agendaSessions, title: trainings.title, room: spaces.name,
     seats: sql<number>`(select count(*)::int from ${agendaDossiers} where ${agendaDossiers.sessionId} = ${agendaSessions.id} and ${agendaDossiers.status} in ('confirmed','completed'))` })
     .from(agendaSessions).innerJoin(trainings, eq(trainings.id, agendaSessions.trainingId)).leftJoin(spaces, eq(spaces.id, agendaSessions.spaceId))
@@ -262,6 +275,7 @@ export async function overview(actor: Actor, now = new Date()) {
       arrivalsToday: { count: arrivals.length, byRoom: ids.map(id => ({ spaceId: id, name: room(id), count: arrivals.filter(a => a.spaceId === id).length })).filter(r => r.count) },
       toProcess: { count: todo.length, oldest: todo[0]?.createdAt ?? null },
       waitingClient: { count: waiting.length, oldest: waiting[0]?.updatedAt ?? null },
+      retroPending: { count: retro?.count ?? 0, oldest: retro?.oldest ? new Date(retro.oldest).toISOString() : null },
       nextTraining: nextSession ? { sessionId: nextSession.s.id, title: nextSession.title, start: nextSession.s.firstAt.toISOString(), room: nextSession.room ? shortSpaceName(nextSession.room) : nextSession.room,
         location: nextSession.s.location, seats: nextSession.seats, capacity: nextSession.s.capacity } : null,
     },
@@ -292,18 +306,30 @@ export async function fiche(actor: Actor, threadId: string) {
   const alerts = await db.select().from(planningAlerts).where(and(eq(planningAlerts.threadId, threadId), isNull(planningAlerts.resolvedAt)));
   const proposal = d?.proposal as (Slot & { spaceId?: number }) | null | undefined;
   const deadlines = d && proposal ? await activeDeadlines(db, threadId, d.status === "confirmed") : null;
-  const rules = d?.kind === "rental" && d.current && d.spaceId && ["received", "review"].includes(d.status) ? await slotRules(db, d.spaceId, d.current, Boolean((d.form as { retro?: unknown } | null)?.retro)) : null;
+  const retroEntry = Boolean((d?.form as { retro?: unknown } | null)?.retro);
+  const rules = d?.kind === "rental" && d.current && d.spaceId && ["received", "review"].includes(d.status) ? await slotRules(db, d.spaceId, d.current, retroEntry ? (perms.retroManage ? "any" : true) : false) : null;
+  // Créneau antérieur à la date actuelle : régularisation proposée aux seules personnes habilitées (contrôlée de nouveau par le serveur).
+  const settings = await readSettings();
+  const pastSlot = d?.kind === "rental" && d.current ? Date.parse(d.current.start) <= Date.now() : false;
+  const retro = d?.kind === "rental" && pastSlot && !["refused"].includes(d.status) ? {
+    past: true, enabled: settings.retroManagement, allowed: perms.retroManage, ended: Date.parse(d.current!.end) <= Date.now(),
+    actions: perms.retroManage ? (["received", "review", "proposed"].includes(d.status) ? ["confirm", "close"]
+      : d.status === "confirmed" ? ["complete", "move", "forfait", "cancel"] : d.status === "completed" ? ["move", "forfait"] : []) : [],
+    reason: !settings.retroManagement ? "La gestion rétroactive des réservations n’est pas activée par la direction."
+      : !perms.retroManage ? "Réservé à la direction et aux responsables planning habilités par la direction." : null,
+    canOverrideConflict: perms.role === "direction",
+  } : null;
   // Forfait : réservation rattachée (consommation) et forfaits du client proposables à la confirmation (planning, direction).
   const isLead = perms.role === "direction" || perms.role === "planning";
   const [use] = d?.kind === "rental" ? await db.select().from(creditUses).where(eq(creditUses.threadId, threadId)) : [];
   const forfait = d?.kind === "rental" && isLead ? {
     use: use ? { bookingId: use.bookingId, minutes: use.minutes, status: use.status, startsAt: use.startsAt.toISOString(), balance: await forfaitBalance(db, use.bookingId) } : null,
-    options: ["received", "review"].includes(d.status) ? await clientForfaits(db, t.clientId) : [],
+    options: ["received", "review", "proposed"].includes(d.status) || (pastSlot && ["confirmed", "completed"].includes(d.status) && !use) ? await clientForfaits(db, t.clientId) : [],
   } : use ? { use: { minutes: use.minutes, status: use.status }, options: [] } : null;
   const dossier = d ? {
     kind: d.kind, status: d.status, snapshot: d.snapshot, proposalQuote: d.proposalQuote, current: d.current, proposal: proposal ?? null,
     spaceId: d.spaceId, form: d.form, funding: d.funding, fundingStatus: d.fundingStatus, validatedPrice: d.validatedPrice, validatedReason: d.validatedReason,
-    trainingId: d.trainingId, sessionId: d.sessionId, session: session ?? null, version: versionOf(d), rules, forfait,
+    trainingId: d.trainingId, sessionId: d.sessionId, session: session ?? null, version: versionOf(d), rules, forfait, retro, completedAt: d.completedAt?.toISOString() ?? null,
     proposalDeadlines: deadlines ? { issuedAt: deadlines.issuedAt.toISOString(), remindAt: deadlines.remindAt.toISOString(), expiresAt: deadlines.expiresAt.toISOString() } : null,
     events: events.map(({ e, actor: first, actorLast }) => ({ id: e.id, field: e.field, from: e.from, to: e.to, reason: e.reason, data: e.data, at: e.at.toISOString(),
       actor: first ? `${first} ${actorLast?.[0] ?? ""}.`.trim() : null })),
@@ -359,16 +385,27 @@ export async function search(actor: Actor, q: string) {
 
 // ——— Réservations : nouvelles confirmées puis historique ———
 
-export async function reservations(actor: Actor, filter: "upcoming" | "past" | "cancelled") {
+export async function reservations(actor: Actor, filter: "upcoming" | "past" | "cancelled" | "completed" | "unpaid") {
   const perms = await boardActor(actor);
   const now = new Date().toISOString();
+  if (filter === "unpaid" && !perms.amounts) throw new SupportError(403, "Les règlements sont visibles par le responsable planning et la direction.");
+  const ended = sql`(${agendaDossiers.current}->>'end')::timestamptz <= ${now}::timestamptz`;
   const rows = await db.select({ d: agendaDossiers, t: supportThreads, space: spaces.name }).from(agendaDossiers)
     .innerJoin(supportThreads, eq(supportThreads.id, agendaDossiers.threadId)).leftJoin(spaces, eq(spaces.id, agendaDossiers.spaceId))
-    .where(and(eq(agendaDossiers.kind, "rental"), filter === "cancelled" ? eq(agendaDossiers.status, "cancelled") : inArray(agendaDossiers.status, ["confirmed", "completed"]),
-      filter === "upcoming" ? sql`(${agendaDossiers.current}->>'end') > ${now}` : filter === "past" ? sql`(${agendaDossiers.current}->>'end') <= ${now}` : undefined))
-    .orderBy(filter === "upcoming" ? sql`${agendaDossiers.current}->>'start' asc` : sql`${agendaDossiers.current}->>'start' desc`).limit(100);
-  return rows.map(({ d, t, space }) => ({ threadId: t.id, reference: t.reference, name: displayName(t.name, perms.fullNames), space: space ? shortSpaceName(space) : space, slot: d.current, status: d.status,
-    proposal: d.proposal, price: perms.amounts ? d.validatedPrice : null }));
+    .where(and(eq(agendaDossiers.kind, "rental"), filter === "cancelled" ? eq(agendaDossiers.status, "cancelled") : filter === "completed" ? eq(agendaDossiers.status, "completed") : inArray(agendaDossiers.status, ["confirmed", "completed"]),
+      filter === "upcoming" ? sql`(${agendaDossiers.current}->>'end')::timestamptz > ${now}::timestamptz` : filter === "past" || filter === "unpaid" ? ended : undefined))
+    .orderBy(filter === "upcoming" ? sql`${agendaDossiers.current}->>'start' asc` : sql`${agendaDossiers.current}->>'start' desc`).limit(filter === "unpaid" ? 300 : 100);
+  const out = [];
+  for (const { d, t, space } of rows) {
+    // Réservations passées non réglées : état de règlement réel (jamais déduit de la seule confirmation).
+    const s = filter === "unpaid" || (perms.amounts && (filter === "past" || filter === "completed")) ? await settlementState(db, t.id) : null;
+    if (filter === "unpaid" && !(s && ["unpaid", "partial", "failed", "expired", "verify"].includes(s.state))) continue;
+    out.push({ threadId: t.id, reference: t.reference, name: displayName(t.name, perms.fullNames), space: space ? shortSpaceName(space) : space, slot: d.current, status: d.status,
+      proposal: d.proposal, price: perms.amounts ? d.validatedPrice : null, retro: Boolean((d.form as { retro?: unknown } | null)?.retro),
+      settlement: perms.amounts && s && s.state !== "not_applicable" ? { state: s.state, label: s.label, remainingCents: s.remainingCents } : null });
+    if (out.length >= 100) break;
+  }
+  return out;
 }
 
 export async function sessionImpact(actor: Actor, sessionId: string) {

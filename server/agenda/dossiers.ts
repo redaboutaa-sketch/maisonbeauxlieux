@@ -52,13 +52,13 @@ export const decisionInput = z.object({
 }).strict().refine(data => data.status || data.fundingStatus);
 
 /** Validation humaine d'un créneau : note de rendez-vous (D1) ou dérogation (désactivée tant qu'elle n'est pas validée). */
-export type HumanCheck = { derogation?: string; appointment?: Appointment; retro?: boolean };
+export type HumanCheck = { derogation?: string; appointment?: Appointment; retro?: boolean | "any" };
 
 /** Dossier saisi après coup (suivi) : réservation passée enregistrée par la direction ou le responsable planning. */
 export const isRetro = (row: { form?: unknown } | null | undefined) => Boolean((row?.form as { retro?: unknown } | null | undefined)?.retro);
 
 /** État des règles pour un créneau, affiché à l'équipe avant une confirmation ou une proposition (aucune écriture). */
-export async function slotRules(store: Executor, spaceId: number, slot: Slot, retro = false) {
+export async function slotRules(store: Executor, spaceId: number, slot: Slot, retro: boolean | "any" = false) {
   const { policy } = await roomConfiguration(store, spaceId);
   let open: string;
   try { open = checkSchedule(policy, slot, new Date(), retro); } catch (error) { open = error instanceof SupportError && /délai/.test(error.message) ? "lead" : error instanceof SupportError && /pas de/.test(error.message) ? "step" : "past"; }
@@ -349,8 +349,9 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           const slot = next === "proposed" ? form.proposal && validSlot(form.proposal) : row.current;
           if (!slot) throw new SupportError(400, "Renseignez le début et la fin du créneau.");
           // Saisie rétroactive : confirmation d'un créneau passé, réservée à la direction et au responsable planning.
-          const retro = next === "confirmed" && isRetro(row);
-          if (retro && !perms.retroactive) throw new SupportError(403, "Une réservation rétroactive est confirmée par le responsable planning ou la direction.");
+          // Gestion rétroactive habilitée (réglage de la direction) : plus de limite d'ancienneté pour un dossier saisi après coup.
+          const retro = next === "confirmed" && isRetro(row) ? (perms.retroManage ? "any" as const : true) : false;
+          if (retro && !perms.retroactive && !perms.retroManage) throw new SupportError(403, "Une réservation rétroactive est confirmée par le responsable planning ou la direction.");
           const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointment, retro }).catch(error => {
             if ((next === "confirmed" || next === "payment") && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
               throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");

@@ -104,7 +104,7 @@ export function Dossier({ threadId, team = false, withLink = false }: { threadId
       {data.session && <p className="text-sm">{data.session.location}</p>}
     </div>}
     {data.validatedPrice != null && data.status !== "proposed" && <p className="text-sm">Montant validé : <strong>{priceEUR(data.validatedPrice)}</strong></p>}
-    {(data.kind === "rental" || data.kind === "training") && data.status === "confirmed" && !team && <SettlementPanel threadId={data.threadId} kind={data.kind} />}
+    {(data.kind === "rental" || data.kind === "training") && ["confirmed", "completed"].includes(data.status) && !team && <SettlementPanel threadId={data.threadId} kind={data.kind} />}
     {data.funding && <p className="text-sm">Financement : {lookup(fundingModes, data.funding)} · {lookup(fundingStates, data.fundingStatus)}. La demande n’est pas une garantie de prise en charge.</p>}
     {data.form.situation && <p className="text-sm">Situation : {lookup(situations, String(data.form.situation))}</p>}
     {data.form.organisation && <p className="text-sm">Structure : {data.form.organisation}</p>}

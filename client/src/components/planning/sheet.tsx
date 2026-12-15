@@ -12,6 +12,9 @@ import {
   roomShort,
 } from "./api";
 import { SettlementCard } from "./settlement";
+import { retroActions, retroMotives, retroNotice, retroSettlementModes, type RetroAction, type RetroMotive, type RetroSettlementMode } from "@shared/retro";
+
+const manualMethodLabels = { especes: "Espèces", carte: "Carte bancaire sur place", cheque: "Chèque", virement: "Virement", autre: "Autre" } as const;
 
 export type SheetTarget = { type: "thread"; id: string } | { type: "entry"; entry: Entry };
 const demandeLabels: Record<string, string> = { ...trainingStates, ...rentalStates };
@@ -102,7 +105,9 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     {rules?.state === "incomplete" && <p className="pl-alert" data-testid="rules-blocked">Règles de l’espace à compléter ({rules.gaps.join(", ")}) : confirmation impossible. Un motif ne remplace pas ces règles ; {fiche.permissions.rules ? "renseignez-les dans « Règles des espaces »" : "le responsable planning doit d’abord les renseigner"}.</p>}
     {rules?.state === "outside" && <p className="pl-alert" data-testid="rules-blocked">Créneau hors des plages d’ouverture : proposez un autre créneau au client.</p>}
     {rules?.state === "lead" && <p className="pl-alert" data-testid="rules-blocked">Délai minimum de réservation non respecté : proposez un autre créneau.</p>}
-    {rules?.state === "past" && <p className="pl-alert" data-testid="rules-blocked">{d.form?.retro ? "Saisie rétroactive au-delà de la limite autorisée." : "Créneau passé : proposez un autre créneau."}</p>}
+    {rules?.state === "past" && (d.retro?.allowed
+      ? <p className="pl-note" data-testid="rules-retro">{retroNotice} Utilisez « Régulariser » dans la barre d’actions.</p>
+      : <p className="pl-alert" data-testid="rules-blocked">{d.form?.retro ? "Saisie rétroactive au-delà de la limite autorisée." : "Créneau passé : proposez un autre créneau."}{d.retro?.reason ? ` ${d.retro.reason}` : ""}</p>)}
     {d.form?.retro && <p className="pl-chip" data-testid="retro-notice">Saisie rétroactive (suivi) : aucun e-mail au client.</p>}
     {rules?.state === "step" && <p className="pl-alert" data-testid="rules-blocked">Heure de début non alignée (pas de 15 minutes) : proposez un autre créneau.</p>}
     {rules?.state === "appointment" && <AppointmentFields id="c-appointment" value={appointment} change={setAppointment} />}
@@ -365,16 +370,25 @@ const fieldLabel = (e: FicheEvent) => e.field === "slot" ? "Créneau déplacé" 
   : e.field === "proposal_reminder" ? "Rappel envoyé au client (48 h)" : e.field === "proposal_expired" ? "Proposition expirée (72 h)"
   : e.field === "forfait_restitution" ? "Crédit de forfait restitué"
   : e.field === "payment" ? (e.to === "paid" ? "Paiement : réservation réglée" : "Paiement : règlement partiel")
-  : e.field === "payment_admin" ? `Paiement : ${({ exempt: "aucun paiement requis", open: "ouverte au paiement en ligne", link_sent: "lien de paiement envoyé", voided: "saisie neutralisée" } as Record<string, string>)[e.to ?? ""] ?? e.to}` : e.field === "funding" ? `Financement : ${fundingStates[e.to as keyof typeof fundingStates] ?? e.to}` : e.field === "status" ? `Demande : ${demandeLabels[e.to ?? ""] ?? e.to}` : e.field;
+  : e.field === "payment_admin" ? `Paiement : ${({ exempt: "aucun paiement requis", open: "ouverte au paiement en ligne", link_sent: "lien de paiement envoyé", voided: "saisie neutralisée", forfait: "couverte par un forfait (régularisation)" } as Record<string, string>)[e.to ?? ""] ?? e.to}`
+  : e.field === "forfait_kept" ? "Forfait : consommation conservée (créneau commencé)" : e.field === "funding" ? `Financement : ${fundingStates[e.to as keyof typeof fundingStates] ?? e.to}` : e.field === "status" ? `Demande : ${demandeLabels[e.to ?? ""] ?? e.to}` : e.field;
 
 function History({ fiche, thread }: { fiche: Fiche; thread?: Thread }) {
   const events = fiche.dossier?.events ?? [];
   return <div className="space-y-3 text-sm">
     <ol className="space-y-2">{events.map(e => {
-      const data = (e.data ?? {}) as { catalogPrice?: string | null; agreedPrice?: string; priceReason?: string; internalReason?: string; agreement?: { date: string; channel: keyof typeof channelLabels; note: string }; mode?: string; previous?: { start: string; end: string }; next?: { start: string; end: string } };
-      return <li key={e.id} className="rounded-lg border p-2">
-        <p><strong>{fieldLabel(e)}</strong> · {supportDate(e.at)}{e.actor ? ` · ${e.actor}` : ""}</p>
-        {data.previous && data.next && <p>{slotText(data.previous)} → {slotText(data.next)}{data.mode ? ` (${data.mode === "now" ? "déplacé maintenant" : "sur proposition"})` : ""}</p>}
+      const data = (e.data ?? {}) as { catalogPrice?: string | null; agreedPrice?: string; priceReason?: string; internalReason?: string; agreement?: { date: string; channel: keyof typeof channelLabels; note: string }; mode?: string; previous?: { start: string; end: string }; next?: { start: string; end: string };
+        retro?: { actionLabel: string; role: string; at: string; notified: boolean; before?: { status: string; slot: { start: string; end: string } | null; price: string | null }; after?: { status: string; slot: { start: string; end: string } | null; price: string | null };
+          payment?: Record<string, unknown> | null; forfait?: Record<string, unknown> | null; conflictOverride?: { reason: string } } };
+      const retro = data.retro;
+      return <li key={e.id} className="rounded-lg border p-2" data-retro={retro ? "1" : undefined}>
+        <p><strong>{fieldLabel(e)}</strong> · {supportDate(e.at)}{e.actor ? ` · ${e.actor}` : ""}{retro && <span className="pl-chip ml-1" data-tone="warn">Régularisation rétroactive</span>}</p>
+        {retro?.after && <p data-testid="retro-trace">{retro.actionLabel} ({retro.role === "direction" ? "direction" : "responsable planning"}) · opération du {supportDate(retro.at)}
+          {retro.before && ` · avant : ${demandeLabels[retro.before.status] ?? retro.before.status}${retro.before.slot ? `, ${slotText(retro.before.slot)}` : ""}${retro.before.price != null && fiche.permissions.amounts ? `, ${euro(retro.before.price)}` : ""}`}
+          {` · après : ${demandeLabels[retro.after.status] ?? retro.after.status}${retro.after.slot ? `, ${slotText(retro.after.slot)}` : ""}${retro.after.price != null && fiche.permissions.amounts ? `, ${euro(retro.after.price)}` : ""}`}
+          {retro.payment?.mode ? ` · règlement : ${retroSettlementModes[retro.payment.mode as RetroSettlementMode] ?? String(retro.payment.mode)}` : ""}
+          {retro.forfait ? " · forfait mis à jour" : ""}{retro.conflictOverride ? ` · conflit accepté : ${retro.conflictOverride.reason}` : ""} · {retro.notified ? "client informé" : "client non informé"}</p>}
+        {data.previous && data.next && <p>{slotText(data.previous)} → {slotText(data.next)}{data.mode ? ` (${data.mode === "now" ? "déplacé maintenant" : data.mode === "retro" ? "correction rétroactive" : "sur proposition"})` : ""}</p>}
         {e.reason && <p>Message client : « {e.reason} »</p>}
         {data.internalReason && <p className="text-[color:var(--pl-warn)]">Motif interne : {data.internalReason}</p>}
         {data.agreedPrice && <p>Montant convenu : <strong>{euro(data.agreedPrice)}</strong> · tarif catalogue : {data.catalogPrice != null ? euro(data.catalogPrice) : "non défini"}</p>}
@@ -389,7 +403,131 @@ function History({ fiche, thread }: { fiche: Fiche; thread?: Thread }) {
   </div>;
 }
 
-type Panel = "confirm" | "propose" | "refuse" | "cancel" | "move" | "convert" | "attach";
+
+// ——— Gestion rétroactive (créneau passé) : motif, confirmation explicite, contrôles refaits par le serveur ———
+
+type RetroPreview = { past: boolean; room: string; rules: { state: string; gaps: string[]; derogation: boolean }; blocker: string | null;
+  price: { catalog: string | null; validated: string | null; requested: string | null } | { hidden: true };
+  conflicts: { label: string; start: string; end: string; explanation: string }[]; canOverrideConflict: boolean; gaps: string[] };
+const localOf = (iso?: string | null) => iso ? parisLocal(iso).slice(0, 16) : "";
+
+function Retro({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void; rooms: { id: number; name: string }[] }) {
+  const d = fiche.dossier!;
+  const p = fiche.permissions;
+  const r = d.retro!;
+  const [action, setAction] = useState<RetroAction>(r.actions[0] ?? "confirm");
+  const [motive, setMotive] = useState<RetroMotive | "">("");
+  const [comment, setComment] = useState("");
+  const [slot, setSlot] = useState({ start: localOf(d.current?.start), end: localOf(d.current?.end) });
+  const [spaceId, setSpaceId] = useState(String(d.spaceId ?? ""));
+  const [price, setPrice] = useState("");
+  const [priceReason, setPriceReason] = useState("");
+  const [agreement, setAgreement] = useState({ date: parisLocal(new Date()).slice(0, 10), channel: "phone", note: "" });
+  const [scheduleReason, setScheduleReason] = useState("");
+  const [conflictReason, setConflictReason] = useState("");
+  const [completed, setCompleted] = useState(false);
+  const [mode, setMode] = useState<RetroSettlementMode>("unpaid");
+  const [received, setReceived] = useState({ amount: "", method: "especes", receivedOn: parisLocal(new Date()).slice(0, 10) });
+  const [justification, setJustification] = useState("");
+  const [forfait, setForfait] = useState("");
+  const [restoreForfait, setRestoreForfait] = useState(false);
+  const [clientMessage, setClientMessage] = useState("");
+  const [notify, setNotify] = useState(false);
+  const [sure, setSure] = useState(false);
+  const editsSlot = action === "confirm" || action === "move";
+  const slotReady = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(slot.start) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(slot.end);
+  const preview = useQuery<RetroPreview>({ queryKey: [`${T}/dossiers/${fiche.thread.id}/retro/preview`, spaceId, slot.start, slot.end],
+    queryFn: () => supportApi(`${T}/dossiers/${fiche.thread.id}/retro/preview`, "POST", { spaceId: Number(spaceId), slot }), enabled: editsSlot && slotReady && Boolean(spaceId), staleTime: 0, retry: false });
+  const pv = preview.data;
+  const catalog = pv && "catalog" in pv.price ? pv.price.catalog : null;
+  const forfaitPicked = (action === "confirm" && mode === "forfait") || action === "forfait";
+  const settlement = action === "forfait" || (action === "confirm" && mode === "forfait") ? { mode: "forfait", bookingId: Number(forfait) }
+    : action !== "confirm" ? undefined : mode === "received" ? { mode, ...received } : mode === "none" ? { mode, justification } : { mode };
+  const submit = useDecision(key => supportApi<{ warnings?: string[]; notified?: boolean }>(`${T}/dossiers/${fiche.thread.id}/retro`, "POST", {
+    key, version: d.version, action, motive, ...(comment && { comment }), confirmed: true, notify,
+    ...(editsSlot && { slot, spaceId: Number(spaceId) }),
+    ...(editsSlot && !forfaitPicked && price && { price, ...(priceReason && { priceReason }) }),
+    ...(action === "confirm" && !forfaitPicked && price && price !== d.snapshot.price && { agreement }),
+    ...(editsSlot && scheduleReason && { scheduleReason }), ...(editsSlot && conflictReason && { conflictReason }),
+    ...(action === "confirm" && completed && { completed: true }), ...(settlement && { settlement }),
+    ...(action === "cancel" && restoreForfait && { restoreForfait: true }), ...((action === "cancel" || action === "close") && clientMessage && { clientMessage }),
+  }), res => done(`${retroActions[action]} : opération enregistrée et tracée${res?.notified ? ", client informé" : ", aucun message envoyé au client"}.${res?.warnings?.length ? ` ${res.warnings.join(" ")}` : ""}`));
+  const ready = motive !== "" && (motive !== "other" || comment.trim().length >= 4) && sure
+    && (!editsSlot || slotReady) && (!forfaitPicked || forfait !== "")
+    && (action !== "confirm" || mode !== "received" || Number(received.amount) > 0) && (action !== "confirm" || mode !== "none" || justification.trim().length >= 4)
+    && (!pv?.conflicts.length || conflictReason.trim().length >= 4)
+    // Aucun tarif connu (demande « à confirmer » et pas de tarif catalogue pour ce créneau) : le montant est à saisir.
+    && (action !== "confirm" || forfaitPicked || price !== "" || catalog != null || d.snapshot.price != null || Boolean(pv && "hidden" in pv.price));
+  const field = (id: string, label: string, el: JSX.Element) => <Field id={id} label={label}>{el}</Field>;
+  return <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (ready) submit.submit(); }} data-testid="retro-panel">
+    <p className="pl-note" data-testid="retro-notice">{retroNotice}</p>
+    <p className="text-xs text-[color:var(--pl-muted)]">Demande reçue le {supportDate(fiche.thread.createdAt)} · prestation {d.current ? slotText(d.current) : "sans créneau"}. La date de l’opération sera la date réelle d’aujourd’hui ; la prestation garde sa date.</p>
+    {field("r-action", "Opération", <select id="r-action" value={action} onChange={e => { setAction(e.target.value as RetroAction); setSure(false); }}>
+      {r.actions.map(a => <option key={a} value={a}>{retroActions[a]}</option>)}</select>)}
+    {editsSlot && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Créneau de la prestation (heure de Paris)</legend>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {field("r-space", "Espace", <select id="r-space" value={spaceId} onChange={e => setSpaceId(e.target.value)}>{rooms.map(room => <option key={room.id} value={room.id}>{roomShort(room.name)}</option>)}</select>)}
+        {field("r-start", "Début", <input id="r-start" type="datetime-local" value={slot.start} onChange={e => setSlot({ ...slot, start: e.target.value })} />)}
+        {field("r-end", "Fin", <input id="r-end" type="datetime-local" value={slot.end} onChange={e => setSlot({ ...slot, end: e.target.value })} />)}
+      </div>
+      {preview.isError && <Err error={preview.error} />}
+      {pv && !pv.past && <p className="pl-alert">Ce créneau est à venir : utilisez les actions habituelles.</p>}
+      {pv?.blocker && <p className="pl-alert" data-testid="retro-blocker">{pv.blocker}</p>}
+      {pv?.rules.state === "outside" && <p className="pl-alert">Créneau hors des plages d’ouverture{pv.rules.derogation ? " : une dérogation motivée est possible (réglage de la direction)." : "."}</p>}
+      {pv?.rules.state === "step" && <p className="pl-alert">Heure de début non alignée sur le pas de l’espace : corrigez l’horaire.</p>}
+      {pv && pv.conflicts.length > 0 && <div className="pl-alert space-y-1" data-testid="retro-conflicts"><p><strong>Conflit historique</strong> : aucune autre réservation ne sera déplacée ni annulée.</p>
+        <ul className="list-disc pl-5">{pv.conflicts.map((c, i) => <li key={i}>{c.explanation}</li>)}</ul>
+        {pv.canOverrideConflict ? field("r-conflict", "Passer outre (direction) : justification *", <input id="r-conflict" value={conflictReason} onChange={e => setConflictReason(e.target.value)} maxLength={400} />)
+          : <p>Seule la direction peut passer outre, avec justification.</p>}</div>}
+      {pv && pv.conflicts.length === 0 && !pv.blocker && pv.past && <p className="text-xs" data-testid="retro-free">Aucun conflit avec les réservations, formations ou fermetures enregistrées.</p>}
+      {pv?.rules.derogation && pv.rules.state === "outside" && p.manualPrice && field("r-derog", "Dérogation aux règles : motif interne *", <input id="r-derog" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} />)}
+    </fieldset>}
+    {action === "confirm" && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Montant et règlement</legend>
+      {p.amounts && <p className="text-sm">Demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"} · catalogue pour ce créneau : <strong>{euro(catalog)}</strong></p>}
+      {field("r-mode", "Situation du règlement", <select id="r-mode" value={mode} onChange={e => setMode(e.target.value as RetroSettlementMode)}>
+        {Object.entries(retroSettlementModes).map(([k, v]) => <option key={k} value={k} disabled={k === "forfait" && !(d.forfait?.options.length)}>{v}</option>)}</select>)}
+      {!forfaitPicked && p.manualPrice && <>
+        {field("r-price", "Montant validé (EUR) — vide : tarif de la demande ou du catalogue", <input id="r-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} />)}
+        {price && <>{field("r-price-reason", "Motif du montant (interne)", <input id="r-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} />)}
+          {price !== d.snapshot.price && <div className="grid gap-2 sm:grid-cols-3">
+            {field("r-agree-date", "Accord du client le (D3)", <input id="r-agree-date" type="date" value={agreement.date} onChange={e => setAgreement({ ...agreement, date: e.target.value })} />)}
+            {field("r-agree-channel", "Par", <select id="r-agree-channel" value={agreement.channel} onChange={e => setAgreement({ ...agreement, channel: e.target.value })}>{Object.entries(channelLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>)}
+            {field("r-agree-note", "Précision", <input id="r-agree-note" value={agreement.note} onChange={e => setAgreement({ ...agreement, note: e.target.value })} maxLength={300} />)}
+          </div>}</>}
+      </>}
+      {mode === "received" && <div className="grid gap-2 sm:grid-cols-3">
+        {field("r-amount", "Montant reçu (EUR) *", <input id="r-amount" inputMode="decimal" value={received.amount} onChange={e => setReceived({ ...received, amount: e.target.value })} maxLength={11} />)}
+        {field("r-method", "Moyen de paiement", <select id="r-method" value={received.method} onChange={e => setReceived({ ...received, method: e.target.value })}>{Object.entries(manualMethodLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>)}
+        {field("r-received", "Reçu le (date réelle)", <input id="r-received" type="date" max={parisLocal(new Date()).slice(0, 10)} value={received.receivedOn} onChange={e => setReceived({ ...received, receivedOn: e.target.value })} />)}
+      </div>}
+      {mode === "none" && field("r-justif", "Justification (aucun règlement requis) *", <input id="r-justif" value={justification} onChange={e => setJustification(e.target.value)} maxLength={400} />)}
+      {!forfaitPicked && !price && catalog == null && d.snapshot.price == null && pv && <p className="pl-alert" data-testid="retro-price-needed">Aucun tarif connu pour ce créneau : indiquez le montant de la prestation.</p>}
+      {mode === "unpaid" && <p className="text-xs">La réservation sera « confirmée, non réglée » : aucun paiement n’est demandé automatiquement au client.</p>}
+      {mode === "verify" && <p className="text-xs">La réservation sera « à vérifier » : l’équipe enregistrera ensuite le règlement constaté.</p>}
+      {r.ended && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} />Marquer aussi la prestation comme réalisée</label>}
+    </fieldset>}
+    {action === "move" && p.manualPrice && d.forfait?.use?.status !== "active" && <>
+      {field("r-mprice", `Montant validé corrigé (EUR) — vide : ${euro(d.validatedPrice)} conservé`, <input id="r-mprice" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} />)}
+      {price && field("r-mprice-reason", "Motif de la correction *", <input id="r-mprice-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} />)}
+    </>}
+    {forfaitPicked && field("r-forfait", "Forfait du client (éligibilité à la date de la prestation)", <select id="r-forfait" value={forfait} onChange={e => setForfait(e.target.value)}>
+      <option value="">Choisir</option>{(d.forfait?.options ?? []).map(o => <option key={o.bookingId} value={o.bookingId}>{o.type.replace("forfait_", "Forfait ").replace("h", " h")} · {minutesText(o.remainingMinutes)} restantes</option>)}</select>)}
+    {(action === "cancel" || action === "close") && field("r-client", "Message visible dans l’espace du client (facultatif)", <input id="r-client" value={clientMessage} onChange={e => setClientMessage(e.target.value)} maxLength={700} />)}
+    {action === "cancel" && d.forfait?.use?.status === "active" && p.role === "direction" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={restoreForfait} onChange={e => setRestoreForfait(e.target.checked)} />Restituer les heures du forfait (correction de la direction)</label>}
+    <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Motif (obligatoire, tracé)</legend>
+      {field("r-motive", "Motif *", <select id="r-motive" value={motive} onChange={e => setMotive(e.target.value as RetroMotive)} required><option value="">Choisir</option>
+        {Object.entries(retroMotives).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>)}
+      {field("r-comment", motive === "other" ? "Commentaire *" : "Commentaire (facultatif)", <input id="r-comment" value={comment} onChange={e => setComment(e.target.value)} maxLength={700} />)}
+    </fieldset>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} data-testid="retro-notify" />Informer le client de cette régularisation (message adapté à une prestation passée)</label>
+    <label className="flex items-start gap-2 text-sm font-medium"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} data-testid="retro-sure" />
+      Je confirme : {retroActions[action].toLowerCase()} pour un créneau antérieur à la date actuelle. L’opération sera tracée à mon nom avec son motif.</label>
+    <Err error={submit.error} />
+    <button type="submit" className="pl-btn pl-btn-primary" disabled={!ready || submit.isPending} data-testid="retro-submit">{submit.isPending ? "Enregistrement…" : `Enregistrer : ${retroActions[action]}`}</button>
+  </form>;
+}
+
+type Panel = "confirm" | "propose" | "refuse" | "cancel" | "move" | "convert" | "attach" | "retro";
 
 function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; name: string }[]; onDone: (msg: string, threadId: string) => void }) {
   const invalidate = useInvalidate();
@@ -427,6 +565,7 @@ function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; n
         {a.take?.allowed && <button type="button" className="pl-btn" disabled={take.isPending} onClick={() => take.mutate()}>Prendre en charge</button>}
         {button("confirm", "Confirmer")}{button("propose", "Proposer un créneau")}{button("move", "Déplacer")}{button("refuse", "Refuser")}
         {button("cancel", "Annuler", a.cancel, true)}{button("convert", "Convertir en location")}{button("attach", "Rattacher à une session")}
+        {f.dossier?.retro && f.dossier.retro.actions.length > 0 && button("retro", "Régulariser", { allowed: true })}
         <button type="button" className="pl-btn" onClick={() => setTab("conversation")}>Contacter</button>
       </div>
       {denied.map(([k, v]) => <p key={k} id={`why-${k}`} className="mt-1 text-xs text-[color:var(--pl-muted)]">{v!.reason}</p>)}
@@ -445,6 +584,7 @@ function ThreadSheet({ id, rooms, onDone }: { id: string; rooms: { id: number; n
         {panel === "cancel" && <Close fiche={f} done={done} mode="cancelled" />}
         {panel === "move" && <Move fiche={f} done={done} rooms={rooms} />}
         {panel === "attach" && <Attach fiche={f} done={done} />}
+        {panel === "retro" && f.dossier.retro && <Retro fiche={f} done={done} rooms={rooms} />}
       </section>}
       {panel === "convert" && !f.dossier && <section className="pl-card p-3"><Convert fiche={f} done={done} rooms={rooms} /></section>}
       {f.dossier?.status === "confirmed" && f.dossier.proposal && a.move?.allowed && <Withdraw fiche={f} done={done} />}

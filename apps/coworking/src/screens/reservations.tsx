@@ -106,7 +106,7 @@ export function ReservationScreen() {
         <div className="line"><dt>Adresse</dt><dd>21 Bis Rue de Faches, 59175 Vendeville</dd></div>
       </dl></div>
       {d.status === "payment" && <PayPanel threadId={d.threadId} />}
-      {d.status === "confirmed" && <SettlementPanel threadId={d.threadId} />}
+      {(d.status === "confirmed" || d.status === "completed") && <SettlementPanel threadId={d.threadId} />}
       {proposal && <section className="panel" style={{ padding: 18 }} aria-labelledby="prop">
         <h2 id="prop" className="h2" style={{ fontSize: "1.1rem" }}>{d.status === "confirmed" ? "Déplacement proposé par l’équipe" : "Créneau proposé par l’équipe"}</h2>
         <p>{proposal.dateSlots?.[0] ? when(proposal.dateSlots[0]) : ""}{proposal.price ? ` · ${euro(proposal.price)}` : ""}</p>
