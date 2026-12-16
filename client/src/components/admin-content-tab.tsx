@@ -549,10 +549,9 @@ export function AdminContentTab() {
             <CardTitle className="text-base">Section Hero (bannière d'accueil)</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <FieldEditor section="accueil" fieldKey="hero_title" label="Titre principal" multiline rows={2}
-              fallback="Centre de Formation" />
-            <p className="text-xs text-muted-foreground -mt-1">Astuce : utilisez une nouvelle ligne pour couper le titre en deux.</p>
-            <FieldEditor section="accueil" fieldKey="hero_subtitle" label="Sous-titre" fallback="Beauté & Bien-être" />
+            <FieldEditor section="accueil" fieldKey="hero_heading" label="Titre principal (H1)" multiline rows={2}
+              fallback="Formez-vous. Lancez-vous. Développez votre activité." />
+            <FieldEditor section="accueil" fieldKey="hero_lead" label="Sous-titre" multiline rows={3} fallback="Votre centre de formation esthétique et vos espaces professionnels dédiés aux métiers de la beauté et du bien-être, à Vendeville, près de Lille." />
           </CardContent>
         </Card>
 

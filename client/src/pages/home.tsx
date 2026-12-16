@@ -21,6 +21,10 @@ const sectionTitle = "font-serif text-3xl leading-tight text-mbl-ink sm:text-4xl
 const paragraph = "text-[15px] leading-relaxed text-mbl-body sm:text-base";
 export const primaryButton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mbl-gold px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-mbl-gold-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mbl-gold-dark";
 export const secondaryButton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-mbl-gold bg-white/60 px-6 text-sm font-semibold text-mbl-gold-dark transition-colors hover:bg-mbl-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mbl-gold-dark";
+// Textes du hero (refonte) : modifiables dans l'administration (accueil.hero_heading / hero_lead) ; les anciennes clés
+// hero_title / hero_subtitle de l'ancien bandeau ne sont plus affichées et restent en base, intactes.
+export const HERO_HEADING = "Formez-vous. Lancez-vous. Développez votre activité.";
+export const HERO_LEAD = "Votre centre de formation esthétique et vos espaces professionnels dédiés aux métiers de la beauté et du bien-être, à Vendeville, près de Lille.";
 const card = "rounded-2xl border border-mbl-line bg-white/80 shadow-sm shadow-stone-900/5";
 
 const euros = (price: string) => Number(price).toLocaleString("fr-FR", { minimumFractionDigits: Number(price) % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -89,10 +93,10 @@ export default function Home() {
         <div className="min-w-0">
           <p className={eyebrow}>Maison Beaux Lieux · Vendeville, près de Lille</p>
           <h1 className="mt-4 text-balance font-serif text-[clamp(2.2rem,4.6vw,3.9rem)] leading-[1.08] text-mbl-ink" data-testid="text-hero-title">
-            Formez-vous. Lancez-vous. Développez votre activité.
+            {c("accueil", "hero_heading", HERO_HEADING)}
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">
-            Votre centre de formation esthétique et vos espaces professionnels dédiés aux métiers de la beauté et du bien-être, à Vendeville, près de Lille.
+            {c("accueil", "hero_lead", HERO_LEAD)}
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <Link href="/formations" className={primaryButton} data-testid="button-hero-formations">Découvrir les formations <ArrowRight className="h-4 w-4" aria-hidden /></Link>
