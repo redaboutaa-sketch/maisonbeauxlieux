@@ -72,7 +72,7 @@ export function PackShop({ spaceId, compact = false }: { spaceId?: number; compa
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={accepted} onChange={e => setAccepted(e.target.checked)} data-testid="pack-accept" />
           J’accepte ces conditions du pack (espace, validité, utilisation sur demande de créneau confirmée par l’équipe).</label>
         <Button onClick={() => buy.mutate()} disabled={!accepted || buy.isPending} data-testid="button-pack-checkout"><CreditCard className="mr-2 h-4 w-4" aria-hidden />Payer {euros(space.forfaits.find(f => f.hours === picked)!.price)}</Button>
-        <p className="text-xs text-muted-foreground">Paiement sécurisé par Stripe. Aucune donnée de carte n’est conservée par la Maison Beauxlieux.</p>
+        <p className="text-xs text-muted-foreground">Paiement sécurisé par Stripe. Aucune donnée de carte n’est conservée par la Maison Beaux Lieux.</p>
       </>}
       <Err error={buy.error} />
     </div>}

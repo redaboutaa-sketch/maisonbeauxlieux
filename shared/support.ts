@@ -5,9 +5,10 @@ export const categories = {
   financement: "Financement",
   location: "Location d’espace",
   visite: "Visite",
+  projet: "Projet d’installation",
   autre: "Autre",
 } as const;
-export const categoryKeys = ["formation", "financement", "location", "visite", "autre"] as const;
+export const categoryKeys = ["formation", "financement", "location", "visite", "projet", "autre"] as const;
 export const statuses = {
   new: "Nouveau",
   active: "En cours",

@@ -38,7 +38,7 @@ export function PayPanel({ threadId }: { threadId: string }) {
     <p className="text-sm">L’équipe a accepté votre demande. Le créneau vous est réservé jusqu’au <strong>{order.holdUntil ? formatParis(order.holdUntil) : "—"}</strong> ; la réservation est confirmée dès réception du paiement.</p>
     <p className="text-xl font-semibold">{centsText(order.amountCents)} <span className="text-sm font-normal text-muted-foreground">TTC</span></p>
     <Button onClick={() => pay.mutate()} disabled={pay.isPending} data-testid="button-pay"><CreditCard className="mr-2 h-4 w-4" aria-hidden /> Payer et confirmer</Button>
-    <p className="text-xs text-muted-foreground">Paiement sécurisé par carte bancaire sur la page Stripe. Aucune donnée de carte n’est conservée par la Maison Beauxlieux.</p>
+    <p className="text-xs text-muted-foreground">Paiement sécurisé par carte bancaire sur la page Stripe. Aucune donnée de carte n’est conservée par la Maison Beaux Lieux.</p>
     <Err error={pay.error} />
   </section>;
 }
@@ -82,7 +82,7 @@ export function SettlementPanel({ threadId, kind = "rental" }: { threadId: strin
       <Button onClick={() => pay.mutate()} disabled={pay.isPending} className="w-full sm:w-auto" data-testid="button-settle">
         <CreditCard className="mr-2 h-4 w-4" aria-hidden /> {s.resume ? "Reprendre le paiement" : kind === "training" ? "Payer mon inscription" : "Payer ma réservation"} — {amountText(s.remainingCents)}
       </Button>
-      <p className="text-xs text-muted-foreground">Paiement sécurisé par Stripe. Aucune donnée de carte n’est conservée par la Maison Beauxlieux.</p>
+      <p className="text-xs text-muted-foreground">Paiement sécurisé par Stripe. Aucune donnée de carte n’est conservée par la Maison Beaux Lieux.</p>
     </>}
     {!s.eligible && !paid && s.message && <p className="text-sm text-muted-foreground">{s.message}</p>}
     <Err error={pay.error} />

@@ -6,6 +6,7 @@
 // l'un de l'autre. Aucun prix, horaire, capacité, session ni coordonnée n'est recopié.
 import { SITE_URL } from "../shared/seo";
 import { shortSpaceName } from "../shared/agenda";
+import { trainingCategories } from "../shared/training-categories";
 
 type SpaceRef = { name: string; slug: string };
 
@@ -19,9 +20,9 @@ export function buildLlmsTxt(spaces: SpaceRef[]): string {
     .map(space => ({ title: plain(shortSpaceName(space.name)), slug: space.slug }))
     .sort((a, b) => a.title.localeCompare(b.title, "fr"));
   return [
-    "# Maison Beauxlieux",
+    "# Maison Beaux Lieux",
     "",
-    "> Maison Beauxlieux est un lieu situé à Vendeville, près de Lille, qui loue des espaces équipés aux professionnels de la beauté et du bien-être et propose des formations esthétiques.",
+    "> Maison Beaux Lieux est un lieu situé à Vendeville, près de Lille, qui loue des espaces équipés aux professionnels de la beauté et du bien-être et propose des formations esthétiques.",
     "",
     "La location d’espaces et les formations sont deux offres distinctes. Les tarifs, équipements, usages, programmes, sessions et horaires sont publiés sur les pages liées et ne sont pas recopiés ici. Une demande de location ou d’inscription est soumise à la confirmation de l’équipe.",
     "",
@@ -30,18 +31,18 @@ export function buildLlmsTxt(spaces: SpaceRef[]): string {
     "## Ressources principales",
     "",
     link("Accueil", "/", "présentation du lieu, de la location d’espaces et des formations."),
-    link("À propos", "/a-propos", "histoire, mission et valeurs de Maison Beauxlieux."),
+    link("À propos", "/a-propos", "histoire, mission et valeurs de Maison Beaux Lieux."),
     link("Témoignages", "/temoignages", "avis publiés après une formation ou une location d’espace."),
     "",
     "## Location d’espaces",
     "",
     link("Espaces", "/espaces", "liste des espaces à louer, avec leur surface et l’accès à chaque fiche."),
     ...fiches.map(fiche => link(fiche.title, `/espaces/${fiche.slug}`, "fiche de l’espace : surface, équipements, usages et tarifs.")),
-    link("Tarifs", "/tarifs", "grille tarifaire en vigueur des espaces et prix des formations."),
+    link("Tarifs", "/tarifs", "grille tarifaire en vigueur des espaces et prix des formations. Les tarifs horaires des espaces sont affichés hors taxes avec leur équivalent TTC ; demi-journées, journées et forfaits d’heures sont affichés TTC."),
     "",
     "## Formations",
     "",
-    link("Formations", "/formations", "catalogue des formations esthétiques, avec l’accès au programme de chacune."),
+    link("Formations", "/formations", `catalogue des formations esthétiques, avec l’accès au programme de chacune. Catégories : ${Object.values(trainingCategories).join(", ")}.`),
     link("Calendrier des formations", "/calendrier", "prochaines sessions publiées et leur disponibilité."),
     "",
     "## Informations pratiques",

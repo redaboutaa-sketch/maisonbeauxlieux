@@ -46,7 +46,7 @@ export function Home() {
   return <Shell>
     <div className="topbar mobile-only">
       <span />
-      <Link href="/" className="brand" aria-label="Maison Beauxlieux, accueil"><Logo height={64} /></Link>
+      <Link href="/" className="brand" aria-label="Maison Beaux Lieux, accueil"><Logo height={64} /></Link>
       <Link href="/compte" className="icon-btn" aria-label={me.data ? "Mon compte" : "Se connecter ou créer un compte"}><User {...icon} /></Link>
     </div>
     <div className="home-grid">

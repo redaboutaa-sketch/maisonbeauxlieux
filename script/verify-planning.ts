@@ -837,6 +837,26 @@ try {
   const [retroEvent] = await db.select().from(S.agendaEvents).where(and(eq(S.agendaEvents.threadId, retro.threadId), eq(S.agendaEvents.to, "received")));
   assert.equal((retroEvent.data as { retro?: string }).retro, "Oubli de saisie à l’accueil", "Motif tracé (interne)");
   ok("Saisie rétroactive · direction et planning seulement (accueil 403), 30 derniers jours, location seulement, règles d’ouverture vérifiées, motif interne tracé ; confirmation avec forfait (60 min débitées), occupation passée créée ; aucun e-mail au client (confirmation, fin, avis), notification dans Mon compte ; sans saisie rétroactive, créneau passé toujours refusé");
+  // ——— Indicateurs commerciaux (refonte du 16/12/2026) : direction seulement, données réelles, période validée ———
+  {
+    const C = "/api/team/planning/commercial";
+    const year = new Date().getUTCFullYear();
+    const range = `from=${year - 1}-01-01&to=${year + 2}-12-31`;
+    await planner(`${C}?${range}`, "GET", undefined, 403);
+    await desk(`${C}?${range}`, "GET", undefined, 403);
+    await direction(`${C}?from=2027-02-01&to=2027-01-01`, "GET", undefined, 400);
+    const k = await direction(`${C}?${range}`);
+    const [counts] = (await db.execute(sql`select (select count(*) from support_threads)::int as threads,
+      (select count(*) from agenda_dossiers where kind = 'rental' and status in ('confirmed', 'completed'))::int as rentals,
+      (select count(*) from credit_uses where status = 'active')::int as uses`)).rows as { threads: number; rentals: number; uses: number }[];
+    assert.equal(k.prospects.total, counts.threads, "Prospects = demandes réellement reçues sur la période");
+    assert.equal(k.rentals.confirmed, counts.rentals, "Locations confirmées comptées une fois");
+    assert.ok(k.requests.conversionRate === null || (k.requests.conversionRate >= 0 && k.requests.conversionRate <= 1));
+    assert.ok(k.packs.hoursUsed >= 1, "Heures de forfait consommées comptées");
+    const empty = await direction(`${C}?from=2001-01-01&to=2001-01-31`);
+    assert.deepEqual([empty.prospects.total, empty.requests.conversionRate, empty.trainings.fillRate, empty.payments.remainingCents], [0, null, null, 0], "Période vide : zéros et taux non calculables (null), jamais de valeur fictive");
+    ok("Indicateurs commerciaux : direction seulement (planning et accueil 403), période validée (400), prospects et locations confirmées conformes aux données, forfaits consommés comptés, période vide sans valeur inventée");
+  }
   await writeFile(`${process.env.MAISON_FIXTURE_DIR ?? "/tmp"}/planning-results.txt`, results.join("\n") + "\n");
   console.log(results.join("\n"));
   console.log(`Planning vérifié : ${results.length} groupes de contrôles conformes.`);

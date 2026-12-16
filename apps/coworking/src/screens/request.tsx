@@ -87,7 +87,7 @@ export function RequestScreen() {
       </dl></div>
       {quote.error && <Notice tone="error">{(quote.error as Error).message}{" "}
         {(quote.error as ApiError).status === 409 || (quote.error as ApiError).status === 400 ? <Link href={space ? `/espaces/${space.slug}` : "/"}>Choisir un autre créneau</Link> : null}</Notice>}
-      {!pack && <Notice tone="info"><span data-testid="request-payment-text">Le montant est calculé par la Maison Beauxlieux. Aucun paiement n’est demandé à l’envoi de la demande. {paymentText.text}</span>
+      {!pack && <Notice tone="info"><span data-testid="request-payment-text">Le montant est calculé par la Maison Beaux Lieux. Aucun paiement n’est demandé à l’envoi de la demande. {paymentText.text}</span>
         {paymentText.secure && <><br /><strong data-testid="request-payment-secure">{paymentText.secure}</strong></>}</Notice>}
 
       {me.error ? <ErrorBox error={me.error} retry={() => me.refetch()} /> : !me.data ? <div className="panel" style={{ padding: 18 }}>

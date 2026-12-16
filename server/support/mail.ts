@@ -169,7 +169,7 @@ export async function drainSupportMail(send: (mail: Mail) => Promise<void>, conf
     try {
       await send({
         to: job.kind === "team" ? config.team! : thread.email,
-        subject: `${subject} — Maison Beauxlieux`,
+        subject: `${subject} — Maison Beaux Lieux`,
         text: `${body}\n\nPour échanger avec nous, utilisez le fil sur le site. Ne répondez pas à cet e-mail automatique.`,
         messageId: `<maison-support-${job.id}@${new URL(config.origin).hostname}>`,
       });

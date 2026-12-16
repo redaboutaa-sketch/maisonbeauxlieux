@@ -75,6 +75,20 @@ export default {
           foreground: "hsl(var(--sidebar-accent-foreground) / <alpha-value>)",
           border: "var(--sidebar-accent-border)"
         },
+        // Design system Maison Beaux Lieux (refonte premium du 16/12/2026) : palette unique ivoire / crème / taupe / doré / brun doux.
+        mbl: {
+          ivory: "#fbf8f3",
+          cream: "#f5efe6",
+          sand: "#e8dccd",
+          line: "#e3d6c5",
+          taupe: "#7d6a5a",
+          gold: "#a9864e",
+          "gold-dark": "#8a6a36",
+          brown: "#3e2d25",
+          ink: "#2c2420",
+          body: "#5d4c3f",
+          muted: "#8a7766",
+        },
         status: {
           online: "rgb(34 197 94)",
           away: "rgb(245 158 11)",

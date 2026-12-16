@@ -150,9 +150,12 @@ export default function SpaceDetail() {
                   <p className="mt-4 text-xs text-[#888]">{taxNotice(tarifs.data?.tax)}, sans supplément le week-end. {requestPaymentText(payments.data?.settlement?.rental).short}</p>
                   <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-space">
                     <Link href={rentalHref(space.id)}>
-                      Demander ce créneau
+                      Demander un créneau
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />
                     </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="mt-3 h-auto w-full whitespace-normal border-mbl-gold py-3 text-center text-xs uppercase tracking-widest text-mbl-gold-dark" size="lg" data-testid="button-visit-space">
+                    <Link href={questionHref({ space: space.slug, category: "visite" })}>Programmer une visite</Link>
                   </Button>
                   <Link href={questionHref({ space: space.slug })} className="mt-4 block text-center text-sm font-medium underline">Poser une question</Link>
                 </CardContent>

@@ -13,7 +13,7 @@ export default function Contact() {
         <div className="absolute inset-0">
           <OptimizedImage
             src="/images/section-beauty-products.png"
-            alt="Contacter Maison Beauxlieux — coworking beauté Vendeville, près de Lille"
+            alt="Contacter Maison Beaux Lieux — coworking beauté Vendeville, près de Lille"
             className="h-full w-full object-cover"
             fetchPriority="high"
           />

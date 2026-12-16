@@ -196,7 +196,7 @@ try {
   assert.equal(r.results[0].starts[0], "14:15", "Maintenance : salle indisponible jusqu’à 14:00 + préparation");
   const [training] = await db.insert(S.trainings).values({ title: "Formation fixture", slug: "formation-fixture", duration: "1 jour", description: "Fixture", audience: "Pros", price: "100.00" }).returning();
   await direction(`${A}/sessions`, "POST", { trainingId: training.id, variant: null, spaceId: eq2.id, capacity: 3, staff: 1, slots: [{ start: `${W2}T14:30`, end: `${W2}T18:00` }],
-    location: "Maison Beauxlieux (fixture)", deadline: null, status: "published", priceOverride: null });
+    location: "Maison Beaux Lieux (fixture)", deadline: null, status: "published", priceOverride: null });
   r = await avail({ date: W2, formula: "hour", minutes: 60, space: eq2.id });
   assert.ok(!r.results[0].starts.some((s: string) => s >= "13:45" && s < "18:15"), "Formation associée à l’espace : plage retirée");
   assert.ok(r.results[0].starts.includes("18:30"));

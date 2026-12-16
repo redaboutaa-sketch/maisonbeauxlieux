@@ -638,7 +638,7 @@ export default function MonCompte() {
       {/* Print header */}
       <div className="hidden print:block mb-6">
         <h1 className="font-serif text-2xl font-bold">Récapitulatif — {user.firstName} {user.lastName}</h1>
-        <p className="text-sm text-gray-500">Maison Beauxlieux · Imprimé le {format(now, "d MMMM yyyy", { locale: fr })}</p>
+        <p className="text-sm text-gray-500">Maison Beaux Lieux · Imprimé le {format(now, "d MMMM yyyy", { locale: fr })}</p>
       </div>
 
       {/* Stats */}
@@ -939,7 +939,7 @@ export default function MonCompte() {
             </tbody>
           </table>
         )}
-        <p className="mt-6 text-xs text-gray-400">Maison Beauxlieux — 21 Bis Rue de Faches, 59175 Vendeville</p>
+        <p className="mt-6 text-xs text-gray-400">Maison Beaux Lieux — 21 Bis Rue de Faches, 59175 Vendeville</p>
       </div>
 
       {slotModalForfait && (

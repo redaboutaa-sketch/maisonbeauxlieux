@@ -34,7 +34,7 @@ export function Results() {
         <p className="muted small" aria-live="polite">{open.length ? `${open.length} espace${open.length > 1 ? "s" : ""} disponible${open.length > 1 ? "s" : ""}` : "Aucun espace disponible"} · {formulaNames[search.formula!]}{search.minutes ? ` (${durationLabel(search.minutes)})` : ""}. Disponibilité indicative, vérifiée à nouveau par l’équipe avant confirmation.</p>
         {open.length === 0 && <Notice tone="neutral">
           {others.some(o => o.status === "appointment") ? "Ce jour est sur rendez-vous : envoyez une demande depuis la fiche d’un espace ou contactez l’équipe."
-            : others.every(o => o.status === "closed") ? "La Maison Beauxlieux est fermée ce jour-là. Essayez une autre date."
+            : others.every(o => o.status === "closed") ? "La Maison Beaux Lieux est fermée ce jour-là. Essayez une autre date."
             : "Aucun espace n’est libre pour cette date et cette durée. Essayez une autre date ou une autre durée."}
         </Notice>}
         <div className="cards" style={{ marginTop: 12 }}>

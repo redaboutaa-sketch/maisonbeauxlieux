@@ -46,6 +46,6 @@ export function Forfaits() {
           </article>;
         })}
       <PackPurchase spaces={catalog.data ?? []} />
-      <p className="help">Les heures sont débitées uniquement lorsqu’une réservation réglée par forfait est confirmée par l’équipe. Une annulation validée restitue les heures selon les règles de la Maison Beauxlieux.</p>
+      <p className="help">Les heures sont débitées uniquement lorsqu’une réservation réglée par forfait est confirmée par l’équipe. Une annulation validée restitue les heures selon les règles de la Maison Beaux Lieux.</p>
     </div></Shell>;
 }

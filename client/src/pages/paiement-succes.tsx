@@ -114,7 +114,7 @@ export default function PaiementSucces() {
             </div>
 
             <p className="text-sm uppercase tracking-widest text-muted-foreground font-medium mb-2">
-              Maison Beauxlieux
+              Maison Beaux Lieux
             </p>
             <h2 className="font-serif text-2xl font-bold text-foreground" data-testid="text-success-title">
               {isDeposit ? "Place réservée !" : "Réservation confirmée !"}

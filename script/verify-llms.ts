@@ -15,7 +15,7 @@ const text = buildLlmsTxt(spaces);
 const lines = text.split("\n");
 const links = lines.filter(line => line.startsWith("- "));
 
-check(lines[0] === "# Maison Beauxlieux" && lines.filter(line => line.startsWith("# ")).length === 1, "Un seul H1, en première ligne");
+check(lines[0] === "# Maison Beaux Lieux" && lines.filter(line => line.startsWith("# ")).length === 1, "Un seul H1, en première ligne");
 check(lines.filter(line => line.startsWith("> ")).length === 1, "Une présentation en citation");
 check(lines.filter(line => line.startsWith("## ")).length === 5, "Cinq sections H2");
 check(links.every(line => /^- \[[^\[\]()]+\]\(https:\/\/maisonbeauxlieux\.com(\/[a-z0-9/-]*)?\): \S.+$/.test(line)), "Liens absolus bien formés sur le domaine canonique");

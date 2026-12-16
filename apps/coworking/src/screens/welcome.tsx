@@ -10,8 +10,8 @@ export function Welcome() {
   const start = () => { try { localStorage.setItem(WELCOME_KEY, "1"); } catch { /* */ } navigate("/", { replace: true }); };
   return <main className="welcome" id="contenu">
     <div className="photo">
-      <img src={WELCOME_PHOTO} alt="Accueil de la Maison Beauxlieux : comptoir lumineux et salon d’attente" />
-      <div className="logo-wrap"><img src={WELCOME_LOGO} alt="Maison Beauxlieux" width={400} height={318} /></div>
+      <img src={WELCOME_PHOTO} alt="Accueil de la Maison Beaux Lieux : comptoir lumineux et salon d’attente" />
+      <div className="logo-wrap"><img src={WELCOME_LOGO} alt="Maison Beaux Lieux" width={400} height={318} /></div>
     </div>
     <div className="content">
       <h1 className="tagline">Réservez votre espace beauté, quand vous en avez besoin.</h1>

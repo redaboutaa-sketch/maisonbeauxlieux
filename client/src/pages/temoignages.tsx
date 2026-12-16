@@ -10,7 +10,7 @@ export default function Temoignages() {
   const query = useQuery<PublicReviews>({ queryKey: [reviewApiKey(kind, undefined, page)], staleTime: 0 });
   const scope = kind === "training" ? "les formations" : kind === "rental" ? "les locations" : "les formations et les locations";
   const pageLink = (n: number) => `/temoignages?${new URLSearchParams({ ...(kind ? { type: kind } : {}), page: String(n + 1) })}`;
-  return <RequestShell heading="Témoignages" paragraph="Des retours après une formation terminée ou une location effectuée à Maison Beauxlieux. Seuls les avis dont la publication a été autorisée apparaissent ici.">
+  return <RequestShell heading="Témoignages" paragraph="Des retours après une formation terminée ou une location effectuée à Maison Beaux Lieux. Seuls les avis dont la publication a été autorisée apparaissent ici.">
     <nav aria-label="Filtrer les témoignages" className="flex flex-wrap gap-2">
       {([["Tous", undefined], ["Formations", "training"], ["Locations", "rental"]] as const).map(([label, value]) =>
         <Link key={label} href={value ? `/temoignages?type=${value}` : "/temoignages"} aria-current={kind === value ? "page" : undefined}

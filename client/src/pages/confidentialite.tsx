@@ -9,7 +9,7 @@ export default function Confidentialite() {
   return (
     <article className="mx-auto max-w-3xl space-y-8 px-6 pb-20 pt-12 text-foreground">
       <header className="space-y-3">
-        <p className="text-sm font-semibold text-muted-foreground">Maison Beauxlieux</p>
+        <p className="text-sm font-semibold text-muted-foreground">Maison Beaux Lieux</p>
         <h1 className="font-serif text-3xl font-bold sm:text-4xl">Confidentialité des demandes</h1>
         <p className="text-muted-foreground">Cette notice décrit l’usage de vos données lorsque vous écrivez à l’équipe depuis le site.</p>
       </header>
@@ -19,7 +19,7 @@ export default function Confidentialite() {
       </section>
       <section className="space-y-2">
         <h2 className="font-serif text-xl font-bold">Qui peut accéder au dossier ?</h2>
-        <p>L’équipe Maison Beauxlieux traite les demandes. Les dossiers sont accessibles aux personnes habilitées et, après vérification de l’adresse e-mail par un code personnel, au titulaire du compte associé. L’hébergeur et le prestataire d’envoi interviennent pour fournir le service.</p>
+        <p>L’équipe Maison Beaux Lieux traite les demandes. Les dossiers sont accessibles aux personnes habilitées et, après vérification de l’adresse e-mail par un code personnel, au titulaire du compte associé. L’hébergeur et le prestataire d’envoi interviennent pour fournir le service.</p>
         <p>Ne communiquez pas de mot de passe, de justificatif d’identité ni de donnée sensible dans le formulaire.</p>
       </section>
       <section className="space-y-2">
@@ -28,7 +28,7 @@ export default function Confidentialite() {
         <p>Sans votre autorisation, la note et le commentaire restent internes. Avec votre autorisation, l’équipe peut publier votre avis, votre nom d’affichage, votre activité si vous l’avez renseignée, et le contexte de l’expérience. Vous pouvez retirer cette autorisation dans le dossier correspondant, dans Mon compte → Mes messages, ou nous contacter pour exercer vos droits.</p>
         <h2 className="font-serif text-xl font-bold" id="application">Application de réservation d’espaces</h2>
         <p>L’application (app.maisonbeauxlieux.com, et ses versions iPhone et Android) utilise le même compte que le site. Elle traite : vos nom, prénom, e-mail et téléphone ; votre mot de passe, enregistré sous forme chiffrée irréversible ; vos demandes de location (espace, date, horaire, format, nombre de personnes, activité prévue, besoins indiqués, souhait de régler avec un forfait), les échanges avec l’équipe et le suivi de vos réservations ; vos forfaits d’heures (solde, échéance, utilisations) ; les espaces que vous ajoutez en favoris.</p>
-        <p>Paiement en ligne (réservations confirmées, packs d’heures) : il se fait sur la page sécurisée de Stripe, ouverte dans le navigateur de votre appareil. Vos données de carte sont saisies chez Stripe et ne sont jamais reçues ni conservées par Maison Beauxlieux ; nous conservons la référence, le montant, la date et le statut du paiement et des éventuels remboursements, pour le suivi de votre réservation et nos obligations comptables.</p>
+        <p>Paiement en ligne (réservations confirmées, packs d’heures) : il se fait sur la page sécurisée de Stripe, ouverte dans le navigateur de votre appareil. Vos données de carte sont saisies chez Stripe et ne sont jamais reçues ni conservées par Maison Beaux Lieux ; nous conservons la référence, le montant, la date et le statut du paiement et des éventuels remboursements, pour le suivi de votre réservation et nos obligations comptables.</p>
         <p>Ces données servent uniquement à traiter vos demandes, gérer vos réservations et vos forfaits, et vous informer de leur suivi. L’application ne contient ni publicité, ni outil de mesure d’audience, ni traceur publicitaire. Elle ne demande accès ni à votre position, ni à vos contacts, ni à votre appareil photo.</p>
         <p>Sur votre appareil, l’application conserve votre session de connexion, vos préférences de recherche et, sans compte, vos favoris. Une copie de l’interface peut être conservée pour s’afficher hors connexion ; elle ne contient aucune donnée personnelle. La déconnexion efface la session.</p>
         <p id="suppression">Vous pouvez supprimer votre compte vous-même depuis l’application (Compte → Supprimer mon compte), après confirmation de votre mot de passe, ou en écrivant à l’équipe. La suppression est immédiate : nom, prénom, e-mail, téléphone, messages et accès sont effacés, et toutes vos sessions sont fermées. Les heures restantes sur vos packs sont perdues. Une réservation confirmée à venir doit d’abord être annulée avec l’équipe. Les informations que la loi impose de conserver (réservations réglées, paiements, remboursements, packs achetés) sont gardées sans votre nom ni vos coordonnées pendant la durée légale, puis supprimées.</p>

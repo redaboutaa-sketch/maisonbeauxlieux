@@ -114,7 +114,7 @@ export default function Paiement() {
     <div className="min-h-[calc(100vh-5rem)] bg-gradient-to-b from-[hsl(var(--warm-beige))] to-background py-10 px-4">
       <div className="mx-auto max-w-2xl">
         <div className="mb-8 text-center">
-          <p className="text-sm uppercase tracking-widest text-muted-foreground font-medium mb-2">Maison Beauxlieux</p>
+          <p className="text-sm uppercase tracking-widest text-muted-foreground font-medium mb-2">Maison Beaux Lieux</p>
           <h1 className="font-serif text-3xl font-bold text-foreground" data-testid="text-payment-title">
             {completeDeposit ? "Solde restant" : "Finaliser votre réservation"}
           </h1>

@@ -88,7 +88,7 @@ export default function DonnerUnAvis() {
       <p className="text-sm text-muted-foreground">Ne saisissez pas de coordonnées, ni de données personnelles concernant d’autres personnes.</p>
       <label className="flex items-start gap-3 rounded-md border p-4 text-sm">
         <input className="mt-1" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
-        <span>J’autorise Maison Beauxlieux à publier sur son site ma note, mon commentaire, mon nom d’affichage, mon activité si renseignée et le contexte de mon expérience. Je peux retirer cette autorisation à tout moment.</span>
+        <span>J’autorise Maison Beaux Lieux à publier sur son site ma note, mon commentaire, mon nom d’affichage, mon activité si renseignée et le contexte de mon expérience. Je peux retirer cette autorisation à tout moment.</span>
       </label>
       <p className="text-sm text-muted-foreground">Sans autorisation, l’avis reste interne. Voir la <Link className="text-primary underline" href="/confidentialite">politique de confidentialité</Link>.</p>
       <ErrorText error={error} />

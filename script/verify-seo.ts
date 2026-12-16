@@ -132,8 +132,8 @@ if (trainings.length) {
   check(decode(variantOutput.html).includes("850") && decode(variantOutput.html).includes("Deux forfaits possibles"), "Production SSR : les deux forfaits sont affichés");
   check(JSON.stringify(pageSeo(`/formations/${changed.slug}`, { content, training: variants })).includes('"850.00"'), "SEO : le deuxième forfait est présent dans les offres");
 }
-const changedContent = content.filter(item => !(item.section === "accueil" && item.key === "hero_title"));
-changedContent.push({ section: "accueil", key: "hero_title", value: "Vérification CMS non persistée" } as SiteContent);
+const changedContent = content.filter(item => !(item.section === "accueil" && item.key === "hero_heading"));
+changedContent.push({ section: "accueil", key: "hero_heading", value: "Vérification CMS non persistée" } as SiteContent);
 check(renderer.renderPage("/", [{ queryKey: ["/api/auth/me"], data: null }, { queryKey: ["/api/content"], data: changedContent }]).html.includes("Vérification CMS non persistée"), "Production SSR : mise à jour du CMS répercutée");
 const builtTemplate = await readFile("dist/public/index.html", "utf-8");
 check(builtTemplate.includes("<!--page-head-->") && builtTemplate.includes("<!--page-body-->") && builtTemplate.includes("<!--page-state-->"), "Build : points d’injection SSR conservés");

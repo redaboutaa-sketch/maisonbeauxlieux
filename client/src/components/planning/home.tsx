@@ -6,6 +6,7 @@ import { T, addDays, age, conversationLabels, dayLabel, dayOf, hhmm, kindLabels,
 import { DayView, MobileList, MonthView, WeekGrid, ruleSummary } from "./grid";
 import { Sheet, type SheetTarget } from "./sheet";
 import { NewRequest } from "./requests";
+import { CommercialPanel } from "./commercial";
 import { BlockForm } from "@/components/agenda/admin-planning";
 import { rentalStates, trainingStates } from "@shared/agenda";
 
@@ -131,6 +132,7 @@ export function PlanningHome() {
         o.kpis.nextTraining ? `${o.kpis.nextTraining.title} · ${o.kpis.nextTraining.seats}/${o.kpis.nextTraining.capacity} places${o.kpis.nextTraining.room ? ` · ${o.kpis.nextTraining.room}` : ""}` : "Aucune session publiée",
         () => o.kpis.nextTraining ? url.set({ vue: "jour", date: o.kpis.nextTraining.start.slice(0, 10) }) : url.set({ section: "formations" }), "kpi-training")}
     </section>}
+    {p?.teamAccess && <CommercialPanel />}
     {o && o.missingRules.length > 0 && <details className="pl-note pl-rules-note" data-testid="missing-rules">
       <summary>Règles à renseigner pour {o.missingRules.length} espace{o.missingRules.length > 1 ? "s" : ""} · confirmation directe impossible</summary>
       <p className="mt-1">{o.missingRules.map(r => `${r.name} (${r.missing.join(", ")})`).join(" ; ")}.

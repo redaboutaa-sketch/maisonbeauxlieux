@@ -9,73 +9,50 @@ import { ArrowRight, Clock, Info, CalendarDays } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Training, TrainingSession } from "@shared/schema";
+import type { PublicSession } from "@shared/agenda";
+import { questionHref } from "@shared/support";
+import { isTrainingCategory, trainingCategories, trainingCategory, type TrainingCategory } from "@shared/training-categories";
+import { useLocation, useSearch } from "wouter";
 import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
 import { TrainingPrice } from "@/components/training-price";
 
-function TrainingCard({ training }: { training: Training }) {
+/** Statut public d'une session : calculé sur les inscriptions confirmées (places servies par l'agenda). */
+function seatStatus(s: PublicSession) {
+  if (s.availability === "closed") return { label: "Inscriptions clôturées", tone: "bg-stone-100 text-stone-700" };
+  if (s.availability === "waitlist" || s.seats <= 0) return { label: "Complet", tone: "bg-red-50 text-red-700" };
+  if (s.capacity && s.seats <= 2) return { label: `Dernières places (${s.seats})`, tone: "bg-amber-50 text-amber-800" };
+  return { label: `${s.seats} place${s.seats > 1 ? "s" : ""} disponible${s.seats > 1 ? "s" : ""}`, tone: "bg-emerald-50 text-emerald-800" };
+}
+const dayLabel = (s: PublicSession) => {
+  const first = s.firstDay ?? s.slots[0]?.start.slice(0, 10); const last = s.lastDay ?? s.slots[s.slots.length - 1]?.start.slice(0, 10);
+  const f = (d: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  return !first ? "" : first === last ? f(first) : `du ${f(first)} au ${f(last)}`;
+};
+
+function TrainingCard({ training, next }: { training: Training; next?: PublicSession }) {
+  const category = trainingCategory(training.slug);
+  const status = next ? seatStatus(next) : null;
   return (
-    <div
-      className="flex min-w-0 flex-col border border-[#ece8e2] bg-white hover:border-[#d4c9bc] transition-colors duration-300"
-      data-testid={`card-training-${training.id}`}
-    >
-      <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-7">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-          <h2
-            className="font-serif text-lg font-bold text-[#2c2c2c] leading-snug"
-            data-testid={`text-training-title-${training.id}`}
-          >
-            {training.title}
-          </h2>
-          {training.duration && training.duration !== "À définir" && (
-            <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#999] border border-[#e8e3dc] px-2.5 py-1 mt-0.5">
-              <Clock className="h-2.5 w-2.5" />
-              {training.duration}
-            </span>
-          )}
-        </div>
-
-        <p className="text-xs text-primary font-medium uppercase tracking-[0.12em] mb-3">
-          {training.audience}
-        </p>
-
-        <p className="text-sm text-[#888] leading-relaxed line-clamp-2 flex-1 mb-6">
-          {training.description}
-        </p>
-
-        <div className="grid grid-cols-2 gap-3 mb-6">
-          <div className="bg-[#f9f6f2] p-4 text-center">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#aaa] mb-1.5">
-              Fonds propres
-            </p>
-            <p className="font-bold text-[#2c2c2c] text-xl leading-none" data-testid={`text-training-price-fp-${training.id}`}>
-              <TrainingPrice training={training} />
-            </p>
-          </div>
-          <Link href="/contact" className="bg-primary/5 border border-primary/15 p-4 text-center text-xs text-primary flex items-center justify-center">
-            Demander un devis et étudier le financement
-          </Link>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-            <Button asChild
-              variant="outline"
-              size="sm"
-              className="uppercase tracking-widest text-[10px]"
-              data-testid={`button-training-detail-${training.id}`}
-            >
-              <Link href={`/formations/${training.slug}`}>Programme</Link>
-            </Button>
-            <Button asChild
-              size="sm"
-              className="h-auto max-w-full whitespace-normal py-2 text-left text-[10px] uppercase tracking-widest"
-              data-testid={`button-training-reserve-${training.id}`}
-            >
-              <Link href={enrollmentHref(training.id)}>Demander une inscription <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link>
-            </Button>
-        </div>
+    <article className="flex min-w-0 flex-col rounded-2xl border border-mbl-line bg-white/90 p-6 shadow-sm shadow-stone-900/5 transition-colors hover:border-mbl-gold/60" data-testid={`card-training-${training.id}`}>
+      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] text-mbl-gold-dark">
+        {category && <span>{trainingCategories[category]}</span>}
+        {training.duration && training.duration !== "À définir" && <span className="inline-flex items-center gap-1 text-mbl-muted"><Clock className="h-3 w-3" aria-hidden />{training.duration}</span>}
       </div>
-    </div>
+      <h2 className="mt-3 font-serif text-xl leading-snug text-mbl-ink" data-testid={`text-training-title-${training.id}`}>{training.title}</h2>
+      <p className="mt-2 text-sm text-mbl-muted"><span className="font-medium text-mbl-body">Public et prérequis :</span> {training.audience}</p>
+      <p className="mt-3 line-clamp-3 flex-1 text-sm leading-relaxed text-mbl-body">{training.description}</p>
+      <dl className="mt-5 grid gap-2 rounded-xl bg-mbl-ivory p-4 text-sm">
+        <div className="flex items-baseline justify-between gap-3"><dt className="text-mbl-muted">Tarif</dt><dd className="font-semibold text-mbl-ink" data-testid={`text-training-price-fp-${training.id}`}><TrainingPrice training={training} /></dd></div>
+        <div className="flex items-baseline justify-between gap-3"><dt className="text-mbl-muted">Prochaine session</dt><dd className="text-right font-medium text-mbl-ink" data-testid={`text-training-next-${training.id}`}>{next ? dayLabel(next) : "Dates à venir"}</dd></div>
+        {status && <div className="flex justify-end"><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.tone}`}>{status.label}</span></div>}
+      </dl>
+      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        <Link href={`/formations/${training.slug}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-mbl-gold px-4 text-sm font-semibold text-mbl-gold-dark hover:bg-mbl-cream" data-testid={`button-training-detail-${training.id}`}>Voir le programme</Link>
+        <Link href={enrollmentHref(training.id, next?.id)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-mbl-gold px-4 text-sm font-semibold text-white hover:bg-mbl-gold-dark" data-testid={`button-training-reserve-${training.id}`}>Demander mon inscription</Link>
+      </div>
+      <Link href={questionHref({ training: training.slug, category: "financement" })} className="mt-3 text-center text-xs font-medium text-mbl-gold-dark underline">Étudier mon financement</Link>
+    </article>
   );
 }
 
@@ -83,6 +60,19 @@ export default function Formations() {
   const { data: trainings, isLoading } = useQuery<Training[]>({
     queryKey: ["/api/trainings"],
   });
+  const calendar = useQuery<PublicSession[]>({ queryKey: ["/api/agenda/calendar?upcoming=1"] });
+  const search = new URLSearchParams(useSearch());
+  const [, navigate] = useLocation();
+  const requested = search.get("categorie");
+  const category: TrainingCategory | "autres" | null = isTrainingCategory(requested) ? requested : requested === "autres" ? "autres" : null;
+  const nextOf = (id: number) => (calendar.data ?? []).filter(s => s.trainingId === id && s.availability !== "cancelled")
+    .sort((a, b) => (a.slots[0]?.start ?? "").localeCompare(b.slots[0]?.start ?? ""))[0];
+  const active = (trainings ?? []).filter(t => t.isActive);
+  const present = (Object.keys(trainingCategories) as TrainingCategory[]).filter(k => active.some(t => trainingCategory(t.slug) === k));
+  const others = active.some(t => !trainingCategory(t.slug));
+  const shown = active.filter(t => !category || (category === "autres" ? !trainingCategory(t.slug) : trainingCategory(t.slug) === category));
+  const pick = (value: string | null) => navigate(value ? `/formations?categorie=${value}` : "/formations", { replace: true });
+  const chip = (on: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors ${on ? "border-mbl-gold bg-mbl-gold text-white" : "border-mbl-line bg-white text-mbl-body hover:border-mbl-gold"}`;
   const { data: sessions } = useQuery<TrainingSession[]>({
     queryKey: ["/api/training-sessions"],
     enabled: ONLINE_PAYMENTS_ENABLED,
@@ -104,31 +94,17 @@ export default function Formations() {
 
   return (
     <div>
-      <section className="relative h-[60vh] min-h-[400px] overflow-hidden">
-        <div className="absolute inset-0">
-          <OptimizedImage
-            src="/images/hero-formations.png"
-            alt="Illustration des formations professionnelles esthétiques à Vendeville"
-            className="h-full w-full object-cover"
-            fetchPriority="high"
-          />
-          <div className="absolute inset-0 bg-black/45" />
-        </div>
-        <div className="relative flex h-full items-center justify-center text-center">
-          <div className="max-w-3xl px-6">
-            <h1
-              className="font-serif text-4xl font-bold tracking-wide text-white uppercase sm:text-5xl lg:text-6xl"
-              data-testid="text-formations-title"
-            >
-              Formations esthétiques près de Lille
-            </h1>
-            <p className="mt-6 text-lg text-white/80 leading-relaxed">
-              À Vendeville, découvrez les programmes, publics, durées, tarifs et sessions de nos formations professionnelles en esthétique.
-            </p>
+      <section className="bg-mbl-ivory px-5 pb-10 pt-28 sm:px-8 sm:pt-32">
+        <div className="mx-auto max-w-7xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[.22em] text-mbl-gold-dark">Maison Beaux Lieux · Vendeville, près de Lille</p>
+          <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-tight text-mbl-ink sm:text-5xl" data-testid="text-formations-title">Formations esthétiques près de Lille</h1>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-mbl-body">À Vendeville, découvrez les programmes, publics, durées, tarifs et prochaines sessions de nos formations professionnelles en esthétique, en petits groupes de 6 personnes maximum.</p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Link href="/calendrier" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mbl-gold px-6 text-sm font-semibold text-white hover:bg-mbl-gold-dark"><CalendarDays className="h-4 w-4" aria-hidden /> Calendrier des formations</Link>
+            <Link href={questionHref({ category: "financement" })} className="inline-flex min-h-12 items-center justify-center rounded-lg border border-mbl-gold px-6 text-sm font-semibold text-mbl-gold-dark hover:bg-mbl-cream">Étudier mon financement</Link>
           </div>
         </div>
       </section>
-
       <section className="py-12 bg-[#f9f6f2] border-b border-[#ece8e2]">
         <div className="mx-auto max-w-5xl px-6">
           <div className="flex flex-col sm:flex-row gap-6 sm:gap-12 items-start sm:items-center">
@@ -166,13 +142,15 @@ export default function Formations() {
         </div>
       </section>
 
-      <section className="py-20 bg-white">
-        <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-10">
-          <div className="text-center mb-14">
-            <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">
-              {isLoading ? "" : `${trainings?.length ?? 0} formations disponibles`}
-            </p>
-            <div className="mx-auto mt-3 h-px w-16 bg-primary" />
+      <section className="bg-mbl-ivory pb-20 pt-4">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="mb-10" role="group" aria-label="Filtrer par catégorie" data-testid="training-filters">
+            <p className="mb-3 text-sm text-mbl-muted">{isLoading ? "" : `${shown.length} formation${shown.length > 1 ? "s" : ""}${category ? ` · ${category === "autres" ? "Autres formations" : trainingCategories[category]}` : " disponibles"}`}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={chip(!category)} aria-pressed={!category} onClick={() => pick(null)}>Toutes</button>
+              {present.map(k => <button key={k} type="button" className={chip(category === k)} aria-pressed={category === k} onClick={() => pick(k)} data-testid={`filter-${k}`}>{trainingCategories[k]}</button>)}
+              {others && <button type="button" className={chip(category === "autres")} aria-pressed={category === "autres"} onClick={() => pick("autres")}>Autres formations</button>}
+            </div>
           </div>
 
           {isLoading ? (
@@ -191,8 +169,8 @@ export default function Formations() {
             </div>
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" data-testid="grid-trainings">
-              {trainings?.map((training) => (
-                <TrainingCard key={training.id} training={training} />
+              {shown.map((training) => (
+                <TrainingCard key={training.id} training={training} next={nextOf(training.id)} />
               ))}
             </div>
           )}
@@ -320,35 +298,11 @@ export default function Formations() {
         </section>
       )}
 
-      <section className="relative h-[300px] overflow-hidden">
-        <div className="absolute inset-0">
-          <OptimizedImage
-            src="/images/section-formation.png"
-            alt="Illustration des formations beauté — Maison Beauxlieux"
-            className="h-full w-full object-cover"
-            loading="lazy"
-          />
-          <div className="absolute inset-0 bg-black/55" />
-        </div>
-        <div className="relative flex h-full items-center justify-center text-center px-6">
-          <div className="max-w-2xl">
-            <h2 className="font-serif text-2xl font-bold text-white sm:text-3xl">
-              Une question sur le financement ?
-            </h2>
-            <p className="mt-4 text-white/75 text-sm leading-relaxed">
-              Notre équipe vous accompagne pour identifier la solution la mieux adaptée à votre situation.
-            </p>
-            <Link href="/contact">
-              <Button
-                size="lg"
-                className="mt-8 bg-white text-[#2c2c2c] no-default-hover-elevate hover:bg-white/90 uppercase tracking-widest text-xs"
-                data-testid="button-formations-contact"
-              >
-                Nous contacter
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
+      <section className="bg-mbl-brown px-5 py-14 text-center text-mbl-ivory sm:px-8">
+        <div className="mx-auto max-w-2xl">
+          <h2 className="font-serif text-2xl sm:text-3xl">Une question sur le financement ?</h2>
+          <p className="mt-4 text-sm leading-relaxed text-mbl-sand">Un financement n’est jamais automatique : notre équipe étudie votre situation et l’éligibilité de la formation au dispositif envisagé.</p>
+          <Link href={questionHref({ category: "financement" })} className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mbl-ivory px-6 text-sm font-semibold text-mbl-ink hover:bg-white" data-testid="button-formations-contact">Étudier mon financement <ArrowRight className="h-4 w-4" aria-hidden /></Link>
         </div>
       </section>
       <PageFaq />

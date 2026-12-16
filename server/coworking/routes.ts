@@ -165,12 +165,12 @@ export function registerCoworkingRoutes(app: Express) {
       const id = uuid.parse(req.params.id);
       const detail = await dossierDetail(id, { id: user.id, mode: "client" });
       if (detail.kind !== "rental" || detail.status !== "confirmed" || !detail.current) throw new SupportError(409, "Seule une réservation confirmée peut être ajoutée à l’agenda.");
-      const title = `Maison Beauxlieux · ${detail.snapshot?.title ?? "Location d’espace"}`;
-      const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Maison Beauxlieux//Coworking//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
+      const title = `Maison Beaux Lieux · ${detail.snapshot?.title ?? "Location d’espace"}`;
+      const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Maison Beaux Lieux//Coworking//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
         // Identifiant stable : un nouvel ajout met à jour le même événement dans les agendas qui le gèrent (ajout ponctuel, pas de synchronisation).
         `UID:${id}@maisonbeauxlieux.com`, `DTSTAMP:${icsDate(new Date().toISOString())}`, `SEQUENCE:${Math.floor(Date.parse(detail.updatedAt as unknown as string) / 1000) || 0}`,
         `DTSTART:${icsDate(detail.current.start)}`, `DTEND:${icsDate(detail.current.end)}`, `SUMMARY:${icsText(title)}`,
-        `LOCATION:${icsText("Maison Beauxlieux, 21 Bis Rue de Faches, 59175 Vendeville")}`, `DESCRIPTION:${icsText(`Référence ${detail.reference}`)}`,
+        `LOCATION:${icsText("Maison Beaux Lieux, 21 Bis Rue de Faches, 59175 Vendeville")}`, `DESCRIPTION:${icsText(`Référence ${detail.reference}`)}`,
         "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
       res.type("text/calendar; charset=utf-8").set("Content-Disposition", `attachment; filename="reservation-${detail.reference}.ics"`).send(body);
     } catch (error) {
