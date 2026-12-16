@@ -15,7 +15,7 @@ export function Footer() {
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <Link href="/">
-              <img src={logoMbl} alt="Maison Beauxlieux" className="h-24 w-auto object-contain rounded-xl" />
+              <img src={logoMbl} alt="Maison Beaux Lieux" className="h-24 w-auto object-contain rounded-xl" />
             </Link>
             <p className="mt-4 text-sm text-white/60 leading-relaxed">
               Votre espace beauté professionnel à Vendeville, près de Lille. Location d'espaces et formations esthétiques.
@@ -102,7 +102,7 @@ export function Footer() {
 
         <div className="mt-16 border-t border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-white/40" data-testid="text-copyright">
-            &copy; {new Date().getFullYear()} Maison Beauxlieux. Tous droits réservés.
+            &copy; {new Date().getFullYear()} Maison Beaux Lieux. Tous droits réservés.
           </p>
           <div className="flex items-center gap-4">
             <a

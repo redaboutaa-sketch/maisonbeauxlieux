@@ -17,7 +17,7 @@ export default function APropos() {
         <div className="absolute inset-0">
           <OptimizedImage
             src="/images/section-accueil.png"
-            alt="À propos de Maison Beauxlieux — espace beauté professionnel à Vendeville"
+            alt="À propos de Maison Beaux Lieux — espace beauté professionnel à Vendeville"
             className="h-full w-full object-cover"
             fetchPriority="high"
           />
@@ -45,13 +45,13 @@ export default function APropos() {
           </div>
           <div className="mt-10 space-y-6 text-[#666] leading-[1.9] text-base text-center">
             <p>
-              Maison Beauxlieux est née d'un constat simple : les professionnelles de l'esthétique méritent un lieu à la hauteur de leur savoir-faire. Un espace qui allie élégance, fonctionnalité et flexibilité pour leur permettre de se concentrer sur l'essentiel — leur métier et leurs clientes.
+              Maison Beaux Lieux est née d'un constat simple : les professionnelles de l'esthétique méritent un lieu à la hauteur de leur savoir-faire. Un espace qui allie élégance, fonctionnalité et flexibilité pour leur permettre de se concentrer sur l'essentiel — leur métier et leurs clientes.
             </p>
             <p>
               Situé au 21 Bis Rue de Faches, 59175 Vendeville, aux portes de Lille, notre espace a été conçu pour répondre aux besoins spécifiques des métiers de la beauté et du bien-être. Chaque détail a été pensé pour offrir un cadre professionnel premium, de l'aménagement des espaces à la qualité de l'éclairage.
             </p>
             <p>
-              Au-delà de la location d'espaces, Maison Beauxlieux propose également des formations professionnelles pour accompagner les esthéticiennes dans le développement de leurs compétences et de leur activité.
+              Au-delà de la location d'espaces, Maison Beaux Lieux propose également des formations professionnelles pour accompagner les esthéticiennes dans le développement de leurs compétences et de leur activité.
             </p>
           </div>
         </div>
@@ -61,7 +61,7 @@ export default function APropos() {
         <div className="absolute inset-0">
           <OptimizedImage
             src="/images/section-beauty-products.png"
-            alt="Les valeurs de Maison Beauxlieux — excellence, bienveillance, flexibilité"
+            alt="Les valeurs de Maison Beaux Lieux — excellence, bienveillance, flexibilité"
             className="h-full w-full object-cover"
             loading="lazy"
           />

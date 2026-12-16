@@ -86,7 +86,7 @@ export default function Espaces() {
         <div className="absolute inset-0">
           <OptimizedImage
             src="/images/hero-spaces.png"
-            alt="Espaces professionnels beauté à louer — Maison Beauxlieux Vendeville"
+            alt="Espaces professionnels beauté à louer — Maison Beaux Lieux Vendeville"
             className="h-full w-full object-cover"
             fetchPriority="high"
           />

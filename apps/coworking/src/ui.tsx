@@ -10,7 +10,7 @@ export const LOGO = "/coworking-assets/logo-maison-beauxlieux.png";
 export const icon = { size: 22, strokeWidth: 1.5 } as const;
 
 export function Logo({ height = 64 }: { height?: number }) {
-  return <img src={LOGO} alt="Maison Beauxlieux" style={{ height, width: "auto" }} />;
+  return <img src={LOGO} alt="Maison Beaux Lieux" style={{ height, width: "auto" }} />;
 }
 export const photo = (space: Pick<Space, "image">) => asset(optimizedImageSource(space.image));
 
@@ -33,7 +33,7 @@ export function Shell({ children, flush = false }: { children: ReactNode; flush?
     <a className="skip" href="#contenu">Aller au contenu</a>
     {(!online || unreachable) && <div className="offline" role="status">Hors connexion : les disponibilités et l’envoi d’une demande nécessitent une connexion.</div>}
     <header className="deskbar"><div className="in">
-      <Link href="/" aria-label="Accueil Maison Beauxlieux"><Logo height={54} /></Link>
+      <Link href="/" aria-label="Accueil Maison Beaux Lieux"><Logo height={54} /></Link>
       <nav aria-label="Navigation principale"><ul>{tabs.map(({ href, label, Icon }) =>
         <li key={href}><Link href={href} aria-current={current === href ? "page" : undefined}><Icon {...icon} aria-hidden />{label}</Link></li>)}</ul></nav>
     </div></header>

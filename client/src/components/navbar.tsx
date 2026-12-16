@@ -38,7 +38,8 @@ export function Navbar() {
   }, []);
 
   const isHome = location === "/";
-  const showTransparent = isHome && !scrolled;
+  // Refonte premium : le hero de l’accueil est clair (fond ivoire), la barre reste opaque partout.
+  const showTransparent = false && isHome && !scrolled;
   const account = { href: user ? user.role === "admin" ? "/admin" : "/mon-compte" : "/connexion", label: user ? user.role === "admin" ? "Administration" : "Mon compte" : "Connexion" };
   const quiet = showTransparent
     ? "text-white hover:bg-white/15"
@@ -48,7 +49,7 @@ export function Navbar() {
     : "[--button-outline:#e3d7cc] bg-transparent text-[#493831] hover:bg-[#f4ece4]";
   const primary = showTransparent
     ? "border-transparent bg-[#fffaf5] text-[#423027] hover:bg-white"
-    : "border-transparent bg-[#875442] text-white hover:bg-[#704332]";
+    : "border-transparent bg-mbl-gold text-white hover:bg-mbl-gold-dark";
 
   return (
     <header
@@ -63,7 +64,7 @@ export function Navbar() {
         <Link href="/" data-testid="link-home-logo" className="shrink-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c4997b]">
           <img
             src={logoMbl}
-            alt="Maison Beauxlieux"
+            alt="Maison Beaux Lieux"
             className="h-14 w-auto rounded-lg object-contain min-[1440px]:h-12 2xl:h-14"
             width={503}
             height={283}
@@ -123,7 +124,7 @@ export function Navbar() {
               <div className="mt-2 grid gap-1 border-t border-[#e8ddd2] pt-3">
                 <Link href={followHref} onClick={() => setOpen(false)} data-testid="link-mobile-follow" className="flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-semibold text-[#493831] hover:bg-[#f4ece4]"><MessageSquareText className="h-4 w-4 text-[#875442]" aria-hidden="true" />Suivre ma demande</Link>
                 <Link href={account.href} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-semibold text-[#493831] hover:bg-[#f4ece4]"><UserRound className="h-4 w-4 text-[#875442]" aria-hidden="true" />{account.label}</Link>
-                <Button asChild className="mt-2 min-h-11 bg-[#875442] text-white hover:bg-[#704332]">
+                <Button asChild className="mt-2 min-h-11 bg-mbl-gold text-white hover:bg-mbl-gold-dark">
                   <Link href={rentalHref()} onClick={() => setOpen(false)} data-testid="button-reserve-mobile">Demander un créneau</Link>
                 </Button>
               </div>

@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import { legacySpaceSlugs } from "@shared/space-slugs";
 import { storage } from "./storage";
 import { pageSeo, PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, normalizePath, safeJson, contentValue } from "../shared/seo";
 import { yyyyMm, monthKey, calendarFilterKeys, shortSpaceName } from "../shared/agenda";
@@ -49,7 +50,7 @@ export function registerSeoRoutes(app: Express) {
       const [content, spaces, trainings] = await Promise.all([storage.getSiteContent(), storage.getSpaces(), storage.getTrainings()]);
       const data = { content };
       res.set("Cache-Control", "no-cache").json({
-        name: "Maison Beauxlieux", url: SITE_URL, language: "fr",
+        name: "Maison Beaux Lieux", url: SITE_URL, language: "fr",
         description: "Coworking beauté et formations esthétiques à Vendeville, près de Lille.",
         location: { address: contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville") },
         contact: { phone: contentValue(data, "contact", "phone", "03.20.16.09.15"), email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com") },
@@ -76,6 +77,15 @@ export async function respondWithPage(req: Request, res: Response, template: str
     const search = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
     return res.redirect(308, `${path}${search}`);
   }
+  if (spaceSlug && Object.hasOwn(legacySpaceSlugs, spaceSlug)) {
+    // Ancien slug (croisé avec le nom) : 301 vers le même espace, seulement une fois la correction appliquée en base.
+    const rooms = await storage.getSpaces();
+    const target = legacySpaceSlugs[spaceSlug];
+    if (!rooms.some(s => s.slug === spaceSlug) && rooms.some(s => s.slug === target)) {
+      const search = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+      return res.redirect(301, `/espaces/${target}${search}`);
+    }
+  }
   if (/\.[a-z0-9]+$/i.test(path) || path.startsWith("/assets/") || path.startsWith("/images/")) {
     return res.status(404).set("X-Robots-Tag", "noindex").type("text/plain").send("Fichier non trouvé");
   }
@@ -85,10 +95,10 @@ export async function respondWithPage(req: Request, res: Response, template: str
   if (!privatePage) {
     data.content = await storage.getSiteContent();
     queries.push({ queryKey: ["/api/content"], data: data.content });
-    if (path === "/espaces" || path === "/tarifs") {
+    if (path === "/espaces" || path === "/tarifs" || path === "/") {
       queries.push({ queryKey: ["/api/spaces"], data: await storage.getSpaces() });
     }
-    if (path === "/espaces" || path === "/tarifs" || spaceSlug) {
+    if (path === "/espaces" || path === "/tarifs" || path === "/" || spaceSlug) {
       // Grille servie, rendue côté serveur : mêmes prix et durées que l'application, sans attendre le navigateur.
       const { publicTarifs } = await import("./tarif/grid");
       data.tarifs = await publicTarifs().catch(() => null);
@@ -162,7 +172,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
     <meta name="robots" content="${filteredPage ? "noindex, follow" : seo.indexable ? "index, follow" : "noindex, nofollow"}" />
     <link rel="canonical" href="${escapeHtml(seo.canonical)}" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Maison Beauxlieux" />
+    <meta property="og:site_name" content="Maison Beaux Lieux" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:title" content="${escapeHtml(seo.title)}" />
     <meta property="og:description" content="${escapeHtml(seo.description)}" />

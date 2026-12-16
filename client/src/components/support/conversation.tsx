@@ -147,7 +147,7 @@ export function Conversation({ thread, base, team, listKey, compact = false }: {
     <ol className="space-y-3" aria-label="Messages chronologiques">
       {messages.filter(message => message.author !== "note").map(message => <li key={message.id} className="rounded-lg border bg-background p-3">
         <p className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
-          <strong>{message.author === "client" ? team ? "Client" : "Vous" : message.authorName ? `${message.authorName} · Équipe` : "Équipe Maison Beauxlieux"}</strong>
+          <strong>{message.author === "client" ? team ? "Client" : "Vous" : message.authorName ? `${message.authorName} · Équipe` : "Équipe Maison Beaux Lieux"}</strong>
           <time dateTime={message.createdAt}>{supportDate(message.createdAt)}</time>
         </p>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm">{message.body}</p>

@@ -1,4 +1,5 @@
 import type { Express, Request, RequestHandler } from "express";
+import { commercialIndicators } from "./commercial";
 import { z } from "zod";
 import { dateKey, monthKey, agendaId } from "@shared/agenda";
 import { getActor, SupportError } from "../support/service";
@@ -46,6 +47,11 @@ export function registerPlanningRoutes(app: Express) {
     return { role: actor.role, permissions: await permissionsFor(actor) };
   }));
   app.get(`${base}/overview`, api(async req => overview(await team(req))));
+  // Indicateurs commerciaux (direction) : période en jours de Paris, données réelles uniquement.
+  app.get(`${base}/commercial`, api(async req => {
+    const q = z.object({ from: z.string().max(10), to: z.string().max(10) }).parse(req.query);
+    return commercialIndicators(await team(req), q.from, q.to);
+  }));
   app.get(`${base}/board`, api(async req => {
     const q = z.object({ from: z.string().pipe(dateKey), days: z.coerce.number().int().min(1).max(8).default(7), space: id.optional(), history: z.enum(["0", "1"]).optional() }).parse(req.query);
     return board(await team(req), { from: q.from, days: q.days, space: q.space, history: q.history === "1" });

@@ -96,7 +96,7 @@ export function PrivacyNotice() {
 }
 export function RequestShell({ heading, paragraph, step, children }: { heading: string; paragraph: string; step?: number; children: ReactNode }) {
   return <section className="mx-auto max-w-3xl space-y-6 px-5 py-10 sm:py-14">
-    <header className="space-y-3"><p className="text-sm font-medium uppercase tracking-wider text-primary">Maison Beauxlieux · Vendeville</p>
+    <header className="space-y-3"><p className="text-sm font-medium uppercase tracking-wider text-primary">Maison Beaux Lieux · Vendeville</p>
       <h1 className="font-serif text-3xl font-bold sm:text-4xl">{heading}</h1><p className="text-muted-foreground">{paragraph}</p></header>
     {step != null && <ol className="flex flex-wrap gap-x-6 gap-y-2 rounded-md border p-3 text-sm">
       {["Sélection", "Coordonnées", "Récapitulatif"].map((text, i) => <li key={text} aria-current={i === step ? "step" : undefined} className={i === step ? "font-bold text-primary" : "text-muted-foreground"}>{i + 1}. {text}</li>)}

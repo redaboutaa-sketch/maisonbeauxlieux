@@ -31,8 +31,8 @@ function Titles() {
   const [loc] = useLocation();
   useEffect(() => {
     const name = loc === "/" ? "Accueil" : loc.startsWith("/espaces/") ? "Espace" : ({ "/espaces": "Espaces", "/reservations": "Réservations", "/forfaits": "Forfaits", "/compte": "Compte",
-      "/recherche": "Disponibilités", "/demande": "Récapitulatif", "/connexion": "Connexion", "/paiement/retour": "Paiement", "/inscription": "Créer un compte", "/bienvenue": "Bienvenue" } as Record<string, string>)[loc] ?? "Maison Beauxlieux";
-    document.title = `${name} · Maison Beauxlieux`;
+      "/recherche": "Disponibilités", "/demande": "Récapitulatif", "/connexion": "Connexion", "/paiement/retour": "Paiement", "/inscription": "Créer un compte", "/bienvenue": "Bienvenue" } as Record<string, string>)[loc] ?? "Maison Beaux Lieux";
+    document.title = `${name} · Maison Beaux Lieux`;
   }, [loc]);
   return null;
 }

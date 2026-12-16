@@ -1,4 +1,5 @@
 import type { Express, Request } from "express";
+import { legacySpaceSlugs } from "@shared/space-slugs";
 import { createServer, type Server } from "http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
@@ -251,7 +252,9 @@ export async function registerRoutes(
   });
 
   app.get("/api/spaces/:slug", async (req, res) => {
-    const space = await storage.getSpaceBySlug(req.params.slug);
+    // Ancien slug (corrigé le 16/12/2026) : même espace, servi sous son nouveau slug (la page canonique utilise space.slug).
+    const space = await storage.getSpaceBySlug(req.params.slug)
+      ?? (Object.hasOwn(legacySpaceSlugs, req.params.slug) ? await storage.getSpaceBySlug(legacySpaceSlugs[req.params.slug]) : undefined);
     if (!space?.isActive) return res.status(404).json({ message: "Espace non trouvé" });
     res.json(space);
   });
@@ -745,15 +748,15 @@ export async function registerRoutes(
       const allTrainings = await storage.getTrainings();
       const allSessions = await storage.getTrainingSessions();
 
-      let description = "Réservation — Maison Beauxlieux";
+      let description = "Réservation — Maison Beaux Lieux";
       if (booking.spaceId) {
         const space = allSpaces.find(s => s.id === booking.spaceId);
-        description = `${space ? shortSpaceName(space.name) : "Espace"} — Maison Beauxlieux`;
+        description = `${space ? shortSpaceName(space.name) : "Espace"} — Maison Beaux Lieux`;
       } else if (booking.trainingSessionId) {
         const sess = allSessions.find(s => s.id === booking.trainingSessionId);
         if (sess) {
           const training = allTrainings.find(t => t.id === sess.trainingId);
-          description = `Formation ${training?.title || "formation"} — Maison Beauxlieux`;
+          description = `Formation ${training?.title || "formation"} — Maison Beaux Lieux`;
         }
       }
 

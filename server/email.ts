@@ -24,13 +24,13 @@ export async function sendSupportEmail(mail: { to: string; subject: string; text
 }
 
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
-  const from = process.env.SMTP_FROM || "Maison Beauxlieux <noreply@maisonbeauxlieux.fr>";
+  const from = process.env.SMTP_FROM || "Maison Beaux Lieux <noreply@maisonbeauxlieux.fr>";
 
   await transporter.sendMail({
     from,
     to,
-    subject: "Réinitialisation de votre mot de passe – Maison Beauxlieux",
-    text: `Bonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe.\n\nCliquez sur le lien ci-dessous pour créer un nouveau mot de passe (valable 1 heure) :\n\n${resetUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n\nCordialement,\nL'équipe Maison Beauxlieux`,
+    subject: "Réinitialisation de votre mot de passe – Maison Beaux Lieux",
+    text: `Bonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe.\n\nCliquez sur le lien ci-dessous pour créer un nouveau mot de passe (valable 1 heure) :\n\n${resetUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n\nCordialement,\nL'équipe Maison Beaux Lieux`,
     html: `
 <!DOCTYPE html>
 <html lang="fr">
@@ -50,7 +50,7 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
             <td style="padding:40px;">
               <h2 style="margin:0 0 16px;color:#1a1a1a;font-size:18px;font-weight:600;">Réinitialisation du mot de passe</h2>
               <p style="margin:0 0 12px;color:#444;font-size:15px;line-height:1.6;">
-                Vous avez demandé la réinitialisation de votre mot de passe sur la plateforme Maison Beauxlieux.
+                Vous avez demandé la réinitialisation de votre mot de passe sur la plateforme Maison Beaux Lieux.
               </p>
               <p style="margin:0 0 28px;color:#444;font-size:15px;line-height:1.6;">
                 Cliquez sur le bouton ci-dessous pour créer un nouveau mot de passe. Ce lien est valable <strong>1 heure</strong>.
@@ -79,7 +79,7 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
           <tr>
             <td style="background:#f9f9f9;padding:20px 40px;text-align:center;border-top:1px solid #eee;">
               <p style="margin:0;color:#aaa;font-size:12px;">
-                Maison Beauxlieux · 21 Bis Rue de Faches, 59175 Vendeville
+                Maison Beaux Lieux · 21 Bis Rue de Faches, 59175 Vendeville
               </p>
             </td>
           </tr>

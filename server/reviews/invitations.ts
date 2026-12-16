@@ -47,6 +47,6 @@ export async function prepareReviewMail(threadId: string, origin: string) {
       await tx.update(reviewInvites).set({ digest: hashed, expiresAt: new Date(now + lifetime) }).where(eq(reviewInvites.id, invite.id));
     }
     return { subject: "Votre retour sur votre expérience", body:
-      `Vous avez récemment terminé une expérience avec Maison Beauxlieux. Si vous le souhaitez, vous pouvez laisser votre avis, qu’il soit positif, mitigé ou négatif.\n\nVotre lien personnel, valable ${reviewInvitationDays} jours et utilisable une fois :\n${origin}/donner-un-avis#invitation=${token}\n\nVotre retour est facultatif. Vous pouvez le transmettre à l’équipe sans autoriser sa publication.` } as const;
+      `Vous avez récemment terminé une expérience avec Maison Beaux Lieux. Si vous le souhaitez, vous pouvez laisser votre avis, qu’il soit positif, mitigé ou négatif.\n\nVotre lien personnel, valable ${reviewInvitationDays} jours et utilisable une fois :\n${origin}/donner-un-avis#invitation=${token}\n\nVotre retour est facultatif. Vous pouvez le transmettre à l’équipe sans autoriser sa publication.` } as const;
   });
 }
