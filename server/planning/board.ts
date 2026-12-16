@@ -205,7 +205,21 @@ function requestFilter(view: RequestView, actor: Actor): SQL | undefined {
   }
 }
 
-export async function requestRows(actor: Actor, perms: Permissions, where: SQL | undefined, limit: number, offset = 0, order: "oldest" | "recent" | "slot" = "recent") {
+/**
+ * Ordre des demandes, appliqué en SQL avant la limite et la pagination :
+ * - newest : date réelle de création (support_threads.created_at), de la plus récente à la plus ancienne ;
+ * - oldest : même date, de la plus ancienne à la plus récente ;
+ * - recent : dernière activité (updated_at) ; slot : début de la prestation.
+ * L'identifiant départage les ex aequo, pour une pagination stable.
+ */
+export type RequestOrder = "newest" | "oldest" | "recent" | "slot";
+const requestOrder = (order: RequestOrder) =>
+  order === "slot" ? [sql`${prestationStart} desc nulls last`, desc(supportThreads.id)]
+  : order === "oldest" ? [asc(supportThreads.createdAt), asc(supportThreads.id)]
+  : order === "newest" ? [desc(supportThreads.createdAt), desc(supportThreads.id)]
+  : [desc(supportThreads.updatedAt), desc(supportThreads.id)];
+
+export async function requestRows(actor: Actor, perms: Permissions, where: SQL | undefined, limit: number, offset = 0, order: RequestOrder = "recent") {
   const rows = await db.select({ t: supportThreads, d: agendaDossiers, assignee: users.firstName, assigneeLast: users.lastName,
     lastAuthor: sql<string | null>`(select m.author from ${supportMessages} m where m.thread_id = ${supportThreads.id} and m.author <> 'note' order by m.id desc limit 1)`,
     lastBody: sql<string | null>`(select left(m.body, 160) from ${supportMessages} m where m.thread_id = ${supportThreads.id} and m.author <> 'note' order by m.id desc limit 1)`,
@@ -213,7 +227,7 @@ export async function requestRows(actor: Actor, perms: Permissions, where: SQL |
     unread: sql<boolean>`exists (select 1 from ${supportNotifications} n where n.thread_id = ${supportThreads.id} and n.audience = 'team' and n.recipient_id = ${actor.id} and n.read_at is null and n.kind in ('created','message'))`,
   }).from(supportThreads).leftJoin(agendaDossiers, eq(agendaDossiers.threadId, supportThreads.id)).leftJoin(users, eq(users.id, supportThreads.assigneeId))
     .where(and(threadScopeFor(actor), where))
-    .orderBy(order === "slot" ? sql`${prestationStart} desc nulls last` : order === "oldest" ? asc(supportThreads.createdAt) : desc(supportThreads.updatedAt), desc(supportThreads.id)).limit(limit).offset(offset);
+    .orderBy(...requestOrder(order)).limit(limit).offset(offset);
   return rows.map(({ t, d, assignee, assigneeLast, lastAuthor, lastBody, lastAt, unread }) => ({
     threadId: t.id, reference: t.reference, threadKind: t.kind, kind: d?.kind ?? "question", category: t.category, subject: t.subject,
     name: displayName(t.name, perms.fullNames), conversation: t.status, demande: d?.status ?? null, createdAt: t.createdAt.toISOString(),
@@ -223,7 +237,7 @@ export async function requestRows(actor: Actor, perms: Permissions, where: SQL |
   }));
 }
 
-export async function requestList(actor: Actor, query: { view: RequestView; type?: string; q?: string; period?: number; page: number; when?: "upcoming" | "past"; sort?: "created" | "slot" }) {
+export async function requestList(actor: Actor, query: { view: RequestView; type?: string; q?: string; period?: number; page: number; when?: "upcoming" | "past"; sort?: "created" | "oldest" | "slot" }) {
   const perms = await permissionsFor(actor);
   if (!perms.allThreads && query.view === "unassigned") throw new SupportError(403, "Cette file est réservée aux rôles d’équipe.");
   const where: (SQL | undefined)[] = [requestFilter(query.view, actor)];
@@ -237,7 +251,9 @@ export async function requestList(actor: Actor, query: { view: RequestView; type
     where.push(or(...[supportThreads.name, supportThreads.email, supportThreads.subject, supportThreads.reference].map(col => sql`strpos(lower(${col}), ${needle}) > 0`)));
   }
   const rows = await requestRows(actor, perms, and(...where), 31, query.page * 30,
-    query.sort === "slot" ? "slot" : query.sort === "created" ? "oldest" : query.view === "todo" || query.view === "retro" ? "oldest" : "recent");
+    // « À traiter » : les plus récentes d'abord (date de création réelle) ; « Anciennes à régulariser » garde l'ordre chronologique.
+    query.sort === "slot" ? "slot" : query.sort === "created" ? "newest" : query.sort === "oldest" ? "oldest"
+    : query.view === "todo" ? "newest" : query.view === "retro" ? "oldest" : "recent");
   return { rows: rows.slice(0, 30), more: rows.length > 30 };
 }
 
@@ -257,7 +273,9 @@ export async function overview(actor: Actor, now = new Date()) {
   const arrivalKinds = ["rental", "training", "legacy"];
   const arrivals = upcoming.filter(e => arrivalKinds.includes(e.kind) && Date.parse(e.start) >= dayFrom.getTime() && Date.parse(e.start) < dayTo.getTime());
   const next = upcoming.filter(e => arrivalKinds.includes(e.kind) && Date.parse(e.start) >= now.getTime()).slice(0, 6);
-  const todo = await requestRows(actor, perms, requestFilter("todo", actor), 200, 0, "oldest");
+  // Bloc « À traiter » : plus récentes en tête ; le compteur garde l'âge de la plus ancienne.
+  const todo = await requestRows(actor, perms, requestFilter("todo", actor), 200, 0, "newest");
+  const oldestTodo = (await requestRows(actor, perms, requestFilter("todo", actor), 1, 0, "oldest"))[0]?.createdAt ?? null;
   const waiting = await requestRows(actor, perms, requestFilter("waiting", actor), 200, 0, "oldest");
   // Compteur des dossiers historiques à régulariser (aucune confirmation automatique).
   const [retro] = await db.select({ count: sql<number>`count(*)::int`, oldest: sql<string | null>`min(${prestationStart})` }).from(agendaDossiers)
@@ -273,7 +291,7 @@ export async function overview(actor: Actor, now = new Date()) {
     now: now.toISOString(), today, permissions: perms,
     kpis: {
       arrivalsToday: { count: arrivals.length, byRoom: ids.map(id => ({ spaceId: id, name: room(id), count: arrivals.filter(a => a.spaceId === id).length })).filter(r => r.count) },
-      toProcess: { count: todo.length, oldest: todo[0]?.createdAt ?? null },
+      toProcess: { count: todo.length, oldest: oldestTodo },
       waitingClient: { count: waiting.length, oldest: waiting[0]?.updatedAt ?? null },
       retroPending: { count: retro?.count ?? 0, oldest: retro?.oldest ? new Date(retro.oldest).toISOString() : null },
       nextTraining: nextSession ? { sessionId: nextSession.s.id, title: nextSession.title, start: nextSession.s.firstAt.toISOString(), room: nextSession.room ? shortSpaceName(nextSession.room) : nextSession.room,
