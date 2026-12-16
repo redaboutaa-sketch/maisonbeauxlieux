@@ -10,6 +10,7 @@
     "check": "tsc",
     "seo:check": "tsx script/verify-seo.ts",
     "seo:browser": "node script/browser-seo-check.mjs",
+    "llms:check": "tsx script/verify-llms.ts",
     "support:check": "bash script/verify-support-isolated.sh",
     "agenda:check": "bash script/verify-support-isolated.sh --agenda",
     "reviews:check": "bash script/verify-support-isolated.sh --reviews",

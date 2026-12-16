@@ -8,6 +8,7 @@ import { reviewApiKey, reviewPageLocation } from "../shared/reviews";
 import { publicReviews } from "./reviews/service";
 import type { SeoData } from "../shared/seo";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
+import { llmsTxt } from "./llms";
 
 export type RenderModule = {
   renderPage: (url: string, queries: { queryKey: string[]; data: unknown }[]) => { html: string; state: unknown };
@@ -39,12 +40,9 @@ export function registerSeoRoutes(app: Express) {
   });
   // Maintain the existing optional discovery URLs from real, current content.
   // Neither file is a prerequisite for Google or AI-search indexing.
-  app.get("/llms.txt", async (_req, res, next) => {
-    try {
-      const data = { content: await storage.getSiteContent() };
-      const text = `# Maison Beauxlieux\n\n> Coworking beauté et formations esthétiques à Vendeville, près de Lille.\n\n## Localisation\n${contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville")}\n\n## Pages publiques\n${Object.entries(PUBLIC_PAGES).map(([path, page]) => `- [${page.label}](${SITE_URL}${path}): ${page.description}`).join("\n")}\n\n## Informations à consulter\nLes prix, équipements, programmes et sessions à jour sont publiés dans les fiches et le catalogue. Un financement doit être confirmé pour la formation et la situation concernées.\n\n[Sitemap](${SITE_URL}/sitemap.xml)\n`;
-      res.set("Cache-Control", "no-cache").type("text/plain").send(text);
-    } catch (error) { next(error); }
+  app.get("/llms.txt", async (_req, res) => {
+    // Contenu éditorial + fiches espaces lues au plus une fois par heure (server/llms.ts) : jamais d'erreur ni de fichier vide.
+    res.set("Cache-Control", "public, max-age=3600").type("text/plain").send(await llmsTxt(() => storage.getSpaces()));
   });
   app.get("/mcp-context.json", async (_req, res, next) => {
     try {
