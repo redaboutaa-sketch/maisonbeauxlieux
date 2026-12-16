@@ -17,6 +17,9 @@ import { forfaitBalances, hoursText } from "../planning/balance";
 import { forfaitDurationOk } from "../planning/credit";
 import { paymentOrders } from "@shared/schema";
 import { searchAvailability } from "./availability";
+import { taxConfig } from "../tarif/tax";
+import { readSettings } from "../planning/permissions";
+import { fromCents, toCents, vatFromHt } from "@shared/vat";
 
 const uuid = z.string().uuid();
 const spaceParam = z.coerce.number().pipe(agendaId);
@@ -51,6 +54,13 @@ async function account(req: Request) {
 export async function catalog() {
   const rows = await db.select({ room: spaces, policy: agendaPolicies.data }).from(spaces)
     .leftJoin(agendaPolicies, eq(agendaPolicies.spaceId, spaces.id)).where(eq(spaces.isActive, true)).orderBy(spaces.id);
+  // Source unique du régime de taxe : tarif horaire HT seulement si la direction l'a confirmé avec un taux ; le reste TTC.
+  const tax = await taxConfig();
+  const seatBooking = (await readSettings()).seatBooking;
+  const taxed = (formula: keyof typeof formulas, price: string | null) => {
+    const ht = formula === "hour" && tax.hourlyHt && tax.vatRateBp != null;
+    return { taxes: ht ? "HT" as const : "TTC" as const, priceTtc: price == null ? null : ht ? fromCents(vatFromHt(toCents(price), tax.vatRateBp!).ttcCents) : price };
+  };
   return rows.map(({ room, policy }) => {
     const complete = Boolean(policy) && scheduleGaps(policy).length === 0;
     const price = (formula: keyof typeof formulas) => formula === "half_day" ? room.halfDayPrice : formula === "full_day" ? room.dayPrice
@@ -59,7 +69,10 @@ export async function catalog() {
       id: room.id, slug: room.slug, name: shortSpaceName(room.name), description: room.description, surface: room.surface,
       equipment: room.equipment, uses: room.usageTypes, image: spaceImage(room), imageAlt: spaceImageAlt(room, `${shortSpaceName(room.name)} : photographie de l’espace`),
       // Formats publiés : règles de l'espace (durées) et prix catalogue ; « à l'heure » sans prix tant qu'aucune offre horaire n'est publiée.
-      formats: (policy?.rates ?? []).map(rate => ({ formula: rate.formula, label: formulas[rate.formula], min: rate.min, max: rate.max, step: rate.step ?? null, price: price(rate.formula) })),
+      formats: (policy?.rates ?? []).map(rate => ({ formula: rate.formula, label: formulas[rate.formula], min: rate.min, max: rate.max, step: rate.step ?? null, price: price(rate.formula),
+        ...taxed(rate.formula, price(rate.formula)) })),
+      // Postes individuels : tarif « par poste » ; réservation de plusieurs postes seulement si nombre réel confirmé et décision activée.
+      seats: policy?.seats ? { perSeat: true as const, count: policy.seats.count, booking: seatBooking && policy.seats.open && policy.seats.count != null } : null,
       forfaits: [[10, room.price10h], [30, room.price30h], [60, room.price60h], [90, room.price90h]].filter(([, p]) => p != null).map(([hours, p]) => ({ hours: hours as number, price: p as string })),
       rulesComplete: complete, startStep: policy?.startStep ?? null, appointmentDays: policy?.appointmentDays ?? [],
       openings: policy?.openings ?? [], margins: { before: policy?.before ?? null, after: policy?.after ?? null }, leadMinutes: policy?.lead ?? null,
@@ -131,7 +144,7 @@ export function registerCoworkingRoutes(app: Express) {
     }
     // Identité reprise du compte (jamais saisie librement) ; mêmes contrôles que le formulaire du site (rentalForm + submitAgenda).
     const form = rentalForm.parse({ key: input.key, firstName: user.firstName.padEnd(2, "."), lastName: user.lastName.padEnd(2, "."), email: user.email, phone,
-      spaceId: input.spaceId, slot: input.slot, formula: input.formula, guests: input.guests, use: input.use, needs: input.needs || undefined,
+      spaceId: input.spaceId, slot: input.slot, formula: input.formula, guests: input.guests, ...(input.seats != null && { seats: input.seats }), use: input.use, needs: input.needs || undefined,
       message: input.forfait ? "Demande envoyée depuis l’espace client. Souhaite régler avec son pack d’heures." : undefined, quote: input.quote });
     const receipt = await submitAgenda("rental", form, req.ip ?? "unknown", { clientId: user.id, channel: "app",
       extra: { forfaitWish: input.forfait ? 1 : null, forfaitPack: typeof input.forfait === "number" ? input.forfait : null } });

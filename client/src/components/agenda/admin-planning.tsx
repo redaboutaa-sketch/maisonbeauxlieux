@@ -57,6 +57,16 @@ export function PolicyEditor({ roomId, init }: { roomId: string; init: Schedule 
       <Button type="button" variant="outline" size="sm" disabled={data.openings.length >= 42}
         onClick={() => update({ openings: [...data.openings, { day: 1, start: "", end: "" }] })}>Ajouter une plage</Button>
     </fieldset>
+    <fieldset className="space-y-2" data-testid="policy-seats"><legend className="font-medium">Postes individuels (espace partagé)</legend>
+      <p className="text-sm text-muted-foreground">Le tarif horaire du catalogue devient un tarif « par poste ». Indiquez le nombre réel de postes (jamais estimé d’après une photographie). L’ouverture de la réservation par poste exige aussi la décision de la direction « Réservation par poste ».</p>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(data.seats)} onChange={e => update({ seats: e.target.checked ? { unit: "poste", count: null, open: false } : undefined })} />Tarif par poste individuel</label>
+      {data.seats && <div className="grid gap-3 sm:grid-cols-2">
+        <Field id="policy-seat-count" label="Nombre réel de postes (vide : à confirmer)" type="number" min={1} max={20} value={data.seats.count ?? ""}
+          change={v => update({ seats: { ...data.seats!, count: v ? Number(v) : null, open: v ? data.seats!.open : false } })} />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={data.seats.count == null} checked={data.seats.open} onChange={e => update({ seats: { ...data.seats!, open: e.target.checked } })} />
+          Réservations simultanées par poste ouvertes (dans la limite des postes)</label>
+      </div>}
+    </fieldset>
     <fieldset className="space-y-2"><legend className="font-medium">Bornes des formules tarifaires validées</legend>
       <p className="text-sm text-muted-foreground">Durées de location (temps client, marges exclues). Aucun prix horaire n’est calculé sans offre horaire publiée : la location à l’heure se règle par forfait ou sur tarif validé. Une offre de lancement est traitée séparément, sans remise automatique.</p>
       <div className="grid gap-3 sm:grid-cols-2">

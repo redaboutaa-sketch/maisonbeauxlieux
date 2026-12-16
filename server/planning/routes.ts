@@ -14,6 +14,8 @@ import { db } from "../db";
 import { cancelForfaitSlot, correctForfaitUse, forfaitLedger, recordPurchaseDate } from "./credit";
 import { packAdmin, setPackStatus } from "./packs";
 import { fixedDecisions, permissionsFor, readSettings, settingDefaults, settingLabels, type SettingKey } from "./permissions";
+import { setVatRate, taxConfig } from "../tarif/tax";
+import { vatRates } from "@shared/vat";
 
 const uuid = z.string().uuid();
 const id = z.coerce.number().pipe(agendaId);
@@ -54,7 +56,7 @@ export function registerPlanningRoutes(app: Express) {
   }));
   app.get(`${base}/requests`, api(async req => {
     const q = z.object({ view: z.enum(["todo", "waiting", "unassigned", "unread", "mine", "confirmed", "closed", "retro", "all"]).default("todo"),
-      when: z.enum(["upcoming", "past"]).optional(), sort: z.enum(["created", "slot"]).optional(),
+      when: z.enum(["upcoming", "past"]).optional(), sort: z.enum(["created", "oldest", "slot"]).optional(),
       type: z.enum(["rental", "training", "interest", "question"]).optional(), q: z.string().trim().max(160).optional(),
       period: z.coerce.number().int().refine(v => [7, 30, 90, 365].includes(v)).optional(), page: z.coerce.number().int().min(0).max(5000).default(0) }).parse(req.query);
     return requestList(await team(req), { ...q, view: q.view as RequestView, q: q.q || undefined });
@@ -103,9 +105,16 @@ export function registerPlanningRoutes(app: Express) {
       .from(agendaEvents).leftJoin(users, eq(users.id, agendaEvents.actorId)).where(and(eq(agendaEvents.field, "setting"), sql`${agendaEvents.threadId} is null`)).orderBy(desc(agendaEvents.id)).limit(200);
     return { members: await teamMembers(actor), settings: Object.entries(settingLabels).map(([key, label]) => {
       const row = settings.rows.find(r => r.key === key);
-      return { key, label, enabled: row?.enabled ?? settingDefaults[key as SettingKey], reason: row?.reason ?? (row ? null : ["rules_derogation", "pack_online_sales", "confirmed_online_payment", "training_online_payment", "retro_management", "past_online_payment"].includes(key) ? "Non validée : désactivée par défaut" : "Décision de la direction du 29/11/2026 (valeur par défaut)"), updatedAt: row?.updatedAt?.toISOString() ?? null,
+      return { key, label, enabled: row?.enabled ?? settingDefaults[key as SettingKey], reason: row?.reason ?? (row ? null : ["rules_derogation", "pack_online_sales", "confirmed_online_payment", "training_online_payment", "retro_management", "past_online_payment", "hourly_prices_ht", "seat_booking"].includes(key) ? "Non validée : désactivée par défaut" : "Décision de la direction du 29/11/2026 (valeur par défaut)"), updatedAt: row?.updatedAt?.toISOString() ?? null,
         history: history.filter(h => (h.data as { key?: string } | null)?.key === key).slice(0, 5).map(h => ({ to: h.to, reason: h.reason, at: h.at.toISOString(), by: h.first ? `${h.first} ${h.last?.[0] ?? ""}.`.trim() : null })) };
-    }), decisions: fixedDecisions };
+    }), decisions: fixedDecisions,
+      // Taux de TVA confirmé par la direction (aucun par défaut) et son historique.
+      vat: { rateBp: (await taxConfig()).vatRateBp, rates: Object.entries(vatRates).map(([bp, label]) => ({ bp: Number(bp), label })),
+        history: history.filter(h => (h.data as { key?: string } | null)?.key === "vat_rate").slice(0, 5).map(h => ({ to: h.to, reason: h.reason, at: h.at.toISOString(), by: h.first ? `${h.first} ${h.last?.[0] ?? ""}.`.trim() : null })) } };
+  }));
+  app.put(`${base}/team/vat-rate`, api(async req => {
+    const body = z.object({ rateBp: z.number().int().nullable(), reason: z.string().trim().min(4).max(400), confirmed: z.literal(true) }).strict().parse(req.body);
+    return setVatRate(await team(req), body.rateBp, body.reason);
   }));
   app.post(`${base}/team/roles`, api(async req => grantRole(await team(req), z.object({
     email: z.string().trim().email().max(254).transform(v => v.toLowerCase()), role: z.enum(["planning", "accueil"]), verified: z.literal(true) }).strict().parse(req.body))));

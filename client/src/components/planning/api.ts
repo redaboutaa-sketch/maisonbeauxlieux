@@ -51,7 +51,7 @@ export type Fiche = {
   thread: { id: string; reference: string; kind: string; category: string; status: string; subject: string; name: string; email: string; phone: string | null;
     assigneeId: number | null; assignee: string | null; createdAt: string; clientLinked: boolean; contextLabel: string | null; spaceName: string | null };
   dossier: null | {
-    kind: "rental" | "training" | "interest"; status: string; snapshot: { title: string; price: string | null; duration: string; dateSlots: Slot[]; variant?: string; availability: string; priceHidden?: boolean };
+    kind: "rental" | "training" | "interest"; status: string; snapshot: { title: string; price: string | null; duration: string; dateSlots: Slot[]; variant?: string; availability: string; priceHidden?: boolean; tax?: import("@shared/vat").TaxBreakdown; seats?: number };
     proposalQuote: null | { price: string | null; title: string }; current: Slot | null; proposal: (Slot & { spaceId?: number }) | null; spaceId: number | null;
     form: Record<string, string | number | null>; funding: string | null; fundingStatus: string | null; validatedPrice: string | null; validatedReason: string | null;
     trainingId: number | null; sessionId: string | null; session: null | { id: string; slots: Slot[]; location: string; status: string; capacity: number; title: string };

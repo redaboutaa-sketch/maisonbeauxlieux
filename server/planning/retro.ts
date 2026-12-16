@@ -105,7 +105,7 @@ export async function retroPreview(actor: Actor, threadId: string, input: { spac
   let price: string | null = null;
   let blocker: string | null = null;
   try {
-    price = (await assessRental(db, { spaceId, slot, formula: d.form.formula as keyof typeof formulas, guests: Number(d.form.guests), offer: d.form.offer === "lancement" ? "lancement" : undefined },
+    price = (await assessRental(db, { spaceId, slot, formula: d.form.formula as keyof typeof formulas, guests: Number(d.form.guests), offer: d.form.offer === "lancement" ? "lancement" : undefined, ...(typeof d.form.seats === "number" && { seats: d.form.seats }) },
       slot, false, threadId, { retro: "any" }, true)).price;
   } catch (error) { if (error instanceof SupportError) blocker = error.message; else throw error; }
   return {
@@ -159,7 +159,7 @@ export async function regularize(actor: Actor, threadId: string, input: RetroInp
         before: policy?.before ?? 0, after: policy?.after ?? 0 });
     };
     const fields = (spaceId: number, slot: Slot) => ({ spaceId, slot, formula: row.form.formula as keyof typeof formulas, guests: Number(row.form.guests),
-      offer: row.form.offer === "lancement" ? "lancement" as const : undefined });
+      offer: row.form.offer === "lancement" ? "lancement" as const : undefined, ...(typeof row.form.seats === "number" && { seats: row.form.seats }) });
     const event = async (values: Omit<typeof agendaEvents.$inferInsert, "threadId" | "actorId">) => {
       const [created] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: row.spaceId, ...values,
         data: { ...(values.data ?? {}), internalReason: motive, retro: { ...trace } } }).returning();

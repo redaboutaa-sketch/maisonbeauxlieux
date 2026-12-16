@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useTarifs } from "@/lib/tarifs";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -281,6 +282,7 @@ function toLocalSpace(s: Space): LocalSpace {
 
 function SpaceEditor({ space }: { space: Space }) {
   const { toast } = useToast();
+  const tarifs = useTarifs();
   const [vals, setVals] = useState<LocalSpace>(() => toLocalSpace(space));
 
   const spaceHash = [space.id, space.name, space.hourlyPrice, space.halfDayPrice, space.dayPrice, space.price10h, space.price30h, space.price60h, space.price90h, space.description].join("|");
@@ -316,11 +318,12 @@ function SpaceEditor({ space }: { space: Space }) {
       queryClient.invalidateQueries({ queryKey: ["/api/tarifs"] });
       toast({ title: "Espace mis à jour ✓", description: vals.name });
     },
-    onError: (error: Error) => toast({ title: "Erreur", description: /Montant invalide/.test(error.message) ? "Montant invalide : prix en euros TTC (ex. 39 ou 39,50)." : "Impossible de sauvegarder", variant: "destructive" }),
+    onError: (error: Error) => toast({ title: "Erreur", description: /Montant invalide/.test(error.message) ? "Montant invalide : prix en euros (ex. 39 ou 39,50)." : "Impossible de sauvegarder", variant: "destructive" }),
   });
 
   const priceFields: [keyof LocalSpace, string][] = [
-    ["hourlyPrice", "1 heure (TTC)"],
+    // Régime servi par le serveur : le tarif horaire est HT seulement si la direction l'a confirmé (avec un taux).
+    ["hourlyPrice", `1 heure (${tarifs.data?.tax?.hourlyHt ? "HT" : "TTC"}${tarifs.data?.spaces.find(s => s.id === space.id)?.seats ? ", par poste" : ""})`],
     ["halfDayPrice", "½ journée (TTC)"],
     ["dayPrice", "Journée (TTC)"],
     ["price10h", "Pack 10 h (TTC)"],

@@ -7,6 +7,7 @@ export type Open = (entry: Entry, origin: HTMLElement) => void;
 function entryText(e: Entry) {
   const time = e.fullDay ? "Journée entière" : `${hhmm(e.start)}–${hhmm(e.end)}`;
   const extra = e.kind === "training" ? ` · ${e.seats ?? 0}/${e.capacity ?? "?"} places${e.dayCount && e.dayCount > 1 ? ` · jour ${e.dayIndex}/${e.dayCount}` : ""}`
+    : e.kind === "rental" && e.capacity != null ? ` · ${e.seats ?? e.capacity}/${e.capacity} poste${e.capacity > 1 ? "s" : ""}`
     : e.kind === "proposal" ? `${e.concurrent && e.concurrent > 1 ? ` · ${e.concurrent} demandes sur ce créneau` : ""}${e.blocked ? " · créneau déjà occupé" : ""}` : "";
   return { time, extra };
 }

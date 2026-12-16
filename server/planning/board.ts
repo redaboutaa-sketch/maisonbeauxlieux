@@ -6,7 +6,7 @@ import {
 import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, shortSpaceName, type Schedule, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, threadScopeFor, type Actor } from "../support/service";
-import { historicalInactive, historicalOccupations, slotsOverlap } from "../agenda/rooms";
+import { historicalInactive, historicalOccupations, seatCapacity, slotsOverlap } from "../agenda/rooms";
 import { slotRules, versionOf, withoutAmounts } from "../agenda/dossiers";
 import { displayName, permissionsFor, readSettings, type Permissions } from "./permissions";
 import { settlementState } from "../payment/settlement-state";
@@ -55,7 +55,7 @@ export type BoardEntry = {
 async function entriesFor(perms: Permissions, roomIds: number[], from: Date, to: Date, history = false): Promise<BoardEntry[]> {
   if (!roomIds.length) return [];
   const occupations = await db.select({ o: agendaOccupations, title: trainings.title, capacity: agendaSessions.capacity, slots: agendaSessions.slots,
-    reference: supportThreads.reference, name: supportThreads.name, status: agendaDossiers.status })
+    reference: supportThreads.reference, name: supportThreads.name, status: agendaDossiers.status, rentalSeats: sql<number | null>`(${agendaDossiers.form}->>'seats')::int` })
     .from(agendaOccupations)
     .leftJoin(agendaSessions, eq(agendaSessions.id, agendaOccupations.sessionId)).leftJoin(trainings, eq(trainings.id, agendaSessions.trainingId))
     .leftJoin(supportThreads, eq(supportThreads.id, agendaOccupations.threadId)).leftJoin(agendaDossiers, eq(agendaDossiers.threadId, agendaOccupations.threadId))
@@ -63,14 +63,23 @@ async function entriesFor(perms: Permissions, roomIds: number[], from: Date, to:
   const sessionIds = Array.from(new Set(occupations.map(r => r.o.sessionId).filter((id): id is string => Boolean(id))));
   const seats = sessionIds.length ? await db.select({ id: agendaDossiers.sessionId, n: sql<number>`count(*)::int` }).from(agendaDossiers)
     .where(and(inArray(agendaDossiers.sessionId, sessionIds), inArray(agendaDossiers.status, ["confirmed", "completed"]))).groupBy(agendaDossiers.sessionId) : [];
-  const result: BoardEntry[] = occupations.map(({ o, title, capacity, slots, reference, name, status }) => {
+  // Postes individuels (réservation par poste ouverte) : nombre de postes de chaque espace, pour ne pas signaler à tort
+  // des locations simultanées qui tiennent dans les postes disponibles.
+  const policies = await db.select({ spaceId: agendaPolicies.spaceId, data: agendaPolicies.data }).from(agendaPolicies).where(inArray(agendaPolicies.spaceId, roomIds));
+  const seatRooms = new Map<number, number>();
+  for (const p of policies) { const n = await seatCapacity(db, p.data); if (n != null) seatRooms.set(p.spaceId, n); }
+  const result: BoardEntry[] = occupations.map(({ o, title, capacity, slots, reference, name, status, rentalSeats }) => {
     const base = { id: o.id, occupationId: o.id, spaceId: o.spaceId, start: o.startsAt.toISOString(), end: o.endsAt.toISOString(), before: o.before, after: o.after };
     if (o.type === "training") {
       const ordered = (slots ?? []).map(s => s.start).sort();
       return { ...base, kind: "training", label: title ?? "Formation", sessionId: o.sessionId, capacity: capacity ?? undefined,
         seats: seats.find(s => s.id === o.sessionId)?.n ?? 0, dayIndex: ordered.indexOf(base.start) + 1 || undefined, dayCount: ordered.length || undefined };
     }
-    if (o.type === "rental") return { ...base, kind: "rental", label: name ? displayName(name, perms.fullNames) : "Location", threadId: o.threadId, reference, status: status ?? undefined };
+    if (o.type === "rental") {
+      const room = seatRooms.get(o.spaceId);
+      return { ...base, kind: "rental", label: name ? displayName(name, perms.fullNames) : "Location", threadId: o.threadId, reference, status: status ?? undefined,
+        ...(room != null && { seats: Math.min(rentalSeats ?? room, room), capacity: room }) };
+    }
     return { ...base, kind: o.type, label: o.type === "block" ? "Blocage" : "Fermeture", note: perms.rules ? o.note : null };
   });
   const iso = [from.toISOString(), to.toISOString()] as const;
@@ -96,7 +105,13 @@ function markConflicts(entries: BoardEntry[]) {
     const a = active[i], b = active[j];
     if (a.spaceId !== b.spaceId) continue;
     if (a.sessionId && a.sessionId === b.sessionId) continue;
-    if (slotsOverlap(a, b, a, b)) { a.conflict = true; b.conflict = true; pairs.push({ a, b }); }
+    if (!slotsOverlap(a, b, a, b)) continue;
+    // Locations par poste : pas de conflit tant que les locations qui chevauchent l'une ou l'autre tiennent dans les postes.
+    if (a.kind === "rental" && b.kind === "rental" && a.capacity != null && a.seats != null && b.seats != null) {
+      const load = (x: BoardEntry) => active.filter(e => e.spaceId === x.spaceId && e.kind === "rental" && slotsOverlap(x, e, x, e)).reduce((n, e) => n + (e.seats ?? a.capacity!), 0);
+      if (load(a) <= a.capacity && load(b) <= a.capacity) continue;
+    }
+    a.conflict = true; b.conflict = true; pairs.push({ a, b });
   }
   return pairs;
 }
@@ -205,7 +220,21 @@ function requestFilter(view: RequestView, actor: Actor): SQL | undefined {
   }
 }
 
-export async function requestRows(actor: Actor, perms: Permissions, where: SQL | undefined, limit: number, offset = 0, order: "oldest" | "recent" | "slot" = "recent") {
+/**
+ * Ordre des demandes, appliqué en SQL avant la limite et la pagination :
+ * - newest : date réelle de création (support_threads.created_at), de la plus récente à la plus ancienne ;
+ * - oldest : même date, de la plus ancienne à la plus récente ;
+ * - recent : dernière activité (updated_at) ; slot : début de la prestation.
+ * L'identifiant départage les ex aequo, pour une pagination stable.
+ */
+export type RequestOrder = "newest" | "oldest" | "recent" | "slot";
+const requestOrder = (order: RequestOrder) =>
+  order === "slot" ? [sql`${prestationStart} desc nulls last`, desc(supportThreads.id)]
+  : order === "oldest" ? [asc(supportThreads.createdAt), asc(supportThreads.id)]
+  : order === "newest" ? [desc(supportThreads.createdAt), desc(supportThreads.id)]
+  : [desc(supportThreads.updatedAt), desc(supportThreads.id)];
+
+export async function requestRows(actor: Actor, perms: Permissions, where: SQL | undefined, limit: number, offset = 0, order: RequestOrder = "recent") {
   const rows = await db.select({ t: supportThreads, d: agendaDossiers, assignee: users.firstName, assigneeLast: users.lastName,
     lastAuthor: sql<string | null>`(select m.author from ${supportMessages} m where m.thread_id = ${supportThreads.id} and m.author <> 'note' order by m.id desc limit 1)`,
     lastBody: sql<string | null>`(select left(m.body, 160) from ${supportMessages} m where m.thread_id = ${supportThreads.id} and m.author <> 'note' order by m.id desc limit 1)`,
@@ -213,7 +242,7 @@ export async function requestRows(actor: Actor, perms: Permissions, where: SQL |
     unread: sql<boolean>`exists (select 1 from ${supportNotifications} n where n.thread_id = ${supportThreads.id} and n.audience = 'team' and n.recipient_id = ${actor.id} and n.read_at is null and n.kind in ('created','message'))`,
   }).from(supportThreads).leftJoin(agendaDossiers, eq(agendaDossiers.threadId, supportThreads.id)).leftJoin(users, eq(users.id, supportThreads.assigneeId))
     .where(and(threadScopeFor(actor), where))
-    .orderBy(order === "slot" ? sql`${prestationStart} desc nulls last` : order === "oldest" ? asc(supportThreads.createdAt) : desc(supportThreads.updatedAt), desc(supportThreads.id)).limit(limit).offset(offset);
+    .orderBy(...requestOrder(order)).limit(limit).offset(offset);
   return rows.map(({ t, d, assignee, assigneeLast, lastAuthor, lastBody, lastAt, unread }) => ({
     threadId: t.id, reference: t.reference, threadKind: t.kind, kind: d?.kind ?? "question", category: t.category, subject: t.subject,
     name: displayName(t.name, perms.fullNames), conversation: t.status, demande: d?.status ?? null, createdAt: t.createdAt.toISOString(),
@@ -223,7 +252,7 @@ export async function requestRows(actor: Actor, perms: Permissions, where: SQL |
   }));
 }
 
-export async function requestList(actor: Actor, query: { view: RequestView; type?: string; q?: string; period?: number; page: number; when?: "upcoming" | "past"; sort?: "created" | "slot" }) {
+export async function requestList(actor: Actor, query: { view: RequestView; type?: string; q?: string; period?: number; page: number; when?: "upcoming" | "past"; sort?: "created" | "oldest" | "slot" }) {
   const perms = await permissionsFor(actor);
   if (!perms.allThreads && query.view === "unassigned") throw new SupportError(403, "Cette file est réservée aux rôles d’équipe.");
   const where: (SQL | undefined)[] = [requestFilter(query.view, actor)];
@@ -237,7 +266,9 @@ export async function requestList(actor: Actor, query: { view: RequestView; type
     where.push(or(...[supportThreads.name, supportThreads.email, supportThreads.subject, supportThreads.reference].map(col => sql`strpos(lower(${col}), ${needle}) > 0`)));
   }
   const rows = await requestRows(actor, perms, and(...where), 31, query.page * 30,
-    query.sort === "slot" ? "slot" : query.sort === "created" ? "oldest" : query.view === "todo" || query.view === "retro" ? "oldest" : "recent");
+    // « À traiter » : les plus récentes d'abord (date de création réelle) ; « Anciennes à régulariser » garde l'ordre chronologique.
+    query.sort === "slot" ? "slot" : query.sort === "created" ? "newest" : query.sort === "oldest" ? "oldest"
+    : query.view === "todo" ? "newest" : query.view === "retro" ? "oldest" : "recent");
   return { rows: rows.slice(0, 30), more: rows.length > 30 };
 }
 
@@ -257,7 +288,9 @@ export async function overview(actor: Actor, now = new Date()) {
   const arrivalKinds = ["rental", "training", "legacy"];
   const arrivals = upcoming.filter(e => arrivalKinds.includes(e.kind) && Date.parse(e.start) >= dayFrom.getTime() && Date.parse(e.start) < dayTo.getTime());
   const next = upcoming.filter(e => arrivalKinds.includes(e.kind) && Date.parse(e.start) >= now.getTime()).slice(0, 6);
-  const todo = await requestRows(actor, perms, requestFilter("todo", actor), 200, 0, "oldest");
+  // Bloc « À traiter » : plus récentes en tête ; le compteur garde l'âge de la plus ancienne.
+  const todo = await requestRows(actor, perms, requestFilter("todo", actor), 200, 0, "newest");
+  const oldestTodo = (await requestRows(actor, perms, requestFilter("todo", actor), 1, 0, "oldest"))[0]?.createdAt ?? null;
   const waiting = await requestRows(actor, perms, requestFilter("waiting", actor), 200, 0, "oldest");
   // Compteur des dossiers historiques à régulariser (aucune confirmation automatique).
   const [retro] = await db.select({ count: sql<number>`count(*)::int`, oldest: sql<string | null>`min(${prestationStart})` }).from(agendaDossiers)
@@ -273,7 +306,7 @@ export async function overview(actor: Actor, now = new Date()) {
     now: now.toISOString(), today, permissions: perms,
     kpis: {
       arrivalsToday: { count: arrivals.length, byRoom: ids.map(id => ({ spaceId: id, name: room(id), count: arrivals.filter(a => a.spaceId === id).length })).filter(r => r.count) },
-      toProcess: { count: todo.length, oldest: todo[0]?.createdAt ?? null },
+      toProcess: { count: todo.length, oldest: oldestTodo },
       waitingClient: { count: waiting.length, oldest: waiting[0]?.updatedAt ?? null },
       retroPending: { count: retro?.count ?? 0, oldest: retro?.oldest ? new Date(retro.oldest).toISOString() : null },
       nextTraining: nextSession ? { sessionId: nextSession.s.id, title: nextSession.title, start: nextSession.s.firstAt.toISOString(), room: nextSession.room ? shortSpaceName(nextSession.room) : nextSession.room,

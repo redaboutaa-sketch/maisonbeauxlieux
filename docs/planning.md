@@ -7,7 +7,7 @@ L’administration (`/admin`) s’ouvre sur le **Planning** : quatre indicateurs
 | Destination | Contenu | Ancien point d’entrée |
 |---|---|---|
 | Planning | Semaine (défaut), Jour, Mois ; filtres espace, activité, statut, historique | Vue d’ensemble, Planning partagé, Planning (forfaits) |
-| Demandes | Files « À traiter » (défaut), « En attente du client », « Non attribuées », « Messages non lus », « Mes demandes », « Confirmées », « Clôturées » ; type, période, recherche (y compris anciens messages et anciennes réservations, en lecture seule) | Demandes, Messagerie |
+| Demandes | Files « À traiter » (défaut), « En attente du client », « Non attribuées », « Messages non lus », « Mes demandes », « Confirmées », « Clôturées » ; « À traiter » (accueil et liste) des plus récentes aux plus anciennes selon la date de création réelle, tri appliqué avant la pagination (« Demandes les plus anciennes » reste disponible) ; type, période, recherche (y compris anciens messages et anciennes réservations, en lecture seule) | Demandes, Messagerie |
 | Réservations | Confirmées à venir, passées, annulées ; anciennes réservations, annulations et historique des forfaits | Réservations, Annulations, Planning (forfaits) |
 | Formations | Sessions (nouveau module), sessions historiques, catalogue | Sessions, Formations |
 | Espaces | Règles d’ouverture, blocages et fermetures, fiches des espaces | Espaces, configuration du planning partagé |

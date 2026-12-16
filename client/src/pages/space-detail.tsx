@@ -15,6 +15,7 @@ import { spaceImage, spaceImageAlt } from "@shared/seo";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
 import { euros, formatLabel, pricedFormats, useTarifs } from "@/lib/tarifs";
+import { priceLabels, taxNotice } from "@shared/tarif";
 
 
 import { useAudienceView } from "@/lib/audience";
@@ -45,10 +46,13 @@ export default function SpaceDetail() {
 
   // Prix et durées servis par la grille commune ; à défaut (chargement), les prix du catalogue sans durée supposée.
   const published = space ? tarifs.data?.spaces.find(s => s.id === space.id) : undefined;
-  const priceRows: [string, string][] = !space ? [] : published
-    ? [...pricedFormats(published.formats).map(f => [formatLabel(f), f.price!] as [string, string]), ...published.packs.map(p => [`Pack ${p.hours} h`, p.price] as [string, string])]
+  // Régime (HT/TTC) et unité (par poste) servis par la grille : demi-journées, journées et packs restent TTC.
+  type PriceRow = { label: string; amount: string; hint?: string | null };
+  const priceRows: PriceRow[] = !space ? [] : published
+    ? [...pricedFormats(published.formats).map(f => { const l = priceLabels(f, Boolean(published.seats)); return { label: formatLabel(f), amount: f.formula === "hour" ? `${l.amount} ${l.unit}` : l.amount!, hint: l.ttcHint }; }),
+      ...published.packs.map(p => ({ label: `Pack ${p.hours} h`, amount: `${euros(p.price)} TTC` }))]
     : ([["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice], ["Pack 10 h", space.price10h], ["Pack 30 h", space.price30h], ["Pack 60 h", space.price60h], ["Pack 90 h", space.price90h]] as [string, string | null][])
-      .filter((row): row is [string, string] => row[1] != null);
+      .filter((row): row is [string, string] => row[1] != null).map(([label, price]) => ({ label, amount: `${euros(price)} TTC` }));
 
   if (!space) {
     return (
@@ -135,14 +139,15 @@ export default function SpaceDetail() {
                 <CardContent className="p-8">
                   <h2 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarifs</h2>
                   <div className="mt-6 space-y-2" data-testid="table-space-pricing">
-                    {priceRows.map(([label, price], i) => (
-                      <div key={label} className={`flex items-center justify-between py-3 ${i === priceRows.length - 1 ? "" : "border-b border-[#eee]"}`}>
+                    {priceRows.map(({ label, amount, hint }, i) => (
+                      <div key={label} className={`flex items-center justify-between gap-3 py-3 ${i === priceRows.length - 1 ? "" : "border-b border-[#eee]"}`}>
                         <span className="text-sm text-[#888]">{label}</span>
-                        <span className="text-base font-bold text-[#2c2c2c]">{euros(price)}</span>
+                        <span className="text-right"><span className="block text-base font-bold text-[#2c2c2c]">{amount}</span>{hint && <span className="block text-xs text-[#888]">{hint}</span>}</span>
                       </div>
                     ))}
                   </div>
-                  <p className="mt-4 text-xs text-[#888]">Montants TTC, sans supplément le week-end. {requestPaymentText(payments.data?.settlement?.rental).short}</p>
+                  {published?.seats && <p className="mt-4 text-xs text-[#555]" data-testid="text-per-seat">Tarif horaire d’un <strong>poste individuel</strong>, et non de la privatisation de toute la salle.{published.seats.booking ? ` ${published.seats.count} postes : choisissez le nombre de postes lors de la demande.` : " La réservation de plusieurs postes simultanés n’est pas encore ouverte : l’équipe confirme les conditions."}</p>}
+                  <p className="mt-4 text-xs text-[#888]">{taxNotice(tarifs.data?.tax)}, sans supplément le week-end. {requestPaymentText(payments.data?.settlement?.rental).short}</p>
                   <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-space">
                     <Link href={rentalHref(space.id)}>
                       Demander ce créneau

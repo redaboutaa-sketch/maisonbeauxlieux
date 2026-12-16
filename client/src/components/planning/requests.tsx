@@ -12,7 +12,8 @@ import { Sheet, type SheetTarget } from "./sheet";
 const views = [["todo", "À traiter"], ["waiting", "En attente du client"], ["unassigned", "Non attribuées"], ["unread", "Messages non lus"], ["mine", "Mes demandes"],
   ["confirmed", "Confirmées"], ["closed", "Clôturées"], ["retro", "Anciennes à régulariser"], ["all", "Toutes"]] as const;
 const whens = [["", "Toutes les périodes"], ["upcoming", "Créneaux à venir"], ["past", "Créneaux passés"]] as const;
-const sorts = [["", "Par défaut"], ["slot", "Date de prestation"], ["created", "Date de demande"]] as const;
+// Par défaut : « À traiter » des plus récentes aux plus anciennes (date de création) ; autres files : dernière activité.
+const sorts = [["", "Par défaut"], ["created", "Demandes les plus récentes"], ["oldest", "Demandes les plus anciennes"], ["slot", "Date de prestation"]] as const;
 const types = [["", "Tous types"], ["rental", "Locations"], ["training", "Inscriptions"], ["interest", "Demandes de dates"], ["question", "Questions sans date"]] as const;
 const periods = [["", "Toute période"], ["7", "7 derniers jours"], ["30", "30 derniers jours"], ["90", "90 derniers jours"], ["365", "12 derniers mois"]] as const;
 type Search = { threads: RequestRow[]; legacyMessages: { id: number; name: string; subject: string | null; createdAt: string; excerpt: string; provenance: string }[];

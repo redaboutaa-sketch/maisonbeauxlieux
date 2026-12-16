@@ -27,7 +27,7 @@ export const PUBLIC_PAGES = {
   },
   "/tarifs": {
     title: "Tarifs des espaces beauté et formations | Maison Beauxlieux",
-    description: "Consultez les tarifs TTC des espaces professionnels de Maison Beauxlieux à Vendeville : location à l’heure, à la demi-journée ou à la journée, packs d’heures et prix des formations esthétiques.",
+    description: "Consultez les tarifs des espaces professionnels de Maison Beauxlieux à Vendeville : location à l’heure, à la demi-journée ou à la journée, packs d’heures et prix des formations esthétiques.",
     label: "Tarifs",
     image: "/images/hero-spaces.png",
   },
@@ -87,7 +87,7 @@ export const TRAINING_SESSION_DISPLAY_LIMIT = 4;
 export interface SeoData {
   content?: Pick<SiteContent, "section" | "key" | "value">[];
   space?: Space | null;
-  /** Grille publique servie (/api/tarifs) : prix TTC et durées réelles des formules. */
+  /** Grille publique servie (/api/tarifs) : prix (régime HT/TTC servi) et durées réelles des formules. */
   tarifs?: PublicTarifs | null;
   training?: Training | null;
   trainings?: Training[];
@@ -96,19 +96,23 @@ export interface SeoData {
 
 const eur = (v: string) => `${Number(v).toLocaleString("fr-FR")} €`;
 const offerName = (f: TarifFormat) => f.formula === "hour" ? (f.min === 60 ? "1 heure" : "À l’heure") : `${f.formula === "half_day" ? "Demi-journée" : "Journée"} (${durationText(f.min)})`;
-/** Formules publiées d'un espace (grille servie) ; à défaut, demi-journée et journée du catalogue sans durée supposée. */
-function spaceOffers(space: Space, tarifs?: PublicTarifs | null): [string, string][] {
+/** Formules publiées d'un espace (grille servie) ; à défaut, demi-journée et journée du catalogue sans durée supposée. ht : prix hors taxes (tarif horaire, régime confirmé). */
+function spaceOffers(space: Space, tarifs?: PublicTarifs | null): [string, string, boolean][] {
   const published = tarifs?.spaces.find(t => t.id === space.id);
   if (published) return [
-    ...published.formats.filter(f => f.price != null).map(f => [offerName(f), f.price!] as [string, string]),
-    ...published.packs.map(p => [`Pack ${p.hours} h`, p.price] as [string, string]),
+    ...published.formats.filter(f => f.price != null).map(f => [offerName(f) + (f.formula === "hour" && published.seats ? " par poste" : ""), f.price!, f.taxes === "HT"] as [string, string, boolean]),
+    ...published.packs.map(p => [`Pack ${p.hours} h`, p.price, false] as [string, string, boolean]),
   ];
   return ([["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice], ["Forfait 10 h", space.price10h], ["Forfait 30 h", space.price30h],
-    ["Forfait 60 h", space.price60h], ["Forfait 90 h", space.price90h]] as [string, string | null][]).filter((o): o is [string, string] => o[1] != null);
+    ["Forfait 60 h", space.price60h], ["Forfait 90 h", space.price90h]] as [string, string | null][]).filter((o): o is [string, string] => o[1] != null).map(([n, p]) => [n, p, false]);
 }
 function spacePriceSentence(space: Space, tarifs?: PublicTarifs | null) {
   const formats = spaceOffers(space, tarifs).filter(([name]) => !/^(Pack|Forfait) /.test(name));
-  return formats.length ? `Tarifs TTC, sans supplément le week-end : ${formats.map(([name, price]) => `${name.toLowerCase()} ${eur(price)}`).join(", ")}.` : "Les tarifs sont confirmés par l’équipe.";
+  if (!formats.length) return "Les tarifs sont confirmés par l’équipe.";
+  // Régime servi par la grille : « HT » seulement pour un tarif horaire confirmé hors taxes, le reste TTC.
+  return formats.some(([, , ht]) => ht)
+    ? `Tarifs sans supplément le week-end : ${formats.map(([name, price, ht]) => `${name.toLowerCase()} ${eur(price)} ${ht ? "HT" : "TTC"}`).join(", ")}.`
+    : `Tarifs TTC, sans supplément le week-end : ${formats.map(([name, price]) => `${name.toLowerCase()} ${eur(price)}`).join(", ")}.`;
 }
 
 export interface FaqAnswer {
@@ -234,9 +238,9 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       "@type": "Service", "@id": `${canonical}#service`, name: shortSpaceName(space.name),
       description: space.description, url: canonical, image, provider: { "@id": orgId },
       serviceType: "Location d’espace professionnel beauté",
-      offers: spaceOffers(space, data.tarifs).map(([name, price]) => ({
+      offers: spaceOffers(space, data.tarifs).map(([name, price, ht]) => ({
         "@type": "Offer", name, price, priceCurrency: "EUR", url: canonical,
-        priceSpecification: { "@type": "PriceSpecification", price, priceCurrency: "EUR", valueAddedTaxIncluded: true },
+        priceSpecification: { "@type": "PriceSpecification", price, priceCurrency: "EUR", valueAddedTaxIncluded: !ht },
       })),
     });
     const instances = training ? data.sessions?.slice(0, TRAINING_SESSION_DISPLAY_LIMIT)
