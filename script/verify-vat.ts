@@ -227,6 +227,55 @@ try {
   assert.equal(String(mock.lastParams.line_items[0].price_data.unit_amount), "2000");
   ok("Stripe (simulé) : demande HT confirmée → 2 400 c transmis (TTC validé, TVA appliquée une seule fois) ; demande déposée avant l’activation : jamais réévaluée en silence (D3 409), confirmée à son montant d’origine motivé → 2 000 c ; aucun paiement réel");
 
+  // ——— 4 bis. Activation en production (mission du 16/12/2026) : plusieurs heures, paiement complet, doublon, remboursement, packs ———
+  const dm = nextDay();
+  const q3 = await quote(signature.id, at(dm, "09:00", "12:00"));
+  assert.deepEqual([q3.price, q3.tax.htCents, q3.tax.vatCents, q3.tax.ttcCents], ["72.00", 6000, 1200, 7200], "3 h Signature : 60 € HT + 12 € TVA = 72 € TTC");
+  const qe = await quote(elegance.id, at(dm, "09:00", "11:00"));
+  assert.deepEqual([qe.price, qe.tax.htCents, qe.tax.vatCents], ["43.20", 3600, 720], "2 h Élégance (salle, postes fermés) : 36 € HT + 7,20 € = 43,20 € TTC");
+  const qe1 = await quote(elegance.id, at(dm, "14:00", "15:00"));
+  assert.deepEqual([qe1.price, qe1.tax.htCents, qe1.tax.vatCents, qe1.tax.ttcCents], ["21.60", 1800, 360, 2160], "1 h Élégance : 18 € HT + 3,60 € = 21,60 € TTC");
+  const [htOrder] = await db.select().from(S.paymentOrders).where(and(eq(S.paymentOrders.threadId, ht.threadId), eq(S.paymentOrders.kind, "settlement")));
+  assert.equal(htOrder.amountCents, 2400);
+  assert.deepEqual(htOrder.terms.tax, { basis: "HT", htCents: 2000, vatCents: 400, ttcCents: 2400, rateBp: 2000 }, "Commande de règlement : ventilation du devis conservée");
+  const [oldOrder] = await db.select().from(S.paymentOrders).where(and(eq(S.paymentOrders.threadId, old.threadId), eq(S.paymentOrders.kind, "settlement")));
+  assert.equal(oldOrder.terms.tax, undefined, "Demande antérieure : aucune ventilation inventée");
+  const two = await request(clientB, signature.id, at(dm, "14:00", "16:00"));
+  assert.equal(two.quote.price, "48.00");
+  await decide(two.threadId, { status: "confirmed" });
+  await resetLimits();
+  const started = await clientB(`/api/payments/thread/${two.threadId}/settle`, "POST", { surface: "app" });
+  const sid = started.url.split("/pay/")[1];
+  assert.equal(mock.sessions.get(sid)!.amount_total, 4800, "Stripe : 4 800 c (TTC), TVA appliquée une seule fois");
+  pay(sid);
+  const done = await webhook("checkout.session.completed", mock.sessions.get(sid));
+  assert.equal((await settle(done.id)).outcome, "fait");
+  let st = (await clientB(`/api/payments/thread/${two.threadId}`)).settlement;
+  assert.deepEqual([st.state, st.paidCents, st.remainingCents], ["paid", 4800, 0]);
+  const again = await webhook("checkout.session.completed", mock.sessions.get(sid));
+  assert.equal((await settle(again.id)).outcome, "deja_fait", "Webhook rejoué : aucun second encaissement");
+  const creates = mock.creates;
+  await resetLimits();
+  assert.match((await clientB(`/api/payments/thread/${two.threadId}/settle`, "POST", { surface: "site" }, 409)).message, /déjà réglée/);
+  assert.equal(mock.creates, creates, "Réservation réglée : aucune nouvelle session Stripe");
+  const pi = mock.sessions.get(sid)!.payment_intent;
+  await settle((await webhook("refund.created", { id: "re_ht_1", object: "refund", status: "pending", amount: 4800, payment_intent: pi })).id);
+  await settle((await webhook("refund.updated", { id: "re_ht_1", object: "refund", status: "succeeded", amount: 4800, payment_intent: pi })).id);
+  const [refunded] = await db.select().from(S.paymentOrders).where(eq(S.paymentOrders.id, mock.sessions.get(sid)!.client_reference_id));
+  assert.equal(refunded.refundedCents, 4800, "Remboursement intégral du TTC encaissé");
+  assert.deepEqual(refunded.terms.tax, { basis: "HT", htCents: 4000, vatCents: 800, ttcCents: 4800, rateBp: 2000 }, "Ventilation d'origine conservée après remboursement");
+  st = (await clientB(`/api/payments/thread/${two.threadId}`)).settlement;
+  assert.equal(st.state, "refunded");
+  // Packs : prix du catalogue inchangés (TTC), aucune TVA ajoutée, même avec les tarifs horaires HT actifs.
+  await setting("pack_online_sales", true);
+  await resetLimits();
+  const pack = await clientA("/api/payments/packs/checkout", "POST", { spaceId: signature.id, hours: 10, accepted: true, surface: "site" });
+  const packSession = mock.sessions.get(pack.url.split("/pay/")[1])!;
+  assert.equal(packSession.amount_total, 20000, "Pack 10 h Signature : 200 € TTC, inchangé");
+  const [packOrder] = await db.select().from(S.paymentOrders).where(eq(S.paymentOrders.id, packSession.client_reference_id));
+  assert.deepEqual([packOrder.terms.taxes, packOrder.terms.tax], ["TTC", undefined]);
+  ok("Activation : 3 h Signature = 72 € TTC, 1 h et 2 h Élégance = 21,60 € et 43,20 € TTC ; règlement après confirmation : 4 800 c transmis, ventilation HT/TVA/TTC conservée dans la commande ; webhook rejoué et nouveau règlement refusés (aucun double encaissement) ; remboursement intégral, ventilation intacte ; pack 10 h inchangé (200 € TTC)");
+
   // ——— 5. Élégance : tarif par poste affiché ; nombre de postes inconnu → réservation simultanée fermée ———
   const seatRules = (seats: unknown) => direction(`/api/admin/agenda/rooms/${elegance.id}`, "PUT", { ...rules, seats, reason: "Recette : postes d’onglerie" });
   await direction(`/api/admin/agenda/rooms/${elegance.id}`, "PUT", { ...rules, seats: { unit: "poste", count: null, open: true }, reason: "Ouverture sans nombre de postes" }, 400);
@@ -280,6 +329,23 @@ try {
   const [htKept] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, ht.threadId));
   assert.equal(htKept.snapshot.price, "24.00", "Les demandes déjà reçues gardent leur montant");
   ok("Désactivation de « Tarifs horaires HT » : nouveaux devis à 20,00 € TTC, demandes et montants déjà acceptés inchangés");
+
+  // ——— 7 bis. Script d'activation (mêmes fonctions que l'écran de la direction) ———
+  const runActivation = (env: Record<string, string>) => new Promise<string>((resolve, reject) =>
+    execFile("./node_modules/.bin/tsx", ["script/activate-hourly-ht.ts"], { env: { ...process.env, ...env } }, (err, stdout, stderr) => err ? reject(new Error(stderr || stdout)) : resolve(stdout)));
+  assert.match(await runActivation({}), /SIMULATION[\s\S]*"hourlyHt":false[\s\S]*Après : .*"hourlyHt":false/);
+  await assert.rejects(runActivation({ HT_APPLY: "1", HT_EDITOR: "999999" }), /compte direction/);
+  const act = await runActivation({ HT_APPLY: "1", HT_EDITOR: String(dir.id) });
+  assert.match(act, /Après : \{"hourlyBasis":"ht","vatRateBp":2000,"hourlyHt":true\}/);
+  assert.equal((await quote(signature.id, at(nextDay(), "10:00", "11:00"))).price, "24.00");
+  const teamAct = await direction("/api/team/planning/team");
+  const lastHt = (await db.select().from(S.agendaEvents).where(eq(S.agendaEvents.field, "setting"))).filter((e: any) => e.data?.key === "hourly_prices_ht").pop()!;
+  assert.match(lastHt.reason!, /^Décision de la direction : les tarifs horaires du catalogue sont exprimés hors taxes/); assert.equal(lastHt.actorId, dir.id);
+  assert.equal(teamAct.vat.rateBp, 2000);
+  assert.match(await runActivation({ HT_APPLY: "1", HT_EDITOR: String(dir.id) }), /déjà enregistré[\s\S]*déjà actif/);
+  assert.match(await runActivation({ HT_ROLLBACK: "1", HT_EDITOR: String(dir.id) }), /désactivé[\s\S]*"hourlyHt":false/);
+  assert.equal((await quote(signature.id, at(nextDay(), "10:00", "11:00"))).price, "20.00");
+  ok("Script d’activation : simulation sans écriture ; compte direction exigé ; taux 20 % + « Tarifs horaires HT » historisés avec le motif de la direction ; rejeu sans effet ; retour arrière immédiat (nouveaux devis TTC)");
 
   // ——— 8. Correction des espaces (script tout ou rien, idempotent, retour arrière) ———
   const env = { SPACE_FIX_EDITOR: String(dir.id) };
