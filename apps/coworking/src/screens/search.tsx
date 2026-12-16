@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { endpoints } from "../api";
-import { durationLabel, formulaNames, hmToLabel, useSearch } from "../lib";
+import { durationLabel, euro, formulaNames, hmToLabel, useSearch } from "../lib";
 import { searchSummary } from "../pickers";
 import { ErrorBox, Notice, PageHead, Shell, Skeleton, SpaceCard } from "../ui";
 import { SearchPanel, useCatalog } from "./home";
@@ -41,8 +41,12 @@ export function Results() {
           {open.map(r => {
             const space = byId.get(r.spaceId);
             if (!space) return null;
-            return <SpaceCard key={r.spaceId} space={space} href={`/espaces/${space.slug}`} price={{ value: r.price, formula: search.formula! }}
-              note={<span className="small" style={{ color: "var(--success)", fontWeight: 600 }}>{r.starts.length} début{r.starts.length > 1 ? "s" : ""} possible{r.starts.length > 1 ? "s" : ""} · dès {hmToLabel(r.starts[0])}</span>} />;
+            // Tarif unitaire du catalogue (HT ou TTC selon le régime servi) ; le montant du créneau, lui, est le total TTC à régler.
+            const format = space.formats.find(f => f.formula === search.formula && f.price != null);
+            return <SpaceCard key={r.spaceId} space={space} href={`/espaces/${space.slug}`}
+              price={format ? { value: format.price, formula: format.formula, taxes: format.taxes } : null}
+              note={<span className="small" style={{ color: "var(--success)", fontWeight: 600 }}>{r.starts.length} début{r.starts.length > 1 ? "s" : ""} possible{r.starts.length > 1 ? "s" : ""} · dès {hmToLabel(r.starts[0])}
+                {r.price != null && <span data-testid="search-total" style={{ display: "block", color: "var(--text)", fontWeight: 500 }}>Total {search.formula === "hour" && r.minutes ? durationLabel(r.minutes) : formulaNames[search.formula!].toLowerCase()} : {euro(r.price)} TTC</span>}</span>} />;
           })}
         </div>
         {others.length > 0 && open.length > 0 && <p className="small muted" style={{ marginTop: 18 }}>

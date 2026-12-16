@@ -9,6 +9,7 @@ import { useCatalog } from "./home";
 import { LoginPrompt } from "./account";
 import { amountText, PayPanel, SettleButton, SettlementPanel } from "./payment";
 import type { ClientPayment } from "@shared/coworking";
+import { amountLines } from "@shared/vat";
 
 /** Statut de paiement d'une ligne (libellé et montants fournis par le serveur, identiques au site). */
 function PaymentLine({ p }: { p: ClientPayment }) {
@@ -101,7 +102,10 @@ export function ReservationScreen() {
         <div className="line"><dt>Référence</dt><dd>{d.reference}</dd></div>
         <div className="line"><dt>Créneau</dt><dd>{when(d.current)}</dd></div>
         <div className="line"><dt>Format</dt><dd>{formulaNames[String(d.form.formula)] ?? "—"} · {d.snapshot?.duration}</dd></div>
-        <div className="line"><dt>Montant</dt><dd>{price ? euro(price) : "À confirmer par l’équipe"}</dd></div>
+        {/* Ventilation HT / TVA / TTC du devis accepté (tarif horaire HT), seulement si le montant validé est ce TTC. */}
+        {price && d.snapshot?.tax && (d.validatedPrice == null || d.validatedPrice === d.snapshot.price)
+          ? amountLines(d.snapshot)!.map(line => <div className="line" key={line.key} data-testid={`reservation-${line.key}`}><dt>{line.label}</dt><dd>{line.value}</dd></div>)
+          : <div className="line"><dt>Montant</dt><dd>{price ? `${euro(price)} TTC` : "À confirmer par l’équipe"}</dd></div>}
         {d.form.forfaitWish ? <div className="line"><dt>Règlement souhaité</dt><dd>Forfait d’heures</dd></div> : null}
         <div className="line"><dt>Adresse</dt><dd>21 Bis Rue de Faches, 59175 Vendeville</dd></div>
       </dl></div>

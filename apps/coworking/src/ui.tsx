@@ -70,7 +70,7 @@ export function cheapest(space: Space) {
   return priced[0] ?? null;
 }
 export function SpaceCard({ space, price, note, href }: { space: Space; price?: { value: string | null; formula: string; taxes?: "HT" | "TTC" } | null; note?: ReactNode; href?: string }) {
-  // Prix d'un créneau calculé (recherche) : montant TTC à régler ; prix « à partir de » : régime servi par le catalogue (HT ou TTC).
+  // Tarif unitaire servi par le catalogue (HT ou TTC selon le régime) ; sans précision, « à partir de » le moins cher.
   const shown = price ? { ...price, taxes: price.taxes ?? "TTC" as const } : (cheapest(space) ? { value: cheapest(space)!.price, formula: cheapest(space)!.formula, taxes: cheapest(space)!.taxes ?? "TTC" } : null);
   const perSeat = Boolean(space.seats) && shown?.formula === "hour";
   return <article className="card">

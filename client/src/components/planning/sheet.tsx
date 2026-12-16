@@ -124,7 +124,7 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     {p.manualPrice && d.kind === "rental" && !blocked && !forfait && <>
       {derogation && <Field id="c-schedule" label="Dérogation aux règles (activée par la direction) : motif interne *"><input id="c-schedule" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} /></Field>}
       {p.priceException && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Montant différent avec accord du client (D3)</legend>
-        <Field id="c-price" label="Montant validé (EUR)"><input id="c-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
+        <Field id="c-price" label="Montant validé TTC (EUR)"><input id="c-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
         {price && <>
           <Field id="c-price-reason" label="Motif du montant (interne)"><input id="c-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} /></Field>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -170,7 +170,7 @@ function Propose({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
     </div>
     {sunday && <AppointmentFields id="p-appointment" value={appointment} change={setAppointment} />}
     {p.manualPrice && <div className="grid gap-2 sm:grid-cols-2">
-      <Field id="p-price" label="Montant (EUR), s’il diffère ou manque"><input id="p-price" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
+      <Field id="p-price" label="Montant TTC (EUR), s’il diffère ou manque"><input id="p-price" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} /></Field>
       <Field id="p-price-reason" label="Motif du montant (interne)"><input id="p-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} /></Field>
     </div>}
     {d.kind === "rental" && payments.data?.enabled && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={payOnline} onChange={e => setPayOnline(e.target.checked)} /> À régler en ligne : à l’acceptation, option sur le créneau et paiement pour confirmer</label>}
@@ -489,7 +489,7 @@ function Retro({ fiche, done, rooms }: { fiche: Fiche; done: (m: string) => void
       {field("r-mode", "Situation du règlement", <select id="r-mode" value={mode} onChange={e => setMode(e.target.value as RetroSettlementMode)}>
         {Object.entries(retroSettlementModes).map(([k, v]) => <option key={k} value={k} disabled={k === "forfait" && !(d.forfait?.options.length)}>{v}</option>)}</select>)}
       {!forfaitPicked && p.manualPrice && <>
-        {field("r-price", "Montant validé (EUR) — vide : tarif de la demande ou du catalogue", <input id="r-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} />)}
+        {field("r-price", "Montant validé TTC (EUR) — vide : tarif de la demande ou du catalogue", <input id="r-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} maxLength={11} />)}
         {price && <>{field("r-price-reason", "Motif du montant (interne)", <input id="r-price-reason" value={priceReason} onChange={e => setPriceReason(e.target.value)} maxLength={400} />)}
           {price !== d.snapshot.price && <div className="grid gap-2 sm:grid-cols-3">
             {field("r-agree-date", "Accord du client le (D3)", <input id="r-agree-date" type="date" value={agreement.date} onChange={e => setAgreement({ ...agreement, date: e.target.value })} />)}

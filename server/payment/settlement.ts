@@ -67,7 +67,7 @@ export async function startSettlement(userId: number, threadId: string, surface:
         label, tarifVersion: tarif.version, tarifFingerprint: tarif.fingerprint,
         livemode: paymentConfig().livemode, createdBy: userId,
         terms: { ...(training ? { sessionId: state.dossier!.sessionId, slots: state.sessionSlots } : { slot: state.dossier!.current }), validatedPrice: state.dossier!.validatedPrice, alreadyPaidCents: state.paidCents, remainingCents: state.remainingCents,
-          taxes: "TTC", conditions: "Règlement d’une réservation déjà confirmée : le paiement ne modifie pas la réservation." },
+          taxes: "TTC", ...settlementTax(state.dossier!), conditions: "Règlement d’une réservation déjà confirmée : le paiement ne modifie pas la réservation." },
       });
       await journal(tx, id, "reglement_ouvert", surface, { amountCents: state.remainingCents, alreadyPaidCents: state.paidCents });
       return { orderId: id };
@@ -77,6 +77,16 @@ export async function startSettlement(userId: number, threadId: string, surface:
     if (closed.pending) throw new SupportError(409, "Le paiement précédent est en cours de clôture. Réessayez dans deux minutes.");
   }
   throw new SupportError(409, "Le montant à régler a changé. Actualisez la page.");
+}
+
+/**
+ * Ventilation HT / TVA / TTC de la réservation (tarif horaire HT) : reprise telle quelle du devis accepté, jamais recalculée,
+ * et seulement si le montant validé est bien ce TTC. Un montant fixé autrement par l'équipe n'a pas de ventilation calculée.
+ */
+function settlementTax(dossier: { validatedPrice: string | null; snapshot: { tax?: { ttcCents: number } | null } }) {
+  const tax = dossier.snapshot?.tax;
+  if (!tax || dossier.validatedPrice == null) return {};
+  try { return toCents(dossier.validatedPrice) === tax.ttcCents ? { tax } : {}; } catch { return {}; } // jamais bloquant pour le paiement
 }
 
 // ——— Invalidation d'une commande de règlement ———
