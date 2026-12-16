@@ -1,4 +1,5 @@
 import { usePaymentConfig } from "@/components/payment";
+import { useTarifs } from "@/lib/tarifs";
 import { requestPaymentText } from "@shared/payment-text";
 import { useSiteContent } from "@/lib/site-content";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "@shared/tarif";
@@ -28,7 +29,11 @@ export default function ReservationEspace() {
   const [needs, setNeeds] = useState("");
   const [person, setPerson] = useState(blankPerson);
   const [step, setStep] = useState(0);
-  const selection = { spaceId: Number(spaceId), slot, formula, guests: Number(guests), offer };
+  // Postes individuels : choix du nombre de postes seulement si la réservation par poste est ouverte pour cet espace (grille servie).
+  const tarifs = useTarifs();
+  const seatInfo = tarifs.data?.spaces.find(s => s.id === Number(spaceId))?.seats ?? null;
+  const [seats, setSeats] = useState("1");
+  const selection = { spaceId: Number(spaceId), slot, formula, guests: Number(guests), offer, ...(seatInfo?.booking && { seats: Number(seats) || 1 }) };
   const quote = useMutation({ mutationFn: () => supportApi<AgendaQuote>("/api/agenda/rental/quote", "POST", selection) });
   const request = useSendRequest("rental");
   // Pack d'heures : demande déposée depuis le compte client (même API que l'application), rien à payer.
@@ -39,7 +44,7 @@ export default function ReservationEspace() {
   const minutes = slot.start && slot.end ? (Date.parse(`${slot.end}:00Z`) - Date.parse(`${slot.start}:00Z`)) / 60_000 : 0;
   const withPack = Boolean(user && pack);
   const packRequest = useMutation({ mutationFn: (quoteId: string) => supportApi<{ reference: string; created: boolean; emailEnabled: boolean }>("/api/coworking/requests", "POST", {
-    key: crypto.randomUUID(), spaceId: Number(spaceId), slot, formula, guests: Number(guests), use, ...(needs ? { needs } : {}), ...(person.phone ? { phone: person.phone } : {}), forfait: pack!.id, quote: quoteId }) });
+    key: crypto.randomUUID(), spaceId: Number(spaceId), slot, formula, guests: Number(guests), ...(selection.seats && { seats: selection.seats }), use, ...(needs ? { needs } : {}), ...(person.phone ? { phone: person.phone } : {}), forfait: pack!.id, quote: quoteId }) });
   const receipt = request.data ?? packRequest.data;
   const start = useAudienceStart("start_space_request");
   // Texte du règlement selon la configuration réelle (même source et même texte que l'application).
@@ -60,6 +65,8 @@ export default function ReservationEspace() {
           <Choice id="rental-formula" label="Formule souhaitée *" value={formula} change={setFormula} items={Object.entries(formulas)} placeholder="Choisir" required />
           <Field id="rental-guests" label="Nombre total de personnes présentes, vous compris *" value={guests} change={setGuests} type="number" min={1} max={200} required />
           <p className="text-xs text-muted-foreground">Comptez toutes les personnes : vous, vos assistant·e·s et vos client·e·s ou apprenant·e·s (ex. 1 formatrice + 4 apprenantes = 5).</p>
+          {seatInfo?.booking && <Field id="rental-seats" label={`Nombre de postes (sur ${seatInfo.count}) *`} value={seats} change={setSeats} type="number" min={1} max={seatInfo.count ?? 1} required />}
+          {seatInfo && !seatInfo.booking && <p className="text-xs text-muted-foreground" data-testid="rental-per-seat">Tarif horaire affiché par poste individuel. La réservation de plusieurs postes simultanés n’est pas encore ouverte : l’équipe confirme les conditions.</p>}
           {spaceId && <PackChoice spaceId={Number(spaceId)} minutes={minutes} value={withPack ? packId : null} change={setPackId} />}
           {offer && <p className="text-sm">Contexte : offre de lancement. Son application et son tarif seront confirmés par l’équipe.</p>}
           <ErrorText error={spaces.error} />

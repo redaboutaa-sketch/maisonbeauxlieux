@@ -1,0 +1,315 @@
+// Recette des tarifs HT / TVA / TTC, des activités de Signature et du tarif par poste d'Élégance (mission du 15/12/2026),
+// sur PostgreSQL jetable : identités et espaces synthétiques, aucun SMTP, aucune clé Stripe réelle. L'API Stripe est SIMULÉE
+// localement : ces contrôles valident le montant transmis par notre serveur, jamais un paiement réel.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import express from "express";
+import { createServer, type IncomingMessage } from "node:http";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import qs from "qs";
+import Stripe from "stripe";
+
+if (!/^postgresql:\/\/maison_fixture@127\.0\.0\.1:\d+\/maison_support_fixture$/.test(process.env.DATABASE_URL ?? "")
+    || process.env.NODE_ENV !== "test" || process.env.SUPPORT_MAIL_MODE !== "disabled" || process.env.SMTP_HOST) {
+  throw new Error("Utiliser uniquement la base de test locale isolée.");
+}
+
+// ——— API Stripe simulée (aucun appel réseau externe) ———
+type MockSession = Record<string, any>;
+const mock = { sessions: new Map<string, MockSession>(), idem: new Map<string, string>(), creates: 0, failCreate: null as null | "before" | "after" | "refuse", failRetrieve: 0, lastParams: null as any };
+let seq = 0;
+const body = (req: IncomingMessage) => new Promise<string>(resolve => { let b = ""; req.on("data", c => (b += c)); req.on("end", () => resolve(b)); });
+const stripeApi = createServer(async (req, res) => {
+  // Stripe-Should-Retry: false → le SDK ne réessaie pas tout seul (les reprises testées sont celles de l'application).
+  const send = (status: number, data: unknown) => { res.writeHead(status, { "Content-Type": "application/json", "Request-Id": `req_${++seq}`, ...(status >= 500 ? { "Stripe-Should-Retry": "false" } : {}) }); res.end(JSON.stringify(data)); };
+  const url = new URL(req.url!, "http://x");
+  const raw = await body(req);
+  if (req.method === "POST" && url.pathname === "/v1/checkout/sessions") {
+    const key = String(req.headers["idempotency-key"] ?? "");
+    if (key && mock.idem.has(key)) return send(200, mock.sessions.get(mock.idem.get(key)!));
+    if (mock.failCreate === "before") { mock.failCreate = null; return send(500, { error: { type: "api_error", message: "panne simulée" } }); }
+    if (mock.failCreate === "refuse") { mock.failCreate = null; return send(400, { error: { type: "invalid_request_error", code: "parameter_invalid", message: "refus simulé" } }); }
+    const p = qs.parse(raw, { depth: 10 }) as any;
+    mock.lastParams = p; mock.creates++;
+    const id = `cs_test_${String(++seq).padStart(6, "0")}`;
+    const session = { id, object: "checkout.session", status: "open", payment_status: "unpaid", livemode: false, mode: p.mode, currency: p.line_items[0].price_data.currency,
+      amount_total: Number(p.line_items[0].price_data.unit_amount), client_reference_id: p.client_reference_id, metadata: p.metadata, expires_at: Number(p.expires_at),
+      success_url: p.success_url, cancel_url: p.cancel_url, url: `http://127.0.0.1:${(stripeApi.address() as any).port}/pay/${id}`, payment_intent: null };
+    mock.sessions.set(id, session);
+    if (key) mock.idem.set(key, id);
+    if (mock.failCreate === "after") { mock.failCreate = null; return send(500, { error: { type: "api_error", message: "réponse perdue (simulée)" } }); }
+    return send(200, session);
+  }
+  const m = /^\/v1\/checkout\/sessions\/([^/]+)(\/expire)?$/.exec(url.pathname);
+  if (m && mock.sessions.has(m[1])) {
+    const s = mock.sessions.get(m[1])!;
+    if (req.method === "GET") { if (mock.failRetrieve > 0) { mock.failRetrieve--; return send(500, { error: { type: "api_error", message: "indisponible (simulé)" } }); } return send(200, s); }
+    if (m[2]) { if (s.status !== "open") return send(400, { error: { type: "invalid_request_error", message: "Only Checkout Sessions with a status in [open] can be expired." } }); s.status = "expired"; return send(200, s); }
+  }
+  send(404, { error: { type: "invalid_request_error", message: "inconnu" } });
+});
+await new Promise<void>(r => stripeApi.listen(0, "127.0.0.1", r));
+const pay = (id: string) => Object.assign(mock.sessions.get(id)!, { status: "complete", payment_status: "paid", payment_intent: `pi_test_${id.slice(-6)}` });
+const expire = (id: string) => Object.assign(mock.sessions.get(id)!, { status: "expired" });
+
+const WEBHOOK_SECRET = "whsec_fixture_local_only_not_a_secret";
+Object.assign(process.env, {
+  PAYMENTS_ENABLED: "true", STRIPE_ENV: "test", STRIPE_SECRET_KEY: "sk_test_fixture_local_only_not_a_key", STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  STRIPE_API_BASE: `http://127.0.0.1:${(stripeApi.address() as any).port}`, APP_PUBLIC_URL: "https://app.example.invalid", SITE_PUBLIC_URL: "https://site.example.invalid",
+  FORFAIT_VALIDITY_FROM: "2026-01-01", PAYMENT_CHECKOUT_MINUTES: "30", PAYMENT_HOLD_HOURS: "24",
+});
+
+const { registerRoutes } = await import("../server/routes");
+const { db } = await import("../server/db");
+const S = await import("../shared/schema");
+const { parisLocal } = await import("../shared/agenda");
+const P = await import("../server/payment/service");
+const { drainSupportMail } = await import("../server/support/mail");
+const app = express();
+app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf; } }));
+const server = createServer(app);
+await registerRoutes(server, app);
+await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+const origin = `http://127.0.0.1:${(server.address() as any).port}`;
+const results: string[] = [];
+const ok = (label: string) => { results.push(`OK  ${label}`); console.log(`OK  ${label}`); };
+const password = "FixtureUser-P42-NotReal";
+function browser(name: string) {
+  let cookie = "";
+  return async (p: string, method = "GET", data?: unknown, status = 200) => {
+    const r = await fetch(origin + p, { method, headers: { cookie, "Content-Type": "application/json", "X-Site-Request": "1" }, body: method === "GET" ? undefined : JSON.stringify(data ?? {}) });
+    if (r.headers.has("set-cookie")) cookie = r.headers.get("set-cookie")!.split(";")[0];
+    const text = await r.text();
+    let out: any = text;
+    try { out = text ? JSON.parse(text) : null; } catch { /* */ }
+    assert.equal(r.status, status, `[${name}] ${method} ${p}: ${out?.message || ""}`);
+    return out;
+  };
+}
+const visitor = browser("visiteur"), direction = browser("direction"), planner = browser("planning"), clientA = browser("client A"), clientB = browser("client B"), clientC = browser("client C");
+const person = (email: string, firstName: string, lastName: string) => ({ firstName, lastName, email, phone: "0600000000", password });
+const resetLimits = () => db.delete(S.supportLimits);
+const dayIn = (days: number) => parisLocal(new Date(Date.now() + days * 86_400_000)).slice(0, 10);
+const workday = (from: number) => { let i = from; while ([0].includes(new Date(`${dayIn(i)}T12:00:00Z`).getUTCDay())) i++; return dayIn(i); };
+const signer = new Stripe("sk_test_fixture_local_only_not_a_key");
+let evt = 0;
+async function webhook(type: string, object: unknown, options: { livemode?: boolean; secret?: string; id?: string; signature?: string | null } = {}) {
+  const payload = JSON.stringify({ id: options.id ?? `evt_test_${++evt}`, object: "event", type, livemode: options.livemode ?? false, created: Math.floor(Date.now() / 1000), api_version: Stripe.API_VERSION, data: { object } });
+  const signature = options.signature === null ? undefined : options.signature ?? signer.webhooks.generateTestHeaderString({ payload, secret: options.secret ?? WEBHOOK_SECRET });
+  const r = await fetch(`${origin}/api/payments/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", ...(signature ? { "Stripe-Signature": signature } : {}) }, body: payload });
+  return { status: r.status, id: JSON.parse(payload).id as string };
+}
+const settle = async (id: string) => { for (let i = 0; i < 100; i++) { const [row] = await db.select().from(S.paymentEvents).where(eq(S.paymentEvents.id, id)); if (row?.processedAt || row?.error) return row; await new Promise(r => setTimeout(r, 30)); } throw new Error(`événement ${id} non traité`); };
+const order = async (id: string) => (await db.select().from(S.paymentOrders).where(eq(S.paymentOrders.id, id)))[0];
+const dossier = async (threadId: string) => (await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, threadId)))[0];
+const activeOccupations = async (threadId: string) => db.select().from(S.agendaOccupations).where(and(eq(S.agendaOccupations.threadId, threadId), isNull(S.agendaOccupations.releasedAt)));
+
+const { amountLines } = await import("../shared/vat");
+const { execFile } = await import("node:child_process");
+const runFix = (env: Record<string, string>) => new Promise<string>((resolve, reject) =>
+  execFile("./node_modules/.bin/tsx", ["script/apply-space-corrections.ts"], { env: { ...process.env, ...env } }, (err, stdout, stderr) => err ? reject(new Error(stderr || stdout)) : resolve(stdout)));
+
+try {
+  // ——— Comptes et espaces synthétiques (valeurs du catalogue réel, identités fictives) ———
+  const dir = await direction("/api/auth/register", "POST", person("direction@example.invalid", "Dora", "Direction"));
+  await db.update(S.users).set({ role: "admin" }).where(eq(S.users.id, dir.id));
+  await planner("/api/auth/register", "POST", person("planning@example.invalid", "Paul", "Planning"));
+  await direction("/api/team/planning/team/roles", "POST", { email: "planning@example.invalid", role: "planning", verified: true });
+  await clientA("/api/auth/register", "POST", person("client-a@example.invalid", "Ambre", "Fixture"));
+  await clientB("/api/auth/register", "POST", person("client-b@example.invalid", "Basile", "Fixture"));
+  const oldUses = ["Madérothérapie", "Extensions de cils", "Brow lift", "Hydra face", "Maquillage permanent", "Head Spa", "Toutes prestations premium"];
+  const [signature, elegance, eclat] = await db.insert(S.spaces).values([
+    { name: "Espace Signature - Pour les professionnels(les) qui souhaitent un espace polyvalent", slug: "espace-prestige", surface: 23, capacity: "fixture",
+      description: "L'Espace Prestige est notre espace phare. 23 m² (fixture).\n\nVéritable studio de formation, l'Espace Prestige est idéal.",
+      hourlyPrice: "20.00", halfDayPrice: "69.00", dayPrice: "119.00", price10h: "200.00", price30h: "600.00", price60h: "1200.00", price90h: "1800.00",
+      equipment: ["Point d'eau"], usageTypes: oldUses, imageUrl: "/images/fixture-signature.jpg", isActive: true },
+    { name: "Espace Elégance - Pour les professionnel(les) de l'onglerie", slug: "espace-elegance", surface: 18, capacity: "fixture", description: "Espace onglerie (fixture).",
+      hourlyPrice: "18.00", halfDayPrice: "59.00", dayPrice: "99.00", price10h: "180.00", price30h: "540.00", price60h: "1080.00", price90h: "1620.00",
+      equipment: ["Postes de travail onglerie"], usageTypes: ["Onglerie"], isActive: true },
+    { name: "Espace Éclat - fixture", slug: "espace-eclat", surface: 11, capacity: "fixture", description: "Fixture",
+      hourlyPrice: "14.00", halfDayPrice: "45.00", dayPrice: "79.00", equipment: [], usageTypes: ["Madérothérapie", "Modelages"], isActive: true },
+  ]).returning();
+  const rules = { capacity: 5, before: 15, after: 15, lead: 120, startStep: 15, hourlyOffer: true, appointmentDays: [], edgeMargins: false,
+    openings: [0, 1, 2, 3, 4, 5, 6].map(day => ({ day, start: "08:00", end: "20:00" })),
+    rates: [{ formula: "hour", min: 60, max: 630, step: 30 }, { formula: "half_day", min: 240, max: 240 }, { formula: "full_day", min: 420, max: 420 }], reason: "Règles de la grille de décembre 2026 (recette)" };
+  for (const r of [signature, elegance, eclat]) await direction(`/api/admin/agenda/rooms/${r.id}`, "PUT", rules);
+  let cursor = 3;
+  const nextDay = () => { cursor++; return dayIn(cursor); };
+  const at = (day: string, start: string, end: string) => ({ start: `${day}T${start}`, end: `${day}T${end}` });
+  const quote = async (spaceId: number, slot: { start: string; end: string }, formula = "hour", extra: Record<string, unknown> = {}, status = 200) => {
+    await resetLimits(); return visitor("/api/agenda/rental/quote", "POST", { spaceId, slot, formula, guests: 1, ...extra }, status);
+  };
+  const request = async (who: ReturnType<typeof browser>, spaceId: number, slot: { start: string; end: string }, extra: Record<string, unknown> = {}, formula = "hour") => {
+    const q = await quote(spaceId, slot, formula, extra);
+    await resetLimits();
+    const r = await who("/api/coworking/requests", "POST", { key: randomUUID(), spaceId, slot, formula, guests: 1, use: "Prestation fictive", quote: q.fingerprint, ...extra });
+    return { threadId: r.threadId as string, quote: q };
+  };
+  const decide = async (threadId: string, data: Record<string, unknown>, status = 200) => {
+    const d = await planner(`/api/team/agenda/dossiers/${threadId}`);
+    return planner(`/api/team/agenda/dossiers/${threadId}`, "PATCH", { key: randomUUID(), version: d.version, ...data }, status);
+  };
+  const setting = (key: string, enabled: boolean, who = direction, status = 200) => who(`/api/team/planning/team/settings/${key}`, "PUT", { enabled, reason: `Recette : ${key} ${enabled ? "activé" : "désactivé"}` }, status);
+  const hourFormat = async (spaceId: number) => (await visitor("/api/coworking/catalog")).find((s: any) => s.id === spaceId).formats.find((f: any) => f.formula === "hour");
+
+  // ——— 1. Par défaut : comportement inchangé (tarifs TTC, aucun taux supposé) ———
+  const d1 = nextDay();
+  let q = await quote(signature.id, at(d1, "10:00", "11:00"));
+  assert.equal(q.price, "20.00"); assert.equal(q.tax, undefined, "Aucune TVA ajoutée par défaut");
+  assert.equal((await quote(signature.id, at(d1, "10:00", "14:00"), "half_day")).price, "69.00");
+  let tarifs = await visitor("/api/tarifs");
+  assert.deepEqual(tarifs.tax, { hourlyBasis: "ttc", vatRateBp: null, hourlyHt: false });
+  assert.deepEqual(await hourFormat(signature.id), { formula: "hour", label: "À l’heure", min: 60, max: 630, step: 30, price: "20.00", taxes: "TTC", priceTtc: "20.00" });
+  assert.deepEqual(amountLines(q), [{ key: "ttc", label: "Total TTC", value: "20,00 €" }]);
+  const team0 = await direction("/api/team/planning/team");
+  assert.equal(team0.vat.rateBp, null);
+  for (const key of ["hourly_prices_ht", "seat_booking"]) assert.equal(team0.settings.find((s: any) => s.key === key).enabled, false, `${key} désactivé par défaut`);
+  const old = await request(clientA, signature.id, at(d1, "10:00", "11:00"));
+  ok("Par défaut : tarifs TTC inchangés (1 h Signature 20,00 €, demi-journée 69,00 €), aucun taux de TVA supposé, réglages « Tarifs horaires HT » et « Réservation par poste » désactivés");
+
+  // ——— 2. Taux de TVA : direction seulement, confirmation explicite, historique ; « HT » sans taux reste sans effet ———
+  await setting("hourly_prices_ht", true);
+  assert.equal((await quote(signature.id, at(d1, "15:00", "16:00"))).price, "20.00", "HT activé sans taux confirmé : aucun effet");
+  assert.equal((await hourFormat(signature.id)).taxes, "TTC");
+  await setting("hourly_prices_ht", true, planner, 403);
+  await planner("/api/team/planning/team/vat-rate", "PUT", { rateBp: 2000, reason: "Essai planning", confirmed: true }, 403);
+  await direction("/api/team/planning/team/vat-rate", "PUT", { rateBp: 2000, reason: "Sans confirmation" }, 400);
+  await direction("/api/team/planning/team/vat-rate", "PUT", { rateBp: 1234, reason: "Taux inconnu", confirmed: true }, 400);
+  await direction("/api/team/planning/team/vat-rate", "PUT", { rateBp: 2000, reason: "Recette : taux confirmé par l’expert-comptable (fictif)", confirmed: true });
+  assert.equal((await direction("/api/team/planning/team/vat-rate", "PUT", { rateBp: 2000, reason: "Rejeu", confirmed: true })).changed, false, "Rejeu sans effet");
+  const team1 = await direction("/api/team/planning/team");
+  assert.equal(team1.vat.rateBp, 2000);
+  assert.equal(team1.vat.history[0].to, "TVA 20 %");
+  ok("Taux de TVA : réservé à la direction (planning 403), confirmation explicite et taux reconnu exigés (400), historisé (« TVA 20 % »), rejeu sans effet ; « Tarifs horaires HT » sans taux confirmé reste sans effet");
+
+  // ——— 3. Calcul HT / TVA / TTC : TVA ajoutée une seule fois, seulement au tarif horaire ———
+  const d2 = nextDay();
+  q = await quote(signature.id, at(d2, "10:00", "11:00"));
+  assert.equal(q.price, "24.00", "1 h Signature : 24,00 € TTC à régler");
+  assert.deepEqual(q.tax, { basis: "HT", htCents: 2000, vatCents: 400, ttcCents: 2400, rateBp: 2000 });
+  assert.deepEqual(amountLines(q)!.map(l => `${l.label} ${l.value}`), ["Montant HT 20,00 €", "TVA (20 %) 4,00 €", "Total TTC 24,00 €"]);
+  const q90 = await quote(signature.id, at(d2, "12:00", "13:30"));
+  assert.deepEqual([q90.price, q90.tax.htCents, q90.tax.vatCents], ["36.00", 3000, 600]);
+  const half = await quote(signature.id, at(d2, "14:00", "18:00"), "half_day");
+  assert.equal(half.price, "69.00", "Demi-journée : régime non confirmé, montant TTC inchangé"); assert.equal(half.tax, undefined);
+  assert.equal((await quote(signature.id, at(d2, "08:00", "15:00"), "full_day")).price, "119.00");
+  assert.deepEqual(await hourFormat(signature.id), { formula: "hour", label: "À l’heure", min: 60, max: 630, step: 30, price: "20.00", taxes: "HT", priceTtc: "24.00" });
+  tarifs = await visitor("/api/tarifs");
+  assert.equal(tarifs.tax.hourlyHt, true);
+  const sigFormats = tarifs.spaces.find((s: any) => s.id === signature.id).formats;
+  assert.deepEqual(sigFormats.map((f: any) => [f.formula, f.taxes]), [["hour", "HT"], ["half_day", "TTC"], ["full_day", "TTC"]]);
+  const { priceLabels } = await import("../shared/tarif");
+  assert.deepEqual(priceLabels(sigFormats[0]), { amount: "20 € HT", unit: "/ heure", ttcHint: "soit 24 € TTC" });
+  const [stored] = await db.select({ hourly: S.spaces.hourlyPrice }).from(S.spaces).where(eq(S.spaces.id, signature.id));
+  assert.equal(stored.hourly, "20.00", "Valeur du catalogue jamais modifiée");
+  ok("TVA 20 % confirmée : 1 h Signature = 20,00 € HT + 4,00 € TVA = 24,00 € TTC (1 h 30 : 30 + 6 = 36 €) ; demi-journée 69 € et journée 119 € inchangées (TTC) ; catalogue et grille publique « 20 € HT / heure, soit 24 € TTC » ; valeur du catalogue intacte");
+
+  // ——— 4. Stripe : montant TTC validé transmis une fois ; demande antérieure conservée à son montant ———
+  await setting("confirmed_online_payment", true);
+  const ht = await request(clientB, signature.id, at(d2, "10:00", "11:00"));
+  const [htDossier] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, ht.threadId));
+  assert.equal(htDossier.snapshot.price, "24.00"); assert.equal(htDossier.snapshot.tax?.vatCents, 400, "Décomposition conservée dans la demande");
+  await decide(ht.threadId, { status: "confirmed" });
+  const sHt = await clientB(`/api/payments/thread/${ht.threadId}`);
+  assert.deepEqual([sHt.settlement.dueCents, sHt.settlement.remainingCents], [2400, 2400]);
+  await resetLimits();
+  await clientB(`/api/payments/thread/${ht.threadId}/settle`, "POST", { surface: "site" });
+  assert.equal(String(mock.lastParams.line_items[0].price_data.unit_amount), "2400", "Stripe reçoit 2 400 c (TTC), jamais 2 880 c");
+  const [oldDossier] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, old.threadId));
+  assert.equal(oldDossier.snapshot.price, "20.00"); assert.equal(oldDossier.snapshot.tax, undefined, "Demande antérieure : montant d’origine conservé");
+  // Sans montant explicite, le devis actuel (24 €) diffère de la demande : refus D3, rien n'est modifié en silence.
+  assert.match((await decide(old.threadId, { status: "confirmed" }, 409)).message, /diffère de la demande initiale/);
+  await decide(old.threadId, { status: "confirmed", price: "20.00", priceReason: "Montant de la demande d’origine (déposée avant les tarifs HT)" });
+  const sOld = await clientA(`/api/payments/thread/${old.threadId}`);
+  assert.equal(sOld.settlement.dueCents, 2000, "Demande antérieure : 20,00 € conservés, aucune TVA ajoutée a posteriori");
+  await resetLimits();
+  await clientA(`/api/payments/thread/${old.threadId}/settle`, "POST", { surface: "site" });
+  assert.equal(String(mock.lastParams.line_items[0].price_data.unit_amount), "2000");
+  ok("Stripe (simulé) : demande HT confirmée → 2 400 c transmis (TTC validé, TVA appliquée une seule fois) ; demande déposée avant l’activation : jamais réévaluée en silence (D3 409), confirmée à son montant d’origine motivé → 2 000 c ; aucun paiement réel");
+
+  // ——— 5. Élégance : tarif par poste affiché ; nombre de postes inconnu → réservation simultanée fermée ———
+  const seatRules = (seats: unknown) => direction(`/api/admin/agenda/rooms/${elegance.id}`, "PUT", { ...rules, seats, reason: "Recette : postes d’onglerie" });
+  await direction(`/api/admin/agenda/rooms/${elegance.id}`, "PUT", { ...rules, seats: { unit: "poste", count: null, open: true }, reason: "Ouverture sans nombre de postes" }, 400);
+  await seatRules({ unit: "poste", count: null, open: false });
+  let cat = (await visitor("/api/coworking/catalog")).find((s: any) => s.id === elegance.id);
+  assert.deepEqual(cat.seats, { perSeat: true, count: null, booking: false });
+  assert.deepEqual(priceLabels(cat.formats[0], true), { amount: "18 € HT", unit: "/ heure / poste", ttcHint: "soit 21,60 € TTC" });
+  const d3 = nextDay();
+  await quote(elegance.id, at(d3, "10:00", "11:00"), "hour", { seats: 2 }, 400);
+  const whole = await request(clientA, elegance.id, at(d3, "10:00", "11:00"));
+  await decide(whole.threadId, { status: "confirmed" });
+  await seatRules({ unit: "poste", count: 3, open: true });
+  await quote(elegance.id, at(d3, "15:00", "16:00"), "hour", { seats: 2 }, 400);
+  assert.equal((await visitor("/api/coworking/catalog")).find((s: any) => s.id === elegance.id).seats.booking, false, "Sans décision de la direction : fermé");
+  await setting("seat_booking", true, planner, 403);
+  await setting("seat_booking", true);
+  cat = (await visitor("/api/coworking/catalog")).find((s: any) => s.id === elegance.id);
+  assert.deepEqual(cat.seats, { perSeat: true, count: 3, booking: true });
+  ok("Élégance : « 18 € HT / heure / poste, soit 21,60 € TTC » ; nombre de postes requis avant ouverture (400) ; plusieurs postes refusés tant que le nombre réel n’est pas renseigné et que la décision « Réservation par poste » (direction seulement) n’est pas activée");
+
+  // ——— 6. Postes : calcul, réservations simultanées, aucune surréservation ———
+  await quote(elegance.id, at(d3, "15:00", "16:00"), "hour", { seats: 4 }, 400);
+  await quote(elegance.id, at(d3, "10:00", "11:00"), "hour", { seats: 1 }, 409);
+  const d4 = nextDay();
+  const q2 = await quote(elegance.id, at(d4, "10:00", "11:00"), "hour", { seats: 2 });
+  assert.deepEqual([q2.price, q2.seats, q2.tax.htCents, q2.tax.vatCents, q2.tax.ttcCents], ["43.20", 2, 3600, 720, 4320], "2 postes × 1 h : 36 € HT, 7,20 € TVA, 43,20 € TTC");
+  assert.equal((await quote(elegance.id, at(d4, "10:00", "11:00"), "hour", { seats: 1 })).price, "21.60");
+  const r1 = await request(clientA, elegance.id, at(d4, "10:00", "11:00"), { seats: 2 });
+  await decide(r1.threadId, { status: "confirmed" });
+  const r2 = await request(clientB, elegance.id, at(d4, "10:30", "11:30"), { seats: 1 });
+  await decide(r2.threadId, { status: "confirmed" });
+  await quote(elegance.id, at(d4, "10:00", "11:00"), "hour", { seats: 1 }, 409);
+  const [f1] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, r1.threadId));
+  assert.equal(f1.form.seats, 2);
+  const board = await planner(`/api/team/planning/board?from=${d4}&days=1&space=${elegance.id}`);
+  const rentals = board.entries.filter((e: any) => e.kind === "rental");
+  assert.equal(rentals.length, 2); assert.ok(rentals.every((e: any) => !e.conflict && e.capacity === 3), "Locations par poste simultanées : aucun conflit signalé");
+  const avail = await visitor(`/api/coworking/availability?date=${d4}&formula=hour&minutes=60&space=${elegance.id}`);
+  assert.ok(!avail.results[0].starts.includes("10:30"), "Créneau complet (3 postes sur 3) retiré des disponibilités");
+  assert.ok(avail.results[0].starts.includes("14:00"));
+  await setting("seat_booking", false);
+  const d5 = nextDay();
+  const r3 = await request(clientA, elegance.id, at(d5, "10:00", "11:00"));
+  await decide(r3.threadId, { status: "confirmed" });
+  await quote(elegance.id, at(d5, "10:30", "11:30"), "hour", {}, 409);
+  ok("Postes (3 réels, ouverts) : 2 postes × 1 h = 43,20 € TTC ; 2 + 1 postes simultanés confirmés, 4e refusé (409), location antérieure = salle entière ; planning sans faux conflit ; disponibilités sans surréservation ; décision désactivée → privatisation de la salle");
+
+  // ——— 7. Retour au régime TTC : effet immédiat sur les nouveaux devis seulement ———
+  await setting("hourly_prices_ht", false);
+  assert.equal((await quote(signature.id, at(nextDay(), "10:00", "11:00"))).price, "20.00");
+  const [htKept] = await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.threadId, ht.threadId));
+  assert.equal(htKept.snapshot.price, "24.00", "Les demandes déjà reçues gardent leur montant");
+  ok("Désactivation de « Tarifs horaires HT » : nouveaux devis à 20,00 € TTC, demandes et montants déjà acceptés inchangés");
+
+  // ——— 8. Correction des espaces (script tout ou rien, idempotent, retour arrière) ———
+  const env = { SPACE_FIX_EDITOR: String(dir.id) };
+  const sim = await runFix({});
+  assert.match(sim, /SIMULATION/); assert.match(sim, /Coiffure, Soins capillaires/);
+  assert.equal((await db.select().from(S.spaces).where(eq(S.spaces.id, signature.id)))[0].usageTypes.length, 7, "Simulation : aucune écriture");
+  await runFix({ ...env, SPACE_FIX_APPLY: "1" });
+  const [sig] = await db.select().from(S.spaces).where(eq(S.spaces.id, signature.id));
+  assert.deepEqual(sig.usageTypes, ["Coiffure", "Soins capillaires"]);
+  assert.equal(sig.name, "Espace Signature - Pour les professionnel(les) de la coiffure et des soins capillaires");
+  assert.doesNotMatch(sig.description, /Prestige/); assert.equal(sig.surface, 23); assert.equal(sig.hourlyPrice, "20.00"); assert.equal(sig.imageUrl, "/images/fixture-signature.jpg");
+  const [ecl] = await db.select().from(S.spaces).where(eq(S.spaces.id, eclat.id));
+  assert.ok(ecl.usageTypes.includes("Madérothérapie"), "Madérothérapie conservée dans les autres espaces");
+  const [ele] = await db.select().from(S.spaces).where(eq(S.spaces.id, elegance.id));
+  assert.equal(ele.name, "Espace Élégance - Pour les professionnel(les) de l'onglerie");
+  const [elePolicy] = await db.select().from(S.agendaPolicies).where(eq(S.agendaPolicies.spaceId, elegance.id));
+  assert.deepEqual(elePolicy.data.seats, { unit: "poste", count: 3, open: true }, "Postes renseignés par l’équipe : jamais écrasés");
+  assert.match(await runFix({ ...env, SPACE_FIX_APPLY: "1" }), /déjà conforme[\s\S]*déjà conforme/);
+  assert.equal((await visitor("/api/coworking/catalog")).find((s: any) => s.id === signature.id).uses.join(", "), "Coiffure, Soins capillaires", "Application : activités à jour");
+  await runFix({ ...env, SPACE_FIX_ROLLBACK: "1" });
+  assert.deepEqual((await db.select().from(S.spaces).where(eq(S.spaces.id, signature.id)))[0].usageTypes, oldUses, "Retour arrière : valeurs d’origine");
+  await runFix({ ...env, SPACE_FIX_APPLY: "1" });
+  await assert.rejects(runFix({ ...env, SPACE_FIX_APPLY: "1", DATABASE_URL: process.env.DATABASE_URL!.replace("maison_support_fixture", "mbl_prod") }), /SPACE_FIX_PRODUCTION/);
+  ok("Script de correction : simulation sans écriture ; Signature = Coiffure, Soins capillaires (nom et texte corrigés, surface, tarif et photo intacts) ; Madérothérapie conservée ailleurs ; postes déjà renseignés préservés ; idempotent ; retour arrière ; production refusée sans confirmation");
+
+  console.log(`\nTarifs HT/TVA/TTC, Signature et postes d’Élégance vérifiés : ${results.length} groupes de contrôles conformes (API Stripe simulée, aucun paiement réel).`);
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  server.close(); stripeApi.close();
+}
+process.exit(process.exitCode ?? 0);

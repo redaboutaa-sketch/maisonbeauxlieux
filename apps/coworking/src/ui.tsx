@@ -69,8 +69,10 @@ export function cheapest(space: Space) {
   const priced = space.formats.filter(f => f.price != null).sort((a, b) => Number(a.price) - Number(b.price));
   return priced[0] ?? null;
 }
-export function SpaceCard({ space, price, note, href }: { space: Space; price?: { value: string | null; formula: string } | null; note?: ReactNode; href?: string }) {
-  const shown = price ?? (cheapest(space) ? { value: cheapest(space)!.price, formula: cheapest(space)!.formula } : null);
+export function SpaceCard({ space, price, note, href }: { space: Space; price?: { value: string | null; formula: string; taxes?: "HT" | "TTC" } | null; note?: ReactNode; href?: string }) {
+  // Prix d'un créneau calculé (recherche) : montant TTC à régler ; prix « à partir de » : régime servi par le catalogue (HT ou TTC).
+  const shown = price ? { ...price, taxes: price.taxes ?? "TTC" as const } : (cheapest(space) ? { value: cheapest(space)!.price, formula: cheapest(space)!.formula, taxes: cheapest(space)!.taxes ?? "TTC" } : null);
+  const perSeat = Boolean(space.seats) && shown?.formula === "hour";
   return <article className="card">
     <FavoriteButton space={space} />
     <Link href={href ?? `/espaces/${space.slug}`} className="cover">
@@ -79,7 +81,7 @@ export function SpaceCard({ space, price, note, href }: { space: Space; price?: 
         <h3>{space.name.replace(/^Espace\s+/i, "")}</h3>
         <span className="meta" title={space.uses.join(", ")}>{space.surface} m² · {space.uses.slice(0, 2).join(", ") || "Soins et bien-être"}</span>
         {note}
-        <span className="price">{shown?.value != null ? <><strong>{euro(shown.value)}</strong> / {unitNames[shown.formula]}</> : <span className="muted">Tarif à confirmer par l’équipe</span>}</span>
+        <span className="price">{shown?.value != null ? <><strong>{euro(shown.value)} {shown.taxes}</strong> / {unitNames[shown.formula]}{perSeat ? " / poste" : ""}</> : <span className="muted">Tarif à confirmer par l’équipe</span>}</span>
       </div>
     </Link>
   </article>;

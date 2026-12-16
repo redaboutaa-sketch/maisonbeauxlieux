@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { TaxBreakdown } from "./vat";
 
 export const trainingStates = { received: "Reçue", review: "En étude", incomplete: "Informations à compléter", waitlist: "Liste d’attente", confirmed: "Confirmée", refused: "Refusée", cancelled: "Annulée", completed: "Terminée" } as const;
 export const rentalStates = { received: "Reçue", review: "En étude", proposed: "Créneau proposé", payment: "Acceptée, paiement attendu", confirmed: "Confirmée", refused: "Refusée", cancelled: "Annulée", completed: "Terminée" } as const;
@@ -35,8 +36,10 @@ export const rentalForm = person.extend({
   spaceId: agendaId, slot: slotInput, formula: z.enum(keys(formulas)),
   offer: z.literal("lancement").optional(), use: z.string().trim().min(3).max(240),
   guests: z.number().int().min(1).max(200), needs: note, quote: z.string().length(64),
+  /** Nombre de postes réservés (espaces à postes individuels, réservation par poste ouverte). Absent : 1 poste, ou la salle entière. */
+  seats: z.number().int().min(1).max(20).optional(),
 }).strict();
-export const rentalQuoteInput = rentalForm.pick({ spaceId: true, slot: true, formula: true, offer: true, guests: true });
+export const rentalQuoteInput = rentalForm.pick({ spaceId: true, slot: true, formula: true, offer: true, guests: true, seats: true });
 export const sessionInput = z.object({
   trainingId: agendaId, variant: variant.nullable(), spaceId: agendaId.nullable(),
   capacity: z.number().int().min(1).max(200), slots: z.array(slotInput).min(1).max(40),
@@ -73,6 +76,14 @@ export const scheduleInput = z.object({
    * compté·e·s. Absent : règle générale (capacité totale = apprenant·e·s + intervenant·e·s). Les locations restent à `capacity`.
    */
   trainingSeats: z.number().int().min(1).max(50).optional(),
+  /**
+   * Postes individuels d'un espace partagé (ex. onglerie, mission du 15/12/2026) : le tarif du catalogue est alors « par poste ».
+   * count : nombre réel de postes (null tant qu'il n'est pas confirmé ; jamais déduit d'une photographie).
+   * open : réservation par poste ouverte pour cet espace (plusieurs locations simultanées dans la limite de count) ; sans effet
+   * tant que la décision de la direction « Réservation par poste » est désactivée. Fermé : une location privatise la salle.
+   */
+  seats: z.object({ unit: z.literal("poste"), count: z.number().int().min(1).max(20).nullable(), open: z.boolean() }).strict()
+    .refine(v => !v.open || v.count != null, "Indiquez le nombre réel de postes avant d’ouvrir la réservation par poste.").optional(),
   rates: z.array(z.object({
     formula: z.enum(keys(formulas)), min: z.number().int().min(1).max(1440), max: z.number().int().min(1).max(1440),
     /** Pas de durée au-delà du minimum (ex. 30 : 60, 90, 120 min…). Absent : toute durée entre les bornes. */
@@ -139,6 +150,13 @@ export type PublicSession = {
 export type AgendaQuote = {
   fingerprint: string; price: string | null; currency: "EUR"; availability: string;
   title: string; duration: string; dateSlots: Slot[]; location?: string; variant?: string;
+  /**
+   * Tarif horaire HT (décision de la direction et taux confirmés) : décomposition calculée une seule fois par le serveur.
+   * `price` reste toujours le montant TTC à régler (celui transmis à Stripe). Absent : montant TTC du catalogue, comme avant.
+   */
+  tax?: TaxBreakdown;
+  /** Postes réservés (réservation par poste ouverte) : le montant couvre ce nombre de postes. */
+  seats?: number;
 };
 export type DossierEvent = { id: number; field: string; from: string | null; to: string | null; reason: string | null; at: string };
 export type DossierDetail = {

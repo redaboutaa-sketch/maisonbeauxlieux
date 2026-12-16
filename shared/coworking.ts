@@ -30,6 +30,8 @@ export const appRequestInput = z.object({
   key: z.string().uuid(),
   spaceId: agendaId, slot: slotInput, formula: z.enum(keys(formulas)),
   guests: z.number().int().min(1).max(200),
+  /** Postes réservés (espaces à postes individuels, réservation par poste ouverte). */
+  seats: z.number().int().min(1).max(20).optional(),
   use: z.string().trim().min(3).max(240),
   needs: z.string().trim().max(1400).optional(),
   /** Téléphone : requis si le compte n'en a pas. */

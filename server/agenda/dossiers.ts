@@ -8,7 +8,9 @@ import { db } from "../db";
 import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
 import { permissionsFor, readSettings, type Permissions } from "../planning/permissions";
-import { appointmentCovers, checkConflict, checkSchedule, clientWindow, lockRooms, roomConfiguration, validSlot, type Executor } from "./rooms";
+import { appointmentCovers, checkConflict, checkSchedule, clientWindow, lockRooms, roomConfiguration, seatsRequested, validSlot, type Executor } from "./rooms";
+import { taxConfig } from "../tarif/tax";
+import { fromCents, toCents, vatFromHt, type TaxBreakdown } from "@shared/vat";
 import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quoteWithFingerprint, snapshot, type Session } from "./sessions";
 import { queueReviewInvitation } from "../reviews/invitations";
 import { adjustForfaitUse, releaseForfaitUse, useForfait } from "../planning/credit";
@@ -106,7 +108,9 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
     }
   }
   const complete = open === "available" && gaps.length === 0;
-  if (!originated) await checkConflict(store, room.id, slot, policy, { threadId: excludeThread });
+  // Postes individuels (réservation par poste ouverte) : nombre demandé, borné au nombre réel de postes.
+  const seats = await seatsRequested(store, policy, input.seats);
+  if (!originated) await checkConflict(store, room.id, slot, policy, { threadId: excludeThread, ...(seats != null && { seats }) });
   const elapsed = (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000;
   const rate = policy?.rates.find(r => r.formula === input.formula);
   if (committing && policy && policy.rates.length && !rate) throw new SupportError(400, `La formule « ${formulas[input.formula]} » n’est pas proposée pour cet espace.`);
@@ -118,18 +122,25 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
   let price = rate && !input.offer
     ? normalizedPrice(input.formula === "half_day" ? room.halfDayPrice : input.formula === "full_day" ? room.dayPrice : null)
     : null;
+  let tax: TaxBreakdown | undefined;
   if (rate && !input.offer && input.formula === "hour" && policy?.hourlyOffer) {
-    const cents = BigInt(normalizedPrice(room.hourlyPrice)!.replace(".", "")) * BigInt(elapsed);
+    const cents = BigInt(normalizedPrice(room.hourlyPrice)!.replace(".", "")) * BigInt(elapsed) * BigInt(seats ?? 1);
+    price = null;
     if (cents % BigInt(60) === BigInt(0)) {
-      const exactCents = cents / BigInt(60);
-      price = `${exactCents / BigInt(100)}.${String(exactCents % BigInt(100)).padStart(2, "0")}`;
+      const exactCents = Number(cents / BigInt(60));
+      // Tarif horaire HT (décision de la direction + taux confirmé) : TVA ajoutée une seule fois ; price = TTC à régler.
+      const taxes = await taxConfig(store);
+      if (taxes.hourlyHt && taxes.vatRateBp != null) {
+        tax = { basis: "HT", ...vatFromHt(exactCents, taxes.vatRateBp) };
+        price = fromCents(tax.ttcCents);
+      } else price = fromCents(exactCents);
     }
-  }
+  } else if (price != null && seats != null && seats > 1) price = fromCents(toCents(price) * seats);
   return quoteWithFingerprint({
     price, currency: "EUR", availability: complete ? "checked" : "unknown",
     title: shortSpaceName(room.name), duration: `${Math.floor(elapsed / 60)} h${elapsed % 60 ? ` ${elapsed % 60} min` : ""}`, dateSlots: [slot],
-    variant: formulas[input.formula],
-  }, [room.id, input.formula, input.offer ?? null, input.guests]);
+    variant: formulas[input.formula], ...(tax && { tax }), ...(seats != null && { seats }),
+  }, [room.id, input.formula, input.offer ?? null, input.guests, seats ?? null]);
 }
 
 function receipt(reference: string, created: boolean) {
@@ -167,6 +178,7 @@ export async function submitAgenda(kind: "training" | "rental", form: z.infer<ty
       context = { spaceId: form.spaceId, label: quote.title };
       record = { kind: "rental", spaceId: form.spaceId, current: slot,
         form: { formula: form.formula, offer: form.offer ?? null, use: form.use, guests: form.guests, needs: form.needs || null, organisation: form.organisation || null,
+          ...(quote.seats != null && { seats: quote.seats }),
           ...(origin ? { channel: origin.channel, ...origin.extra } : {}) } };
     } else {
       const [session] = form.sessionId ? await tx.select().from(agendaSessions).where(eq(agendaSessions.id, form.sessionId)).for("update") : [];
@@ -198,7 +210,8 @@ const threadScope = threadScopeFor;
 
 /** Montants retirés côté serveur pour les rôles qui ne doivent pas les voir (D8), y compris dans l'historique. */
 export function withoutAmounts<T extends { snapshot?: unknown; proposalQuote?: unknown; validatedPrice?: unknown; validatedReason?: unknown; events?: unknown }>(dossier: T): T {
-  const strip = (quote: unknown) => quote && typeof quote === "object" ? { ...quote, price: null, priceHidden: true } : quote;
+  // Montant et décomposition HT / TVA / TTC retirés ensemble.
+  const strip = (quote: unknown) => quote && typeof quote === "object" ? { ...quote, price: null, tax: undefined, priceHidden: true } : quote;
   const events = Array.isArray(dossier.events) ? dossier.events.map((event: { data?: Record<string, unknown> | null }) => {
     if (!event.data) return event;
     const { price: _p, priceReason: _r, catalogPrice: _c, agreedPrice: _a, debitedHours: _h, ...data } = event.data;
@@ -275,7 +288,8 @@ export async function teamDossiers(actor: Actor, filters: { kind?: string; statu
 }
 
 function rentalFields(row: Dossier, slot: Slot): Rental {
-  return { spaceId: row.spaceId!, slot, formula: row.form.formula as Rental["formula"], guests: Number(row.form.guests), offer: row.form.offer === "lancement" ? "lancement" : undefined };
+  return { spaceId: row.spaceId!, slot, formula: row.form.formula as Rental["formula"], guests: Number(row.form.guests), offer: row.form.offer === "lancement" ? "lancement" : undefined,
+    ...(typeof row.form.seats === "number" && { seats: row.form.seats }) };
 }
 
 async function occupy(tx: Tx, row: Dossier, slot: Slot) {
@@ -393,7 +407,7 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
             changes.proposalQuote = { ...snapshot(quote), price: acceptedPrice };
           } else if (next === "payment") {
             if (agreement) throw new SupportError(400, "Un montant convenu hors catalogue se confirme directement, sans paiement en ligne.");
-            const order = await holdRental(tx, { threadId, clientId: owner.clientId, spaceId: row.spaceId!, slot, price: acceptedPrice, formula: String(row.form.formula ?? ""),
+            const order = await holdRental(tx, { threadId, clientId: owner.clientId, spaceId: row.spaceId!, slot, price: acceptedPrice, tax: (changes.proposalQuote ?? row.snapshot).tax, formula: String(row.form.formula ?? ""),
               label: paymentLabel(row, quote, slot), actorId: actor.id, now });
             outcome = { ...outcome, payment: { order: order.id, reference: order.reference, holdUntil: order.holdUntil?.toISOString() } };
           } else {
@@ -517,7 +531,7 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
     let payment: Record<string, unknown> | undefined;
     if (payOnline) {
       // Proposition « à régler en ligne » : option temporaire et paiement attendu, confirmation par le serveur après paiement.
-      const order = await holdRental(tx, { threadId, clientId: thread.clientId, spaceId: row.spaceId!, slot: row.proposal, price: row.proposalQuote.price!,
+      const order = await holdRental(tx, { threadId, clientId: thread.clientId, spaceId: row.spaceId!, slot: row.proposal, price: row.proposalQuote.price!, tax: row.proposalQuote.tax,
         formula: String(row.form.formula ?? ""), label: paymentLabel(row, row.proposalQuote, row.proposal), actorId: actor.id, now });
       payment = { order: order.id, reference: order.reference, holdUntil: order.holdUntil?.toISOString() };
     } else if (accept) await occupy(tx, row, row.proposal);

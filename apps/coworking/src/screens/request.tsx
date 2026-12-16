@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { amountLines } from "@shared/vat";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2 } from "lucide-react";
@@ -19,6 +20,10 @@ export function RequestScreen() {
   const [, navigate] = useLocation();
   const space = catalog.data?.find(s => s.id === draft?.spaceId);
   const [guests, setGuests] = useState(1);
+  // Postes individuels : choix proposé seulement si la réservation par poste est ouverte pour cet espace (catalogue serveur).
+  const [seats, setSeats] = useState(1);
+  const seatBooking = space?.seats?.booking ? space.seats : null;
+  const seatPart = seatBooking ? { seats } : {};
   const [use, setUse] = useState("");
   const [needs, setNeeds] = useState("");
   const [phone, setPhone] = useState("");
@@ -29,8 +34,8 @@ export function RequestScreen() {
   const slot = draft && { start: `${draft.date}T${draft.start}`, end: `${draft.date}T${addMinutes(draft.start, draft.minutes)}` };
   // Récapitulatif : devis serveur (prix, durée, disponibilité) ; l'empreinte garantit que l'envoi porte exactement sur ce devis.
   const quote = useQuery({
-    queryKey: ["quote", draft?.key, guests], enabled: Boolean(draft && slot), retry: false,
-    queryFn: () => endpoints.quote({ spaceId: draft!.spaceId, slot: slot!, formula: draft!.formula, guests }),
+    queryKey: ["quote", draft?.key, guests, seatBooking ? seats : null], enabled: Boolean(draft && slot), retry: false,
+    queryFn: () => endpoints.quote({ spaceId: draft!.spaceId, slot: slot!, formula: draft!.formula, guests, ...seatPart }),
   });
   const forfaits = useQuery({ queryKey: ["forfaits"], queryFn: endpoints.forfaits, enabled: Boolean(me.data) });
   const usable = (forfaits.data?.rows ?? []).filter(f => (f.state ?? "Actif") === "Actif" && f.availableMinutes > 0 && (!f.spaceId || f.spaceId === draft?.spaceId));
@@ -44,7 +49,7 @@ export function RequestScreen() {
 
   const send = useMutation({
     mutationFn: () => api<Sent>("/api/coworking/requests", "POST", {
-      key: draft!.key, spaceId: draft!.spaceId, slot, formula: draft!.formula, guests, use: use.trim(), needs: needs.trim() || undefined,
+      key: draft!.key, spaceId: draft!.spaceId, slot, formula: draft!.formula, guests, ...seatPart, use: use.trim(), needs: needs.trim() || undefined,
       phone: me.data?.hasPhone ? undefined : phone.trim(), forfait: pack ? pack.id : undefined, quote: quote.data!.fingerprint,
     }),
     // Clé d'idempotence conservée jusqu'à la réussite : un nouvel essai après une coupure réseau renvoie la même demande, jamais une seconde.
@@ -74,7 +79,11 @@ export function RequestScreen() {
         <div className="line"><dt>Date</dt><dd>{dayLong(draft.date)}</dd></div>
         <div className="line"><dt>Horaire</dt><dd>{hmToLabel(draft.start)} – {hmToLabel(addMinutes(draft.start, draft.minutes))}</dd></div>
         <div className="line"><dt>Format</dt><dd>{formulaNames[draft.formula]} · {durationLabel(draft.minutes)}</dd></div>
-        <div className="line"><dt>Montant</dt><dd>{quote.isLoading ? "Calcul…" : quote.data?.price != null ? `${euro(quote.data.price)} TTC` : "À confirmer par l’équipe"}</dd></div>
+        {seatBooking && <div className="line"><dt><label htmlFor="seats">Nombre de postes</label></dt><dd>
+          <select id="seats" value={seats} onChange={e => { setSeats(Number(e.target.value)); setAccepted(false); }}>
+            {Array.from({ length: seatBooking.count ?? 1 }, (_v, i) => i + 1).map(n => <option key={n} value={n}>{n} poste{n > 1 ? "s" : ""}</option>)}</select></dd></div>}
+        {quote.data && amountLines(quote.data) ? amountLines(quote.data)!.map(line => <div key={line.key} className="line" data-testid={`quote-${line.key}`}><dt>{line.label}</dt><dd>{line.value}</dd></div>)
+          : <div className="line"><dt>Montant</dt><dd>{quote.isLoading ? "Calcul…" : "À confirmer par l’équipe"}</dd></div>}
       </dl></div>
       {quote.error && <Notice tone="error">{(quote.error as Error).message}{" "}
         {(quote.error as ApiError).status === 409 || (quote.error as ApiError).status === 400 ? <Link href={space ? `/espaces/${space.slug}` : "/"}>Choisir un autre créneau</Link> : null}</Notice>}

@@ -10,6 +10,13 @@ import { OptimizedImage } from "@/components/optimized-image";
 import { TrainingPrice } from "@/components/training-price";
 import { euros, formatLabel, useTarifs } from "@/lib/tarifs";
 import { PackShop } from "@/components/packs";
+import { priceLabels, taxNotice, type TarifFormat } from "@shared/tarif";
+
+/** Cellule mobile : « 20 € HT / heure / poste · soit 24 € TTC » (régime et unité servis par la grille). */
+function cellText(f: TarifFormat, perSeat: boolean) {
+  const l = priceLabels(f, perSeat);
+  return `${l.amount}${f.formula === "hour" ? ` ${l.unit}` : ""}${l.ttcHint ? ` · ${l.ttcHint}` : ""}`;
+}
 
 /** Affichage mobile des grilles : une carte par espace, montants lisibles sans défilement horizontal. */
 function PriceCards({ rows, testId }: { testId: string; rows: { key: string; name: string; sub?: string; cells: { label: string; value: string }[] }[] }) {
@@ -66,7 +73,8 @@ export default function Tarifs() {
   });
   const packHours = Array.from(new Set(sortedSpaces.flatMap(s => s.packs.map(p => p.hours)))).sort((a, b) => a - b);
   const conditions = [
-    c("tarifs", "cond_0", "Montants TTC, aucun supplément le week-end"),
+    // Régime réel servi par le serveur : la mention éditoriale ne peut pas contredire des tarifs horaires HT.
+    tarifs.data?.tax?.hourlyHt ? `${taxNotice(tarifs.data.tax)}, aucun supplément le week-end` : c("tarifs", "cond_0", "Montants TTC, aucun supplément le week-end"),
     c("tarifs", "cond_1", "Sans engagement mensuel ni frais d’inscription"),
     c("tarifs", "cond_2", "Eau, électricité et Wi-Fi inclus"),
     c("tarifs", "cond_3", "Demande en ligne (site ou application), confirmée par l’équipe : aucun paiement à l’envoi, règlement après confirmation"),
@@ -102,7 +110,7 @@ export default function Tarifs() {
             <p className="font-serif text-xs font-medium uppercase tracking-[0.3em] text-primary">I. Location d'espaces</p>
             <div className="mt-3 h-px w-16 bg-primary" />
             <h2 className="mt-5 font-serif text-3xl font-bold text-[#2c2c2c]">Location à la carte</h2>
-            <p className="mt-3 text-sm text-[#888] max-w-2xl">Tous les montants sont TTC, sans supplément le week-end. Les formules demi-journée et journée correspondent à des heures consécutives sur un créneau choisi dans les horaires d’ouverture.{tarifs.data?.hours ? <> Horaires : {tarifs.data.hours}.</> : null}</p>
+            <p className="mt-3 text-sm text-[#888] max-w-2xl">{tarifs.data?.tax?.hourlyHt ? taxNotice(tarifs.data.tax) : "Tous les montants sont TTC"}, sans supplément le week-end.{sortedSpaces.some(sp => sp.seats) ? ` Tarif horaire « par poste » : prix d’un poste individuel (${sortedSpaces.filter(sp => sp.seats).map(sp => shortSpaceName(sp.name)).join(", ")}), et non de la salle entière.` : ""} Les formules demi-journée et journée correspondent à des heures consécutives sur un créneau choisi dans les horaires d’ouverture.{tarifs.data?.hours ? <> Horaires : {tarifs.data.hours}.</> : null}</p>
           </div>
 
           {tarifs.isLoading ? (
@@ -113,10 +121,10 @@ export default function Tarifs() {
             <>
               {/* Mobile : une carte par espace ; écrans plus larges : tableau (défilement local, jamais sur toute la page). */}
               <PriceCards testId="cards-location-tarifs" rows={sortedSpaces.map(space => ({ key: space.slug, name: shortSpaceName(space.name), sub: `${space.surface} m²`,
-                cells: rentalColumns.map(col => { const f = space.formats.find(x => x.formula === col.formula && x.price != null); return { label: f ? formatLabel(f) : col.label, value: f ? euros(f.price!) : "—" }; }) }))} />
+                cells: rentalColumns.map(col => { const f = space.formats.find(x => x.formula === col.formula && x.price != null); return { label: f ? formatLabel(f) : col.label, value: f ? cellText(f, Boolean(space.seats)) : "—" }; }) }))} />
               <div className="hidden overflow-x-auto sm:block" data-testid="table-location-tarifs">
                 <table className="w-full min-w-[520px] text-sm">
-                  <caption className="sr-only">Location à la carte, montants TTC</caption>
+                  <caption className="sr-only">Location à la carte, {tarifs.data?.tax?.hourlyHt ? "tarifs horaires HT, autres formules TTC" : "montants TTC"}</caption>
                   <thead>
                     <tr className="border-b border-[#e8e2dc]">
                       <th scope="col" className="text-left py-3 pr-4 text-[10px] uppercase tracking-[0.2em] text-[#bbb] font-semibold w-44">Espace</th>
@@ -135,7 +143,7 @@ export default function Tarifs() {
                         {rentalColumns.map(col => {
                           const f = space.formats.find(x => x.formula === col.formula && x.price != null);
                           return <td key={col.formula} className="py-4 px-3 text-right font-bold text-[#2c2c2c]" data-testid={`price-${space.slug}-${col.formula}`}>
-                            {f ? euros(f.price!) : "—"}{f && col.mixed ? <span className="block text-[11px] font-normal text-[#999]">{formatLabel(f)}</span> : null}
+                            {f ? <>{euros(f.price!)} <span className="text-[11px] font-normal text-[#999]">{f.taxes ?? "TTC"}{f.formula === "hour" && space.seats ? " / poste" : ""}</span>{priceLabels(f).ttcHint && <span className="block text-[11px] font-normal text-[#999]">{priceLabels(f).ttcHint}</span>}</> : "—"}{f && col.mixed ? <span className="block text-[11px] font-normal text-[#999]">{formatLabel(f)}</span> : null}
                           </td>;
                         })}
                       </tr>

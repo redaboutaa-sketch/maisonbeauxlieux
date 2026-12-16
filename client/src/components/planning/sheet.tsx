@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { amountLines } from "@shared/vat";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, X } from "lucide-react";
 import { formulas, parisLocal, rentalStates, trainingStates, fundingStates, type PublicSession } from "@shared/agenda";
@@ -118,7 +119,8 @@ function Confirm({ fiche, done }: { fiche: Fiche; done: (m: string) => void }) {
           {o.spaceId != null && o.spaceId !== d.spaceId ? (o.spaceLocked ? "(acheté pour un autre espace) " : "(autre espace) ") : ""}{String(o.bookingId) === wished ? "★ choisi par le client · " : ""}
           {o.type.replace("forfait_", "Forfait ").replace("h", " h")} · {minutesText(o.availableMinutes)} disponibles{o.validity.status === "valid" && o.validity.validUntil ? ` · valable jusqu’au ${o.validity.validUntil.split("-").reverse().join("/")}` : o.validity.status === "expired" ? " · expiré" : ""}</option>)}
       </select></Field>}
-    {p.amounts && <p className="text-sm">Montant de la demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"}</p>}
+    {p.amounts && <p className="text-sm">Montant de la demande : <strong>{euro(d.snapshot.price)}</strong>{d.snapshot.price == null && " (tarif à confirmer)"}{d.snapshot.price != null && " TTC"}
+      {d.snapshot.tax && <span className="block text-xs" data-testid="sheet-tax">{amountLines(d.snapshot)!.filter(l => l.key !== "ttc").map(l => `${l.label} ${l.value}`).join(" · ")}</span>}</p>}
     {p.manualPrice && d.kind === "rental" && !blocked && !forfait && <>
       {derogation && <Field id="c-schedule" label="Dérogation aux règles (activée par la direction) : motif interne *"><input id="c-schedule" value={scheduleReason} onChange={e => setScheduleReason(e.target.value)} maxLength={400} /></Field>}
       {p.priceException && <fieldset className="space-y-2 rounded-lg border p-2"><legend className="text-sm font-medium">Montant différent avec accord du client (D3)</legend>

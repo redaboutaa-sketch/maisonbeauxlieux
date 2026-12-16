@@ -6,7 +6,7 @@ import {
 import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, shortSpaceName, type Schedule, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, threadScopeFor, type Actor } from "../support/service";
-import { historicalInactive, historicalOccupations, slotsOverlap } from "../agenda/rooms";
+import { historicalInactive, historicalOccupations, seatCapacity, slotsOverlap } from "../agenda/rooms";
 import { slotRules, versionOf, withoutAmounts } from "../agenda/dossiers";
 import { displayName, permissionsFor, readSettings, type Permissions } from "./permissions";
 import { settlementState } from "../payment/settlement-state";
@@ -55,7 +55,7 @@ export type BoardEntry = {
 async function entriesFor(perms: Permissions, roomIds: number[], from: Date, to: Date, history = false): Promise<BoardEntry[]> {
   if (!roomIds.length) return [];
   const occupations = await db.select({ o: agendaOccupations, title: trainings.title, capacity: agendaSessions.capacity, slots: agendaSessions.slots,
-    reference: supportThreads.reference, name: supportThreads.name, status: agendaDossiers.status })
+    reference: supportThreads.reference, name: supportThreads.name, status: agendaDossiers.status, rentalSeats: sql<number | null>`(${agendaDossiers.form}->>'seats')::int` })
     .from(agendaOccupations)
     .leftJoin(agendaSessions, eq(agendaSessions.id, agendaOccupations.sessionId)).leftJoin(trainings, eq(trainings.id, agendaSessions.trainingId))
     .leftJoin(supportThreads, eq(supportThreads.id, agendaOccupations.threadId)).leftJoin(agendaDossiers, eq(agendaDossiers.threadId, agendaOccupations.threadId))
@@ -63,14 +63,23 @@ async function entriesFor(perms: Permissions, roomIds: number[], from: Date, to:
   const sessionIds = Array.from(new Set(occupations.map(r => r.o.sessionId).filter((id): id is string => Boolean(id))));
   const seats = sessionIds.length ? await db.select({ id: agendaDossiers.sessionId, n: sql<number>`count(*)::int` }).from(agendaDossiers)
     .where(and(inArray(agendaDossiers.sessionId, sessionIds), inArray(agendaDossiers.status, ["confirmed", "completed"]))).groupBy(agendaDossiers.sessionId) : [];
-  const result: BoardEntry[] = occupations.map(({ o, title, capacity, slots, reference, name, status }) => {
+  // Postes individuels (réservation par poste ouverte) : nombre de postes de chaque espace, pour ne pas signaler à tort
+  // des locations simultanées qui tiennent dans les postes disponibles.
+  const policies = await db.select({ spaceId: agendaPolicies.spaceId, data: agendaPolicies.data }).from(agendaPolicies).where(inArray(agendaPolicies.spaceId, roomIds));
+  const seatRooms = new Map<number, number>();
+  for (const p of policies) { const n = await seatCapacity(db, p.data); if (n != null) seatRooms.set(p.spaceId, n); }
+  const result: BoardEntry[] = occupations.map(({ o, title, capacity, slots, reference, name, status, rentalSeats }) => {
     const base = { id: o.id, occupationId: o.id, spaceId: o.spaceId, start: o.startsAt.toISOString(), end: o.endsAt.toISOString(), before: o.before, after: o.after };
     if (o.type === "training") {
       const ordered = (slots ?? []).map(s => s.start).sort();
       return { ...base, kind: "training", label: title ?? "Formation", sessionId: o.sessionId, capacity: capacity ?? undefined,
         seats: seats.find(s => s.id === o.sessionId)?.n ?? 0, dayIndex: ordered.indexOf(base.start) + 1 || undefined, dayCount: ordered.length || undefined };
     }
-    if (o.type === "rental") return { ...base, kind: "rental", label: name ? displayName(name, perms.fullNames) : "Location", threadId: o.threadId, reference, status: status ?? undefined };
+    if (o.type === "rental") {
+      const room = seatRooms.get(o.spaceId);
+      return { ...base, kind: "rental", label: name ? displayName(name, perms.fullNames) : "Location", threadId: o.threadId, reference, status: status ?? undefined,
+        ...(room != null && { seats: Math.min(rentalSeats ?? room, room), capacity: room }) };
+    }
     return { ...base, kind: o.type, label: o.type === "block" ? "Blocage" : "Fermeture", note: perms.rules ? o.note : null };
   });
   const iso = [from.toISOString(), to.toISOString()] as const;
@@ -96,7 +105,13 @@ function markConflicts(entries: BoardEntry[]) {
     const a = active[i], b = active[j];
     if (a.spaceId !== b.spaceId) continue;
     if (a.sessionId && a.sessionId === b.sessionId) continue;
-    if (slotsOverlap(a, b, a, b)) { a.conflict = true; b.conflict = true; pairs.push({ a, b }); }
+    if (!slotsOverlap(a, b, a, b)) continue;
+    // Locations par poste : pas de conflit tant que les locations qui chevauchent l'une ou l'autre tiennent dans les postes.
+    if (a.kind === "rental" && b.kind === "rental" && a.capacity != null && a.seats != null && b.seats != null) {
+      const load = (x: BoardEntry) => active.filter(e => e.spaceId === x.spaceId && e.kind === "rental" && slotsOverlap(x, e, x, e)).reduce((n, e) => n + (e.seats ?? a.capacity!), 0);
+      if (load(a) <= a.capacity && load(b) <= a.capacity) continue;
+    }
+    a.conflict = true; b.conflict = true; pairs.push({ a, b });
   }
   return pairs;
 }
