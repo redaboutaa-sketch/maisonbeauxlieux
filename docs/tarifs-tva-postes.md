@@ -78,7 +78,19 @@ Modifications :
 
 Le script est tout ou rien et idempotent. Il vérifie le slug, le nom, la surface et le tarif avant d'écrire, et trace tout dans `agenda_events` (`space_correction_20261215`), y compris les valeurs précédentes. Madérothérapie et Extensions de cils restent associées aux autres espaces et aux formations.
 
-## Activation (après validation)
+## Activation en production (décision de la direction du 16/12/2026)
+
+`script/activate-hourly-ht.ts` passe par les mêmes fonctions que l'écran Décisions de la direction : `setVatRate`, puis `updateSetting`. Chaque changement est historisé (auteur, motif, avant / après).
+- Simulation par défaut ; `HT_APPLY=1` pour activer, `HT_ROLLBACK=1` pour revenir en arrière.
+- `HT_EDITOR=<id direction>` est obligatoire, ainsi que `HT_PRODUCTION=confirmé` en production.
+- Le retour arrière désactive « Tarifs horaires HT ». Le taux reste enregistré mais n'a plus d'effet.
+
+Une fois l'activation faite :
+- **Paiement après confirmation** : la commande Stripe reprend la ventilation HT / TVA / TTC du devis accepté (`terms.tax`), sans la recalculer, si le montant validé est bien ce TTC.
+- **Équipe** : les montants saisis sont libellés « TTC ».
+- **Application** : la fiche d'une réservation affiche Montant HT, TVA et Total TTC. La recherche affiche le tarif unitaire du catalogue (« 20 € HT / heure ») et, séparément, le total TTC du créneau.
+
+## Activation (procédure d'origine)
 
 1. Confirmer le régime fiscal de la société avec l'expert-comptable : taux, et affichage TTC dû aux particuliers.
 2. Équipe et accès : enregistrer le taux, puis activer « Tarifs horaires HT » avec un motif.
