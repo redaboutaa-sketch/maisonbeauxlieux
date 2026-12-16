@@ -47,13 +47,16 @@ export default function Home() {
   // Photo du hero : le plus grand espace (photo réelle de la médiathèque).
   const largest = [...rooms].sort((a, b) => b.surface - a.surface)[0];
   const cabin = rooms.find(s => s.id !== largest?.id && photo(s)) ?? largest;
+  // Carte « me former » : un espace dont les usages déclarés mentionnent la formation, sinon un autre espace que celui du hero.
+  const trainingRoom = rooms.find(s => s.id !== largest?.id && s.id !== cabin?.id && photo(s) && s.usageTypes.some(u => /formation/i.test(u)))
+    ?? rooms.find(s => s.id !== largest?.id && s.id !== cabin?.id && photo(s)) ?? largest;
   const from = startingPrice(tarifs.data);
   const packFrom = (tarifs.data?.spaces ?? []).flatMap(s => s.packs).sort((a, b) => Number(a.price) - Number(b.price))[0];
   const packHours = Array.from(new Set((tarifs.data?.spaces ?? []).flatMap(s => s.packs.map(p => p.hours)))).sort((a, b) => a - b);
 
   const pathways = [
     {
-      key: "formation", title: "Je souhaite me former", Icon: GraduationCap, image: photo(largest),
+      key: "formation", title: "Je souhaite me former", Icon: GraduationCap, image: photo(trainingRoom),
       text: "Des formations esthétiques professionnelles en petits groupes, à Vendeville.",
       links: [
         { label: "Découvrir les formations", href: "/formations" },
