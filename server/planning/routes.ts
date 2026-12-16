@@ -56,7 +56,7 @@ export function registerPlanningRoutes(app: Express) {
   }));
   app.get(`${base}/requests`, api(async req => {
     const q = z.object({ view: z.enum(["todo", "waiting", "unassigned", "unread", "mine", "confirmed", "closed", "retro", "all"]).default("todo"),
-      when: z.enum(["upcoming", "past"]).optional(), sort: z.enum(["created", "slot"]).optional(),
+      when: z.enum(["upcoming", "past"]).optional(), sort: z.enum(["created", "oldest", "slot"]).optional(),
       type: z.enum(["rental", "training", "interest", "question"]).optional(), q: z.string().trim().max(160).optional(),
       period: z.coerce.number().int().refine(v => [7, 30, 90, 365].includes(v)).optional(), page: z.coerce.number().int().min(0).max(5000).default(0) }).parse(req.query);
     return requestList(await team(req), { ...q, view: q.view as RequestView, q: q.q || undefined });

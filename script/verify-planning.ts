@@ -115,6 +115,48 @@ try {
   assert.equal(questionRow.reference, question.reference);
   ok("Lot 0 · « À traiter · tous types » : location, intérêt et question sans date visibles ; compteur de fils non lus distincts (3)");
 
+  // ——— Tri « À traiter » : date réelle de création, de la plus récente à la plus ancienne ———
+  // Dates de création distinctes posées sur les fixtures (location la plus ancienne, intérêt le plus récent).
+  const todoInterest = todo.rows.find((r: { kind: string }) => r.kind === "interest");
+  const created = { [rentalA]: "2026-01-01T09:00:00Z", [questionRow.threadId]: "2026-01-02T09:00:00Z", [todoInterest.threadId]: "2026-01-03T09:00:00Z" };
+  for (const [id, at] of Object.entries(created)) await db.update(S.supportThreads).set({ createdAt: new Date(at) }).where(eq(S.supportThreads.id, id));
+  // Une réponse de l'équipe rend la location « active » la plus récemment, sans changer sa date de création ni sa place.
+  await direction(`/api/team/support/threads/${rentalA}/reply`, "POST", { key: randomUUID(), message: "Nous étudions votre demande (fixture)." });
+  const [rentalThread] = await db.select().from(S.supportThreads).where(eq(S.supportThreads.id, rentalA));
+  assert.equal(rentalThread.createdAt.toISOString(), "2026-01-01T09:00:00.000Z", "Une réponse ne modifie jamais la date de création");
+  assert.ok(rentalThread.updatedAt > new Date("2026-01-03T09:00:00Z"), "La réponse rend la location la plus récemment active");
+  const expected = [todoInterest.threadId, questionRow.threadId, rentalA];
+  const ids = (rows: { threadId: string }[]) => rows.map(r => r.threadId);
+  assert.deepEqual(ids((await desk(`${T}/requests?view=todo`)).rows), expected, "Liste « À traiter » : plus récentes d’abord");
+  assert.deepEqual(ids((await direction(`${T}/requests?view=todo&sort=created`)).rows), expected);
+  assert.deepEqual(ids((await direction(`${T}/requests?view=todo&sort=oldest`)).rows), [...expected].reverse(), "Les plus anciennes restent accessibles");
+  const homeTodo = await direction(`${T}/overview`);
+  assert.deepEqual(ids(homeTodo.todo), expected, "Bloc « À traiter » de l’accueil : plus récentes d’abord");
+  assert.equal(homeTodo.kpis.toProcess.count, 3, "Compteur inchangé");
+  assert.equal(homeTodo.kpis.toProcess.oldest, "2026-01-01T09:00:00.000Z", "L’indicateur garde l’âge de la plus ancienne");
+  // Filtres conservés : chaque type isolé, et le tri appliqué avant la pagination (limite et décalage en SQL).
+  for (const [type, id] of [["rental", rentalA], ["question", questionRow.threadId], ["interest", todoInterest.threadId]] as const)
+    assert.deepEqual(ids((await direction(`${T}/requests?view=todo&type=${type}`)).rows), [id]);
+  {
+    const { requestRows } = await import("../server/planning/board");
+    const { permissionsFor } = await import("../server/planning/permissions");
+    const { getActor } = await import("../server/support/service");
+    const actor = (await getActor(directionUser.id, true))!;
+    const perms = await permissionsFor(actor);
+    const todoWhere = and(sql`${S.supportThreads.id} in (${sql.join(expected.map(id => sql`${id}`), sql`, `)})`);
+    assert.deepEqual(ids(await requestRows(actor, perms, todoWhere, 1, 0, "newest")), [expected[0]], "Page 1 (taille 1) : la plus récente");
+    assert.deepEqual(ids(await requestRows(actor, perms, todoWhere, 1, 1, "newest")), [expected[1]], "Page 2 : la suivante");
+    assert.deepEqual(ids(await requestRows(actor, perms, todoWhere, 2, 2, "newest")), [expected[2]], "Dernière page : la plus ancienne");
+  }
+  // Une nouvelle demande arrive en tête à l'actualisation.
+  await resetLimits();
+  const fresh = await visitor("/api/contact", "POST", { key: randomUUID(), name: "Nina Nouvelle", email: "client-b@example.invalid", category: "location", message: "Nouvelle demande de fixture, la plus récente." });
+  const refreshed = await desk(`${T}/requests?view=todo`);
+  assert.equal(refreshed.rows[0].reference, fresh.reference, "Nouvelle demande en première position");
+  assert.deepEqual(ids(refreshed.rows).slice(1), expected);
+  assert.equal((await direction(`${T}/overview`)).todo[0].reference, fresh.reference);
+  ok("Tri « À traiter » (accueil et liste) : création décroissante, avant pagination, tous types, filtres et compteur conservés, date de création intacte après réponse");
+
   // ——— Historique : forfait annulé et horaire inconnu ———
   const clientAUser = (await db.select().from(S.users).where(eq(S.users.email, "client-a@example.invalid")))[0];
   const [forfait] = await db.insert(S.bookings).values({ userId: clientAUser.id, spaceId: atelier.id, bookingType: "forfait_10h", status: "cancelled", amount: "200", date: null }).returning();
