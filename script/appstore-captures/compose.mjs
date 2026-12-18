@@ -1,4 +1,4 @@
-// Mise en page App Store (1206 × 2622) : légende de la marque + capture brute affichée ENTIÈRE, réduite proportionnellement (aucun recadrage, aucune retouche).
+// Mise en page App Store (CAPTURE_SIZE=1206x2622 par défaut, ou 1320x2868) : légende de la marque + capture brute affichée ENTIÈRE, réduite proportionnellement (aucun recadrage, aucune retouche).
 //   node script/appstore-captures/compose.mjs <dossier brutes> <dossier sortie> <dossier coworking-assets>
 import { writeFileSync, mkdirSync } from "node:fs";
 const { chromium } = await import("/opt/qa/node_modules/playwright/index.mjs");
@@ -12,11 +12,15 @@ const slides = [
   ["5-paiement", "Réglez en ligne,<br>en toute sécurité", "Paiement par carte via Stripe, après confirmation"],
   ["6-espace-personnel", "Votre espace<br>personnel", "Réservations, packs d’heures et profil"],
 ];
-const W = 402, H = 874, phoneW = 300, phoneH = phoneW * 2622 / 1206; // même rapport que la capture : aucune déformation
+const [PW, PH] = (process.env.CAPTURE_SIZE ?? "1206x2622").split("x").map(Number);
+// Mise en page dessinée sur une base de 402 points de large, agrandie uniformément (zoom) pour les grands formats.
+const VW = PW / 3, VH = PH / 3, k = VW / 402, W = 402, H = VH / k;
+const phoneW = 300, phoneH = phoneW * PH / PW; // même rapport que la capture brute : aucune déformation
 const html = (name, title, sub) => `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: "Playfair Display"; font-weight: 600; src: url("file://${assets}/fonts/playfair-display-latin-600-normal.woff2"); }
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; src: url("file://${assets}/fonts/plus-jakarta-sans-latin-500-normal.woff2"); }
-html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
+html { margin: 0; width: ${VW}px; height: ${VH}px; overflow: hidden; }
+body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; zoom: ${k}; }
 body { background: radial-gradient(120% 70% at 50% 0%, #FFFCF8 0%, #FBF3EE 55%, #F2E3D9 100%); font-family: "Plus Jakarta Sans", sans-serif; color: #613D2D; text-align: center; position: relative; }
 .logo { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); height: 50px; }
 h1 { position: absolute; top: 96px; left: 0; right: 0; margin: 0; font: 600 27px/1.18 "Playfair Display", serif; letter-spacing: -.2px; color: #4A2E22; }
@@ -32,7 +36,7 @@ p { position: absolute; top: 166px; left: 0; right: 0; margin: 0; font: 500 13.5
 <div class="phone"><img src="file://${raw}/${name}.png" alt=""><div class="island"></div></div>
 </body></html>`;
 const b = await chromium.launch();
-const pg = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 3 });
+const pg = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 3 });
 for (const [name, title, sub] of slides) {
   const file = `${out}/${name}.html`;
   writeFileSync(file, html(name, title, sub));

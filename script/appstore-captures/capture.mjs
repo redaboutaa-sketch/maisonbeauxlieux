@@ -1,4 +1,5 @@
-// Captures App Store (iPhone 6,3 po, 1206 × 2622) du bundle natif réel de l'application.
+// Captures App Store du bundle natif réel de l'application, en points × 3 :
+//   CAPTURE_VIEWPORT=402x874 (défaut, iPhone 6,3 po → 1206 × 2622) ou 440x956 (iPhone 6,9 po → 1320 × 2868).
 // Lecture seule en production : seules des requêtes GET publiques (catalogue, disponibilités, photos, réglages) partent vers l'API.
 // Écrans connectés : compte FICTIF simulé dans le navigateur (aucun compte, aucune demande, aucun paiement créé nulle part).
 // Toute requête d'écriture (POST/PUT/PATCH/DELETE) est bloquée, sauf le devis simulé localement.
@@ -47,7 +48,8 @@ const mocks = {
 
 const blocked = [], external = new Set(), errors = [];
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "fr-FR", timezoneId: "Europe/Paris",
+const [vw, vh] = (process.env.CAPTURE_VIEWPORT ?? "402x874").split("x").map(Number);
+const ctx = await b.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "fr-FR", timezoneId: "Europe/Paris",
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" });
 await ctx.addInitScript(() => {
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {} };

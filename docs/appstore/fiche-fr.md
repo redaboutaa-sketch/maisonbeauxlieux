@@ -36,4 +36,4 @@ Les textes décrivent uniquement des fonctions présentes dans l'application en 
 Aucune page de conditions générales ni de mentions légales n'est en ligne (`/cgv`, `/mentions-legales` : 404). Apple applique alors son contrat de licence standard (EULA), ce qui suffit pour la fiche. Les CGV de vente des prestations restent à fournir par la direction et ne sont pas inventées ici.
 
 ## Captures
-`captures-iphone-6.9/` : six écrans publics de l'application réelle en production, en simple consultation (bienvenue, accueil, espaces, fiche, créneau, disponibilités). Les écrans connectés (réservations, paiement, packs) seront capturés avec le compte de démonstration, une fois celui-ci créé.
+Six écrans de l'application réelle, dans cet ordre : accueil, nos espaces, calendrier, réservation, paiement, espace personnel. `captures-iphone-6.9/` (1320 × 2868) et `captures-iphone-6.3/` (1206 × 2622), chacun en version `presentees/` (légende de la marque) ou `brutes/`. Écrans connectés avec un compte et une réservation fictifs (voir [README.md](README.md#captures)).
