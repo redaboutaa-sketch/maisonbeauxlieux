@@ -1,0 +1,217 @@
+# Application iOS Maison Beaux Lieux (apps/coworking, Capacitor 9) : validation et envoi TestFlight, sans Mac local.
+# - Pull request (fichiers iOS/app) : validation seule (TypeScript, bundle embarqué, contrôles App Store, compilation non signée).
+#   Aucun secret utilisé, aucune signature, aucun envoi.
+# - Lancement manuel (workflow_dispatch) : validation, puis archive signée (signature automatique par la clé API App Store Connect),
+#   IPA, et envoi à App Store Connect si « upload » est coché. Jamais de soumission App Review ni de publication App Store.
+# Secrets (dépôt) : APPLE_TEAM_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_PRIVATE_KEY.
+# Procédure : docs/ios/github-actions.md.
+name: iOS — TestFlight
+
+on:
+  pull_request:
+    paths:
+      - "apps/coworking/**"
+      - "script/ios-preflight.mjs"
+      - "script/coworking-build.mjs"
+      - "script/asc-testflight-status.mjs"
+      - ".github/workflows/ios-testflight.yml"
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Envoyer la build à App Store Connect (TestFlight). Décoché : archive et IPA signées seulement."
+        type: boolean
+        default: false
+      build_number:
+        description: "Numéro de build (vide : numéro d'exécution du workflow + 100). Doit être supérieur aux builds déjà envoyées."
+        type: string
+        default: ""
+      internal_only:
+        description: "Build réservée aux testeurs internes TestFlight (ne pourra pas être soumise à App Review)."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_ID: com.maisonbeauxlieux.coworking
+  MARKETING_VERSION: "1.0"
+  XCODE_VERSION: "27.2"
+  XCODE_PROJECT: apps/coworking/ios/App/App.xcodeproj
+  XCODE_SCHEME: App
+  VITE_API_ORIGIN: https://app.maisonbeauxlieux.com
+
+jobs:
+  validate:
+    name: Validation (sans signature)
+    runs-on: xcode-27
+    timeout-minutes: 40
+    concurrency:
+      group: ios-validate-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/coworking/package-lock.json
+      - name: Xcode ${{ env.XCODE_VERSION }}
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          xcodebuild -version
+      - name: Dépendances (versions verrouillées)
+        run: |
+          npm ci --no-audit --no-fund
+          (cd apps/coworking && npm ci --no-audit --no-fund)
+      - name: Contrôles TypeScript
+        run: npx tsc --noEmit -p .
+      - name: Bundle embarqué (sans server.url)
+        run: COWORKING_BUILD_VERSION="ios-${GITHUB_SHA::7}" npm run coworking:build
+      - name: Synchronisation Capacitor iOS
+        run: (cd apps/coworking && npx cap sync ios)
+      - name: Contrôles App Store (identifiants, droits, confidentialité, icône, absence de secrets)
+        run: node script/ios-preflight.mjs
+      - name: Compilation simulateur (non signée)
+        run: |
+          set -o pipefail
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/dd-sim" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/build-simulateur.log" | xcbeautify --quiet
+      - name: Plists
+        run: plutil -lint apps/coworking/ios/App/App/PrivacyInfo.xcprivacy apps/coworking/ios/App/App/Info.plist apps/coworking/ios/App/App/App.entitlements
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-validation-logs-${{ github.run_number }}
+          path: ${{ runner.temp }}/*.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  testflight:
+    name: Archive signée et TestFlight
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: xcode-27
+    timeout-minutes: 75
+    environment: testflight
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/coworking/package-lock.json
+      - name: Xcode ${{ env.XCODE_VERSION }}
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Dépendances, bundle, synchronisation, contrôles
+        run: |
+          npm ci --no-audit --no-fund
+          (cd apps/coworking && npm ci --no-audit --no-fund)
+          COWORKING_BUILD_VERSION="ios-${GITHUB_SHA::7}" npm run coworking:build
+          (cd apps/coworking && npx cap sync ios)
+          node script/ios-preflight.mjs
+      - name: Clé API App Store Connect (fichier temporaire, jamais affiché)
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in ASC_PRIVATE_KEY ASC_KEY_ID ASC_ISSUER_ID TEAM_ID; do [ -n "${!v}" ] || { echo "::error::Secret manquant pour $v"; exit 1; }; done
+          grep -q "M3XYQ25XL6" "$XCODE_PROJECT/project.pbxproj"
+          [ "$TEAM_ID" = "M3XYQ25XL6" ] || { echo "::error::APPLE_TEAM_ID ne correspond pas au Team ID du projet"; exit 1; }
+          umask 077
+          KEY="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          mkdir -p "$RUNNER_TEMP/asc"
+          if printf '%s' "$ASC_PRIVATE_KEY" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_PRIVATE_KEY" > "$KEY"
+          else printf '%s' "$ASC_PRIVATE_KEY" | base64 --decode > "$KEY"; fi
+          grep -q "BEGIN PRIVATE KEY" "$KEY" || { echo "::error::APP_STORE_CONNECT_PRIVATE_KEY n'est ni un .p8 PEM ni un .p8 en base64"; exit 1; }
+          {
+            echo "ASC_KEY_PATH=$KEY"
+            echo "ASC_KEY_ID=$ASC_KEY_ID"
+            echo "ASC_ISSUER_ID=$ASC_ISSUER_ID"
+          } >> "$GITHUB_ENV"
+      - name: Numéro de build
+        env:
+          INPUT_BUILD: ${{ inputs.build_number }}
+        run: |
+          BUILD="${INPUT_BUILD:-$(( GITHUB_RUN_NUMBER + 100 ))}"
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "::error::Numéro de build invalide"; exit 1; }
+          echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
+          {
+            echo "## Maison Beaux Lieux iOS"
+            echo "- Version **$MARKETING_VERSION** · build **$BUILD** · commit \`${GITHUB_SHA::7}\` (${GITHUB_REF_NAME})"
+            echo "- Bundle ID \`$BUNDLE_ID\` · Team ID \`M3XYQ25XL6\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Archive signée (signature automatique, clé API)
+        run: |
+          set -o pipefail
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$MARKETING_VERSION" \
+            archive 2>&1 | tee "$RUNNER_TEMP/archive.log" | xcbeautify --quiet
+          P="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          echo "- Archive : $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$P/Info.plist") $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$P/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$P/Info.plist"))" >> "$GITHUB_STEP_SUMMARY"
+      - name: IPA signée App Store Connect${{ inputs.upload && ' et envoi TestFlight' || '' }}
+        env:
+          UPLOAD: ${{ inputs.upload }}
+          INTERNAL_ONLY: ${{ inputs.internal_only }}
+        run: |
+          set -o pipefail
+          DEST=$([ "$UPLOAD" = "true" ] && echo upload || echo export)
+          INTERNAL=$([ "$INTERNAL_ONLY" = "true" ] && echo "<true/>" || echo "<false/>")
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>teamID</key><string>M3XYQ25XL6</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key>$INTERNAL
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log" | xcbeautify --quiet
+          if [ "$DEST" = upload ]; then echo "- Envoi App Store Connect : **effectué** (TestFlight$([ "$INTERNAL_ONLY" = true ] && echo ", interne uniquement"))" >> "$GITHUB_STEP_SUMMARY"
+          else
+            IPA=$(ls "$RUNNER_TEMP"/export/*.ipa)
+            codesign -dvv "$IPA" 2>&1 || true
+            unzip -q -o "$IPA" -d "$RUNNER_TEMP/ipa"
+            codesign -dvv "$RUNNER_TEMP"/ipa/Payload/App.app 2>&1 | grep -E "^(Authority|TeamIdentifier)=" | tee -a "$GITHUB_STEP_SUMMARY"
+            codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/App.app 2>/dev/null | plutil -p - | tee -a "$RUNNER_TEMP/entitlements.log"
+            echo "- IPA signée : $(basename "$IPA") ($(du -h "$IPA" | cut -f1)) ; **non envoyée** (upload décoché)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Traitement par Apple (lecture seule)
+        if: inputs.upload
+        run: node script/asc-testflight-status.mjs
+      - name: Suppression de la clé temporaire
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-testflight-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/App.xcarchive/dSYMs
+          retention-days: 30
+          if-no-files-found: ignore
