@@ -141,6 +141,9 @@ jobs:
             echo "ASC_KEY_ID=$ASC_KEY_ID"
             echo "ASC_ISSUER_ID=$ASC_ISSUER_ID"
           } >> "$GITHUB_ENV"
+      - name: Diagnostic de signature (lecture seule)
+        continue-on-error: true
+        run: node script/asc-signing-diagnostic.mjs
       - name: Numéro de build
         env:
           INPUT_BUILD: ${{ inputs.build_number }}

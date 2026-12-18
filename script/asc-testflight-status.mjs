@@ -3,23 +3,9 @@
 //   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (fichier .p8 temporaire du runner), BUNDLE_ID, BUILD_NUMBER, MARKETING_VERSION
 //   [ASC_WAIT_MINUTES=30]  [GITHUB_STEP_SUMMARY]
 // La clé n'est jamais affichée : seul le jeton signé (valide 15 min) part vers api.appstoreconnect.apple.com.
-import { createPrivateKey, sign } from "node:crypto";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync } from "node:fs";
+import { env, get } from "./asc-api.mjs";
 
-const env = (k) => { const v = process.env[k]; if (!v) throw new Error(`Variable manquante : ${k}`); return v; };
-const key = createPrivateKey(readFileSync(env("ASC_KEY_PATH")));
-const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
-function token() {
-  const now = Math.floor(Date.now() / 1000);
-  const head = `${b64({ alg: "ES256", kid: env("ASC_KEY_ID"), typ: "JWT" })}.${b64({ iss: env("ASC_ISSUER_ID"), iat: now, exp: now + 900, aud: "appstoreconnect-v1" })}`;
-  return `${head}.${sign("sha256", Buffer.from(head), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
-}
-async function get(path) {
-  const r = await fetch(`https://api.appstoreconnect.apple.com${path}`, { headers: { Authorization: `Bearer ${token()}` } });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`App Store Connect ${r.status} sur ${path.split("?")[0]} : ${(body.errors ?? []).map(e => e.detail ?? e.title).join(" ; ")}`);
-  return body;
-}
 const summary = (line) => { console.log(line); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`); };
 
 const bundleId = env("BUNDLE_ID"), build = env("BUILD_NUMBER"), version = env("MARKETING_VERSION");
