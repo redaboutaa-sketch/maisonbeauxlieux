@@ -3,6 +3,8 @@
 #   Aucun secret utilisé, aucune signature, aucun envoi.
 # - Lancement manuel (workflow_dispatch) : validation, puis archive signée (signature automatique par la clé API App Store Connect),
 #   IPA, et envoi à App Store Connect si « upload » est coché. Jamais de soumission App Review ni de publication App Store.
+#   Entrée « distribution » : « testflight-interne » (build réservée aux testeurs internes, non sélectionnable pour l'App Store)
+#   ou « app-store » (TestFlight + App Store : build sélectionnable dans la version App Store, soumission App Review manuelle).
 # Secrets (dépôt) : APPLE_TEAM_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_PRIVATE_KEY.
 # Procédure : docs/ios/github-actions.md.
 name: iOS — TestFlight
@@ -25,10 +27,11 @@ on:
         description: "Numéro de build (vide : numéro d'exécution du workflow + 100). Doit être supérieur aux builds déjà envoyées."
         type: string
         default: ""
-      internal_only:
-        description: "Build réservée aux testeurs internes TestFlight (ne pourra pas être soumise à App Review)."
-        type: boolean
-        default: true
+      distribution:
+        description: "testflight-interne : testeurs internes uniquement (non soumettable). app-store : TestFlight et App Store (sélectionnable pour App Review, soumission manuelle)."
+        type: choice
+        options: [testflight-interne, app-store]
+        default: testflight-interne
       csr:
         description: "Usage unique : demande de certificat (CSR PEM en base64) pour créer le certificat Apple Distribution. Vide : compilation normale."
         type: string
@@ -198,11 +201,16 @@ jobs:
       - name: IPA signée App Store Connect${{ inputs.upload && ' et envoi TestFlight' || '' }}
         env:
           UPLOAD: ${{ inputs.upload }}
-          INTERNAL_ONLY: ${{ inputs.internal_only }}
+          DISTRIBUTION: ${{ inputs.distribution }}
         run: |
           set -o pipefail
           DEST=$([ "$UPLOAD" = "true" ] && echo upload || echo export)
-          INTERNAL=$([ "$INTERNAL_ONLY" = "true" ] && echo "<true/>" || echo "<false/>")
+          case "$DISTRIBUTION" in
+            testflight-interne) INTERNAL="<true/>" ;;
+            app-store) INTERNAL="<false/>" ;;
+            *) echo "::error::Mode de distribution inconnu : $DISTRIBUTION"; exit 1 ;;
+          esac
+          echo "- Distribution : **$DISTRIBUTION** (testFlightInternalTestingOnly = $([ "$INTERNAL" = "<true/>" ] && echo true || echo false))" >> "$GITHUB_STEP_SUMMARY"
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -222,7 +230,7 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | tee "$RUNNER_TEMP/export.log" | xcbeautify --quiet
-          if [ "$DEST" = upload ]; then echo "- Envoi App Store Connect : **effectué** (TestFlight$([ "$INTERNAL_ONLY" = true ] && echo ", interne uniquement"))" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DEST" = upload ]; then echo "- Envoi App Store Connect : **effectué** ($([ "$DISTRIBUTION" = app-store ] && echo "TestFlight et App Store, sélectionnable pour App Review" || echo "TestFlight, interne uniquement"))" >> "$GITHUB_STEP_SUMMARY"
           else
             IPA=$(ls "$RUNNER_TEMP"/export/*.ipa)
             codesign -dvv "$IPA" 2>&1 || true
@@ -233,6 +241,8 @@ jobs:
           fi
       - name: Traitement par Apple (lecture seule)
         if: inputs.upload
+        env:
+          DISTRIBUTION: ${{ inputs.distribution }}
         run: node script/asc-testflight-status.mjs
       - name: Suppression de la clé, du trousseau et des profils temporaires
         if: always()

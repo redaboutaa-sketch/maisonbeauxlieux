@@ -53,7 +53,9 @@ La clé API « App Manager » ne permet pas la signature gérée par Apple (« C
 
 ## Lancer un envoi TestFlight
 1. Actions › **iOS — TestFlight** › Run workflow, sur la branche voulue.
-2. Cocher **upload**. Laisser « internal_only » coché : la build est alors réservée aux testeurs internes et ne peut pas être soumise à App Review.
+2. Cocher **upload** et choisir la **distribution** :
+   - `testflight-interne` (défaut) : build réservée aux testeurs internes (`testFlightInternalTestingOnly = true`). Elle apparaît **grisée** dans App Store Connect › Distribution › Ajouter un build ;
+   - `app-store` : build TestFlight **et** App Store (`testFlightInternalTestingOnly = false`), sélectionnable pour la version App Store. Le workflow vérifie `buildAudienceType = APP_STORE_ELIGIBLE`. La soumission App Review reste manuelle.
 3. Numéro de build : laisser vide pour « numéro d'exécution + 100 », ou saisir un nombre supérieur aux builds déjà envoyées.
 4. Le résumé de l'exécution indique la version, la build, la signature, l'envoi et l'état du traitement Apple (`VALID` attendu).
 

@@ -1,6 +1,7 @@
 // Suivi d'une build envoyée à App Store Connect (lecture seule) : traitement Apple, conformité, état TestFlight interne.
 // Utilisé par .github/workflows/ios-testflight.yml après l'envoi. Aucune écriture, aucune soumission App Review.
 //   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (fichier .p8 temporaire du runner), BUNDLE_ID, BUILD_NUMBER, MARKETING_VERSION
+//   [DISTRIBUTION=app-store : échec si la build n'est pas APP_STORE_ELIGIBLE]
 //   [ASC_WAIT_MINUTES=30]  [GITHUB_STEP_SUMMARY]
 // La clé n'est jamais affichée : seul le jeton signé (valide 15 min) part vers api.appstoreconnect.apple.com.
 import { appendFileSync } from "node:fs";
@@ -27,6 +28,8 @@ for (;;) {
 }
 const a = b.attributes;
 summary(`- Traitement Apple : **${a.processingState}**${a.expired ? " (expirée)" : ""}`);
+const audience = a.buildAudienceType ?? "non renseigné";
+summary(`- Audience : **${audience}**${audience === "APP_STORE_ELIGIBLE" ? " (sélectionnable dans la version App Store)" : audience === "INTERNAL_ONLY" ? " (testeurs internes uniquement, non sélectionnable pour l'App Store)" : ""}`);
 summary(`- Chiffrement : usesNonExemptEncryption = ${a.usesNonExemptEncryption ?? "non renseigné (déclaré dans Info.plist)"}`);
 if (b.detail) summary(`- TestFlight interne : ${b.detail.attributes.internalBuildState} · externe : ${b.detail.attributes.externalBuildState} (aucune soumission externe)`);
 const { data: groups } = await get(`/v1/apps/${app.id}/betaGroups?fields[betaGroups]=name,isInternalGroup,hasAccessToAllBuilds`);
@@ -34,4 +37,5 @@ const internal = groups.filter(g => g.attributes.isInternalGroup);
 summary(internal.length
   ? `- Groupes internes : ${internal.map(g => `« ${g.attributes.name} »${g.attributes.hasAccessToAllBuilds ? " (toutes les builds automatiquement)" : " (ajout manuel de la build)"}`).join(", ")}`
   : "- Groupes internes : aucun ; en créer un dans App Store Connect › TestFlight › Testeurs internes");
+if (process.env.DISTRIBUTION === "app-store" && audience !== "APP_STORE_ELIGIBLE") { console.error(`Build non éligible à l'App Store : audience ${audience}`); process.exit(1); }
 if (a.processingState !== "VALID") { console.error(`Build non valide : ${a.processingState} (voir l'e-mail d'Apple ou App Store Connect › Activité)`); process.exit(1); }
