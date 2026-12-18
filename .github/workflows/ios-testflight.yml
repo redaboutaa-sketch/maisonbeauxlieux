@@ -153,7 +153,8 @@ jobs:
             echo "- Version **$MARKETING_VERSION** · build **$BUILD** · commit \`${GITHUB_SHA::7}\` (${GITHUB_REF_NAME})"
             echo "- Bundle ID \`$BUNDLE_ID\` · Team ID \`M3XYQ25XL6\`"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Archive signée (signature automatique, clé API)
+      # Identité Distribution dès l'archive : pas de profil de développement (qui exigerait un appareil enregistré).
+      - name: Archive signée (signature automatique Distribution, clé API)
         run: |
           set -o pipefail
           xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
@@ -161,6 +162,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM=M3XYQ25XL6 \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$MARKETING_VERSION" \
             archive 2>&1 | tee "$RUNNER_TEMP/archive.log" | xcbeautify --quiet
           P="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
