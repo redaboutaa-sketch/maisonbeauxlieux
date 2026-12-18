@@ -14,8 +14,8 @@ if (!cert) throw new Error("Le certificat du secret IOS_DIST_P12_BASE64 n'existe
 const { data: bundles } = await get(`/v1/bundleIds?filter[identifier]=${encodeURIComponent(bundleId)}`);
 const bundle = bundles.find(b => b.attributes.identifier === bundleId);
 if (!bundle) throw new Error(`Identifiant ${bundleId} absent du portail développeur.`);
-const { data: profiles } = await get(`/v1/bundleIds/${bundle.id}/profiles?limit=200&fields[profiles]=name,profileType,profileState,profileContent,uuid,certificates&include=certificates`);
-let profile = profiles.find(p => p.attributes.profileType === "IOS_APP_STORE" && p.attributes.profileState === "ACTIVE"
+const { data: profiles } = await get("/v1/profiles?filter[profileType]=IOS_APP_STORE&filter[profileState]=ACTIVE&limit=200&include=bundleId,certificates");
+let profile = profiles.find(p => p.relationships?.bundleId?.data?.id === bundle.id
   && (p.relationships?.certificates?.data ?? []).some(c => c.id === cert.id));
 if (!profile) {
   ({ data: profile } = await request("POST", "/v1/profiles", { data: { type: "profiles",
