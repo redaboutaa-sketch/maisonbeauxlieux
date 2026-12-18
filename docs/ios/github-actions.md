@@ -1,6 +1,6 @@
 # iOS : compilation, signature et TestFlight avec GitHub Actions
 
-Workflow : `.github/workflows/ios-testflight.yml`. Il ne nécessite pas de Mac local. Il remplace Codemagic comme chaîne principale ; `codemagic.yaml` est conservé tel quel, en solution de repli.
+Workflow : `.github/workflows/ios-testflight.yml`. Il ne nécessite pas de Mac local. Il remplace Codemagic comme chaîne principale (premier envoi TestFlight réussi le 18/12/2026 : build 1.0 (113), traitement Apple VALID) ; `codemagic.yaml` est conservé tel quel, en solution de repli.
 
 ## Ce que fait le workflow
 | Déclenchement | Job | Secrets | Résultat |
@@ -30,11 +30,26 @@ Runner `xcode-27` (macOS 27, Xcode 27.2, SDK iOS 27), gratuit pour un dépôt pu
 | `APP_STORE_CONNECT_PRIVATE_KEY` | contenu du fichier `.p8` (texte PEM ou base64) |
 
 ## Signature
-Signature **automatique** par Xcode avec la clé API App Store Connect (`-allowProvisioningUpdates -authenticationKey…`). Xcode crée ou réutilise le certificat Apple Distribution géré par Apple (cloud) et le profil App Store de `com.maisonbeauxlieux.coworking`. Aucun certificat n'est stocké dans le dépôt, et aucun certificat existant n'est révoqué.
+La clé API « App Manager » ne permet pas la signature gérée par Apple (« Cloud signing permission error »). Le compte n'a aucun appareil enregistré, donc pas de profil de développement possible. La chaîne utilise donc un **certificat Apple Distribution dédié** :
+1. **Archive** signée localement (identité « - ») : les droits de l'app (Associated Domains) sont embarqués, et aucun profil n'est imposé aux paquets Swift de Capacitor.
+2. **Export** signé manuellement avec le certificat Apple Distribution, importé dans un trousseau temporaire puis supprimé en fin de job.
+3. **Profil** App Store « MBL App Store CI … » : réutilisé, ou créé par l'API App Store Connect (`script/asc-appstore-profile.mjs`).
 
-Si Apple refuse la signature cloud pour une clé « App Manager » (« Cloud signing permission error »), il faut l'une des deux interventions humaines suivantes :
-1. Dans App Store Connect › Utilisateurs et accès › Intégrations, créer une clé **Admin** et remplacer les secrets `APP_STORE_CONNECT_KEY_ID` et `APP_STORE_CONNECT_PRIVATE_KEY`.
-2. Ou fournir un certificat Apple Distribution `.p12` et son mot de passe dans deux nouveaux secrets ; le workflow l'importera dans un trousseau temporaire.
+| Secret supplémentaire | Contenu |
+|---|---|
+| `IOS_DIST_P12_BASE64` | certificat Apple Distribution et sa clé privée (.p12, base64) |
+| `IOS_DIST_P12_PASSWORD` | mot de passe du .p12 |
+
+### Certificat
+- Créé le 18/12/2026, valable jusqu'au **18/12/2027**.
+- La clé privée a été générée sur le serveur de l'exploitant (hors dépôt, droits 600) ; seule la demande de certificat (CSR) a été transmise à Apple, par l'entrée `csr` du workflow (job « Création du certificat », usage unique).
+- Le workflow ne révoque jamais rien. Il refuse aussi d'en créer un nouveau s'il en existe déjà deux.
+
+**Renouvellement**, avant l'échéance :
+1. Générer une nouvelle clé et une CSR sur le serveur.
+2. Lancer le workflow avec l'entrée `csr` (CSR en base64).
+3. Assembler le .p12 avec le certificat rendu en artefact.
+4. Remplacer les deux secrets.
 
 ## Lancer un envoi TestFlight
 1. Actions › **iOS — TestFlight** › Run workflow, sur la branche voulue.
@@ -46,8 +61,7 @@ Si Apple refuse la signature cloud pour une clé « App Manager » (« Cloud sig
 L'application revendique `applinks:app.maisonbeauxlieux.com` : c'est le seul domaine utilisé, et `app.maisonbeaulieux.com` n'existe pas.
 
 Le serveur publie `/.well-known/apple-app-site-association` seulement si `COWORKING_IOS_APP_ID` est défini (`server/coworking/host.ts`) :
-- valeur attendue : `M3XYQ25XL6.com.maisonbeauxlieux.coworking` ;
-- à ajouter dans l'environnement de production, puis recréer le conteneur de l'application, **sur accord de la direction** ;
-- réponse attendue : 200 en HTTPS, sans redirection, `Content-Type: application/json`.
+- valeur : `M3XYQ25XL6.com.maisonbeauxlieux.coworking`, ajoutée en production le 18/12/2026 avec l'accord de la direction ;
+- réponse vérifiée : 200 en HTTPS, sans redirection, `Content-Type: application/json`, également servi par le CDN d'Apple (`app-site-association.cdn-apple.com`).
 
-Tant que ce fichier n'est pas publié, le retour après paiement passe par le bouton « Revenir dans l'application » (schéma `maisonbeauxlieux://`).
+Le bouton « Revenir dans l'application » (schéma `maisonbeauxlieux://`) reste disponible en secours.

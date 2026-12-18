@@ -23,4 +23,4 @@ Pas de soumission à App Review à ce stade : cette page prépare la future soum
 | 5.1.1(i) | Politique de confidentialité | Faible | Lien dans l'app et sur la fiche |
 | 2.3.8 | Nom incohérent | Moyen | Nom « Maison Beaux Lieux » partout dans iOS ; libellé Android et quelques contenus éditables du site encore en « Beauxlieux » |
 | 1.5 / DSA | Coordonnées du développeur et statut professionnel | **Bloquant pour l'UE** | Informations juridiques à fournir (voir [dsa.md](dsa.md)) |
-| 2.1 | Liens universels (retour de paiement) non fonctionnels | Moyen | Le fichier `apple-app-site-association` doit être publié en production (voir docs/ios/github-actions.md § Liens universels) ; le schéma `maisonbeauxlieux://` sert de secours |
+| 2.1 | Liens universels (retour de paiement) | Faible | `apple-app-site-association` publié en production le 18/12/2026 ; schéma `maisonbeauxlieux://` en secours. À confirmer sur iPhone (recette TestFlight) |
