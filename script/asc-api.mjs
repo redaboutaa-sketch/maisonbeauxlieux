@@ -10,9 +10,11 @@ function token() {
   const head = `${b64({ alg: "ES256", kid: env("ASC_KEY_ID"), typ: "JWT" })}.${b64({ iss: env("ASC_ISSUER_ID"), iat: now, exp: now + 900, aud: "appstoreconnect-v1" })}`;
   return `${head}.${sign("sha256", Buffer.from(head), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
 }
-export async function get(path) {
-  const r = await fetch(`https://api.appstoreconnect.apple.com${path}`, { headers: { Authorization: `Bearer ${token()}` } });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`App Store Connect ${r.status} sur ${path.split("?")[0]} : ${(body.errors ?? []).map(e => e.detail ?? e.title).join(" ; ")}`);
-  return body;
+export async function request(method, path, body) {
+  const r = await fetch(`https://api.appstoreconnect.apple.com${path}`, { method,
+    headers: { Authorization: `Bearer ${token()}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`App Store Connect ${r.status} sur ${method} ${path.split("?")[0]} : ${(json.errors ?? []).map(e => e.detail ?? e.title).join(" ; ")}`);
+  return json;
 }
+export const get = (path) => request("GET", path);

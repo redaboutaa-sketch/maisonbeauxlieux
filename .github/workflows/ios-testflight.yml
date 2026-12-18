@@ -29,6 +29,10 @@ on:
         description: "Build réservée aux testeurs internes TestFlight (ne pourra pas être soumise à App Review)."
         type: boolean
         default: true
+      csr:
+        description: "Usage unique : demande de certificat (CSR PEM en base64) pour créer le certificat Apple Distribution. Vide : compilation normale."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -92,7 +96,7 @@ jobs:
 
   testflight:
     name: Archive signée et TestFlight
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.csr == ''
     needs: validate
     runs-on: xcode-27
     timeout-minutes: 75
@@ -144,6 +148,26 @@ jobs:
       - name: Diagnostic de signature (lecture seule)
         continue-on-error: true
         run: node script/asc-signing-diagnostic.mjs
+      - name: Certificat Apple Distribution (trousseau temporaire) et profil App Store
+        env:
+          P12_B64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+        run: |
+          [ -n "$P12_B64" ] && [ -n "$P12_PASSWORD" ] || { echo "::error::Secrets IOS_DIST_P12_BASE64 / IOS_DIST_P12_PASSWORD absents (docs/ios/github-actions.md § Certificat)"; exit 1; }
+          umask 077
+          P12="$RUNNER_TEMP/asc/dist.p12"; KC="$RUNNER_TEMP/asc/signing.keychain-db"; KCPW=$(openssl rand -hex 24)
+          printf '%s' "$P12_B64" | base64 --decode > "$P12"
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          security import "$P12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security -f pkcs12 >/dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          echo "SIGNING_KEYCHAIN=$KC" >> "$GITHUB_ENV"
+          security find-identity -v -p codesigning "$KC" | grep -q "Apple Distribution" || { echo "::error::Identité Apple Distribution absente du .p12"; exit 1; }
+          SERIAL=$(security find-certificate -c "Apple Distribution" -p "$KC" | openssl x509 -noout -serial | cut -d= -f2)
+          echo "- Certificat : Apple Distribution (série $SERIAL), échéance $(security find-certificate -c "Apple Distribution" -p "$KC" | openssl x509 -noout -enddate | cut -d= -f2)" >> "$GITHUB_STEP_SUMMARY"
+          CERT_SERIAL="$SERIAL" node script/asc-appstore-profile.mjs
       - name: Numéro de build
         env:
           INPUT_BUILD: ${{ inputs.build_number }}
@@ -157,15 +181,13 @@ jobs:
             echo "- Bundle ID \`$BUNDLE_ID\` · Team ID \`M3XYQ25XL6\`"
           } >> "$GITHUB_STEP_SUMMARY"
       # Archive signée localement (« - ») avec les droits de l'app : aucun profil de développement (qui exigerait un appareil
-      # enregistré). La signature Distribution est faite à l'export, automatiquement, par la clé API.
+      # enregistré) et aucun profil imposé aux paquets Swift. La signature Distribution est faite à l'export (profil App Store).
       - name: Archive (signature locale, droits embarqués)
         run: |
           set -o pipefail
           xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release \
             -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= CODE_SIGNING_REQUIRED=NO AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM=M3XYQ25XL6 \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$MARKETING_VERSION" \
             archive 2>&1 | tee "$RUNNER_TEMP/archive.log" | xcbeautify --quiet
@@ -188,7 +210,9 @@ jobs:
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>$DEST</string>
             <key>teamID</key><string>M3XYQ25XL6</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>$BUNDLE_ID</key><string>$PROFILE_NAME</string></dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
             <key>testFlightInternalTestingOnly</key>$INTERNAL
@@ -196,7 +220,6 @@ jobs:
           EOF
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | tee "$RUNNER_TEMP/export.log" | xcbeautify --quiet
           if [ "$DEST" = upload ]; then echo "- Envoi App Store Connect : **effectué** (TestFlight$([ "$INTERNAL_ONLY" = true ] && echo ", interne uniquement"))" >> "$GITHUB_STEP_SUMMARY"
@@ -211,9 +234,11 @@ jobs:
       - name: Traitement par Apple (lecture seule)
         if: inputs.upload
         run: node script/asc-testflight-status.mjs
-      - name: Suppression de la clé temporaire
+      - name: Suppression de la clé, du trousseau et des profils temporaires
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+        run: |
+          [ -n "${SIGNING_KEYCHAIN:-}" ] && security delete-keychain "$SIGNING_KEYCHAIN" || true
+          rm -rf "$RUNNER_TEMP/asc" "$HOME/Library/MobileDevice/Provisioning Profiles"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -223,3 +248,38 @@ jobs:
             ${{ runner.temp }}/App.xcarchive/dSYMs
           retention-days: 30
           if-no-files-found: ignore
+
+  # Usage unique (entrée « csr ») : création du certificat Apple Distribution à partir d'une CSR dont la clé privée reste chez
+  # l'exploitant. Le certificat public est rendu en artefact pour assembler le .p12 hors de GitHub. Rien n'est révoqué.
+  certificate:
+    name: Création du certificat Apple Distribution
+    if: github.event_name == 'workflow_dispatch' && inputs.csr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: testflight
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Création (clé API, fichier temporaire)
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          CSR_B64: ${{ inputs.csr }}
+        run: |
+          umask 077
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          if printf '%s' "$ASC_PRIVATE_KEY" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_PRIVATE_KEY" > "$ASC_KEY_PATH"
+          else printf '%s' "$ASC_PRIVATE_KEY" | base64 --decode > "$ASC_KEY_PATH"; fi
+          node script/asc-create-distribution-certificate.mjs
+          rm -f "$ASC_KEY_PATH"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: certificat-distribution-public
+          path: ${{ runner.temp }}/distribution.cer.b64
+          retention-days: 1
