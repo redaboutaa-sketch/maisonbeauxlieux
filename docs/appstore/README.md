@@ -18,6 +18,14 @@ Dossier de préparation de la fiche App Store Connect. Rien ici n'est publié au
 | [confidentialite.md](confidentialite.md) | Checklist de confidentialité et inventaire des données personnelles |
 | [classification-age.md](classification-age.md) | Questionnaire de classification par âge |
 | [dsa.md](dsa.md) | Statut de professionnel (Digital Services Act, distribution dans l'UE) |
-| [captures-iphone-6.9/](captures-iphone-6.9/) | Captures de l'application réelle (1320 × 2868, iPhone 6,9 pouces) |
+| [captures-iphone-6.3/](captures-iphone-6.3/) | **Captures à importer** (1206 × 2622, iPhone 6,3 pouces) : accueil, nos espaces, calendrier, réservation, paiement, espace personnel. `presentees/` (légende de la marque, recommandé) ou `brutes/` (plein cadre) |
+| [captures-iphone-6.9/](captures-iphone-6.9/) | Premières captures publiques (1320 × 2868), remplacées par le jeu 6,3 pouces |
 
 Chaîne de compilation et d'envoi TestFlight : [docs/ios/github-actions.md](../ios/github-actions.md).
+
+## Captures
+- Produites par `script/appstore-captures/capture.mjs` puis `compose.mjs`, à partir du bundle iOS réel (`npm run coworking:build` avec `VITE_API_ORIGIN`), rendu à 402 × 874 points × 3.
+- Catalogue, photos, tarifs et disponibilités : lus en production en lecture seule (requêtes GET publiques). Toute requête d'écriture est bloquée.
+- Écrans connectés : compte et réservation **fictifs** simulés dans le navigateur (« Camille Exemple », `example.com`, référence MB-EX0001). Aucun compte, aucune demande ni aucun paiement créé.
+- Barre d'état iOS et zones de sécurité de l'iPhone reproduites ; l'écran de l'application n'est ni recadré ni déformé dans la version présentée.
+- iPad : non concerné (`TARGETED_DEVICE_FAMILY = 1`, iPhone uniquement).
