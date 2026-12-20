@@ -1,9 +1,9 @@
 import { Link, useLocation } from "wouter";
 import { CalendarDays, Flower2, Users } from "lucide-react";
+import { LOGO, LOGO_ALT, LOGO_SIZE } from "../ui";
 
 // Photo embarquée dans l’application (disponible hors ligne et dans les applications natives).
 const WELCOME_PHOTO = "/coworking-assets/accueil-reception.jpg";
-const WELCOME_LOGO = "/coworking-assets/logo-accueil.webp";
 export const WELCOME_KEY = "mbl-welcome-seen";
 export function Welcome() {
   const [, navigate] = useLocation();
@@ -11,7 +11,7 @@ export function Welcome() {
   return <main className="welcome" id="contenu">
     <div className="photo">
       <img src={WELCOME_PHOTO} alt="Accueil de la Maison Beaux Lieux : comptoir lumineux et salon d’attente" />
-      <div className="logo-wrap"><img src={WELCOME_LOGO} alt="Maison Beaux Lieux" width={400} height={318} /></div>
+      <div className="logo-wrap"><img className="brand-logo" src={LOGO} alt={LOGO_ALT} {...LOGO_SIZE} /></div>
     </div>
     <div className="content">
       <h1 className="tagline">Réservez votre espace beauté, quand vous en avez besoin.</h1>
