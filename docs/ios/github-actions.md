@@ -66,7 +66,7 @@ Actions › **iOS — TestFlight** › Run workflow : renseigner **app_store_ver
 - renseigne « Nouveautés » (fr-FR) depuis la section « Notes de version » de `docs/appstore/fiche-fr.md` ;
 - contrôle la fiche (description, mots-clés, assistance, captures, copyright).
 
-Aucune compilation et **aucune soumission App Review** : « Ajouter pour vérification » reste un geste manuel.
+Aucune compilation. Soumission App Review seulement si **submit_review** est coché (accord explicite de la direction) : `script/asc-submit-review.mjs` vérifie l'état, la build, la publication manuelle et la présence des informations de revue, puis soumet. La mise en ligne reste manuelle après validation d'Apple.
 
 ## Liens universels
 L'application revendique `applinks:app.maisonbeauxlieux.com` : c'est le seul domaine utilisé, et `app.maisonbeaulieux.com` n'existe pas.

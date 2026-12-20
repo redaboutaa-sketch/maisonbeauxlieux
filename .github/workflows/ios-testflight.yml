@@ -36,6 +36,10 @@ on:
         description: "Préparer cette version App Store (ex. 1.0.1) avec la build « build_number » : création en publication manuelle, build associée, nouveautés. Aucune compilation, aucune soumission App Review."
         type: string
         default: ""
+      submit_review:
+        description: "Avec app_store_version : soumettre cette version à App Review (accord explicite de la direction requis). Mise en ligne toujours manuelle."
+        type: boolean
+        default: false
       csr:
         description: "Usage unique : demande de certificat (CSR PEM en base64) pour créer le certificat Apple Distribution. Vide : compilation normale."
         type: string
@@ -286,6 +290,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           VERSION: ${{ inputs.app_store_version }}
           BUILD_NUMBER: ${{ inputs.build_number }}
+          SUBMIT_REVIEW: ${{ inputs.submit_review }}
         run: |
           umask 077
           export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
@@ -293,6 +298,7 @@ jobs:
           if printf '%s' "$ASC_PRIVATE_KEY" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_PRIVATE_KEY" > "$ASC_KEY_PATH"
           else printf '%s' "$ASC_PRIVATE_KEY" | base64 --decode > "$ASC_KEY_PATH"; fi
           node script/asc-prepare-version.mjs
+          if [ "$SUBMIT_REVIEW" = "true" ]; then node script/asc-submit-review.mjs; fi
 
   # Usage unique (entrée « csr ») : création du certificat Apple Distribution à partir d'une CSR dont la clé privée reste chez
   # l'exploitant. Le certificat public est rendu en artefact pour assembler le .p12 hors de GitHub. Rien n'est révoqué.
