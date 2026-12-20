@@ -5,12 +5,16 @@ import { ApiError, asset, type Space } from "./api";
 import { euro, formulaNames, unitNames, useFavorites, useMe, useOnline } from "./lib";
 import { optimizedImageSource } from "@shared/images";
 
-/** Logo intégré au bundle (web et natif) : toujours local, jamais chargé depuis le serveur. */
-export const LOGO = "/coworking-assets/logo-maison-beauxlieux.png";
+/** Logo officiel (docs/MBLlogo.jpg recadré sur ses marges blanches, sans retouche), intégré au bundle (web et natif) :
+ *  toujours local, jamais chargé depuis le serveur. Ressource unique pour tous les emplacements ; le nom du fichier
+ *  change à chaque nouveau logo, car /coworking-assets/ est servi en cache immuable. */
+export const LOGO = "/coworking-assets/logo-officiel-maison-beaux-lieux.jpg";
+export const LOGO_SIZE = { width: 982, height: 792 } as const;
+export const LOGO_ALT = "Maison Beauxlieux";
 export const icon = { size: 22, strokeWidth: 1.5 } as const;
 
 export function Logo({ height = 64 }: { height?: number }) {
-  return <img src={LOGO} alt="Maison Beaux Lieux" style={{ height, width: "auto" }} />;
+  return <img className="brand-logo" src={LOGO} alt={LOGO_ALT} {...LOGO_SIZE} style={{ height, width: "auto" }} />;
 }
 export const photo = (space: Pick<Space, "image">) => asset(optimizedImageSource(space.image));
 
