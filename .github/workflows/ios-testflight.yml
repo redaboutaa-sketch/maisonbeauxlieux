@@ -32,6 +32,10 @@ on:
         type: choice
         options: [testflight-interne, app-store]
         default: testflight-interne
+      app_store_version:
+        description: "Préparer cette version App Store (ex. 1.0.1) avec la build « build_number » : création en publication manuelle, build associée, nouveautés. Aucune compilation, aucune soumission App Review."
+        type: string
+        default: ""
       csr:
         description: "Usage unique : demande de certificat (CSR PEM en base64) pour créer le certificat Apple Distribution. Vide : compilation normale."
         type: string
@@ -51,6 +55,7 @@ env:
 jobs:
   validate:
     name: Validation (sans signature)
+    if: github.event_name != 'workflow_dispatch' || inputs.app_store_version == ''
     runs-on: xcode-27
     timeout-minutes: 40
     concurrency:
@@ -99,7 +104,7 @@ jobs:
 
   testflight:
     name: Archive signée et TestFlight
-    if: github.event_name == 'workflow_dispatch' && inputs.csr == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.csr == '' && inputs.app_store_version == ''
     needs: validate
     runs-on: xcode-27
     timeout-minutes: 75
@@ -258,6 +263,36 @@ jobs:
             ${{ runner.temp }}/App.xcarchive/dSYMs
           retention-days: 30
           if-no-files-found: ignore
+
+  # Préparation d'une version App Store (entrée « app_store_version ») : API App Store Connect seulement, aucune soumission.
+  appstore-version:
+    name: Préparation de la version App Store
+    if: github.event_name == 'workflow_dispatch' && inputs.app_store_version != '' && inputs.csr == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: testflight
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Version, build et nouveautés (clé API, fichier temporaire)
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          VERSION: ${{ inputs.app_store_version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          umask 077
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          if printf '%s' "$ASC_PRIVATE_KEY" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_PRIVATE_KEY" > "$ASC_KEY_PATH"
+          else printf '%s' "$ASC_PRIVATE_KEY" | base64 --decode > "$ASC_KEY_PATH"; fi
+          node script/asc-prepare-version.mjs
 
   # Usage unique (entrée « csr ») : création du certificat Apple Distribution à partir d'une CSR dont la clé privée reste chez
   # l'exploitant. Le certificat public est rendu en artefact pour assembler le .p12 hors de GitHub. Rien n'est révoqué.

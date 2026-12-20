@@ -59,6 +59,15 @@ La clé API « App Manager » ne permet pas la signature gérée par Apple (« C
 3. Numéro de build : laisser vide pour « numéro d'exécution + 100 », ou saisir un nombre supérieur aux builds déjà envoyées.
 4. Le résumé de l'exécution indique la version, la build, la signature, l'envoi et l'état du traitement Apple (`VALID` attendu).
 
+## Préparer une version App Store
+Actions › **iOS — TestFlight** › Run workflow : renseigner **app_store_version** (ex. `1.0.1`) et **build_number** (build déjà envoyée, VALID et APP_STORE_ELIGIBLE). Le job « Préparation de la version App Store » (`script/asc-prepare-version.mjs`) :
+- crée la version si elle n'existe pas, en publication **manuelle** ;
+- y associe la build ;
+- renseigne « Nouveautés » (fr-FR) depuis la section « Notes de version » de `docs/appstore/fiche-fr.md` ;
+- contrôle la fiche (description, mots-clés, assistance, captures, copyright).
+
+Aucune compilation et **aucune soumission App Review** : « Ajouter pour vérification » reste un geste manuel.
+
 ## Liens universels
 L'application revendique `applinks:app.maisonbeauxlieux.com` : c'est le seul domaine utilisé, et `app.maisonbeaulieux.com` n'existe pas.
 

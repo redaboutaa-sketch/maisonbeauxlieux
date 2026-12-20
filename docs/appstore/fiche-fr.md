@@ -32,6 +32,9 @@ Les textes décrivent uniquement des fonctions présentes dans l'application en 
 ## Notes de version 1.0
 > Première version : réservation d'espaces, paiement en ligne des réservations confirmées, packs d'heures, suivi des réservations et messagerie avec l'équipe.
 
+## Notes de version 1.0.1
+> Le logo officiel de la Maison Beaux Lieux s'affiche désormais dans toute l'application : écran de bienvenue, accueil et en-tête.
+
 ## Conditions générales
 Aucune page de conditions générales ni de mentions légales n'est en ligne (`/cgv`, `/mentions-legales` : 404). Apple applique alors son contrat de licence standard (EULA), ce qui suffit pour la fiche. Les CGV de vente des prestations restent à fournir par la direction et ne sont pas inventées ici.
 
