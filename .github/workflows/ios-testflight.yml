@@ -36,6 +36,10 @@ on:
         description: "Préparer cette version App Store (ex. 1.0.1) avec la build « build_number » : création en publication manuelle, build associée, nouveautés. Aucune compilation, aucune soumission App Review."
         type: string
         default: ""
+      status_only:
+        description: "Avec app_store_version : lire seulement l'état de la version (examen Apple), sans rien modifier."
+        type: boolean
+        default: false
       submit_review:
         description: "Avec app_store_version : soumettre cette version à App Review (accord explicite de la direction requis). Mise en ligne toujours manuelle."
         type: boolean
@@ -291,12 +295,14 @@ jobs:
           VERSION: ${{ inputs.app_store_version }}
           BUILD_NUMBER: ${{ inputs.build_number }}
           SUBMIT_REVIEW: ${{ inputs.submit_review }}
+          STATUS_ONLY: ${{ inputs.status_only }}
         run: |
           umask 077
           export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
           trap 'rm -f "$ASC_KEY_PATH"' EXIT
           if printf '%s' "$ASC_PRIVATE_KEY" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_PRIVATE_KEY" > "$ASC_KEY_PATH"
           else printf '%s' "$ASC_PRIVATE_KEY" | base64 --decode > "$ASC_KEY_PATH"; fi
+          if [ "$STATUS_ONLY" = "true" ]; then node script/asc-version-status.mjs; exit 0; fi
           node script/asc-prepare-version.mjs
           if [ "$SUBMIT_REVIEW" = "true" ]; then node script/asc-submit-review.mjs; fi
 
