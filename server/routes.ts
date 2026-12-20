@@ -17,6 +17,8 @@ import { registerAgendaRoutes } from "./agenda/routes";
 import { registerCoworkingRoutes } from "./coworking/routes";
 import { registerPaymentRoutes, startPaymentReconciler } from "./payment/routes";
 import { registerSpacePhotoRoutes } from "./space-photos";
+import { registerSiteImageRoutes } from "./site-images";
+import { isHomeImageKey } from "@shared/home-images";
 import { isAppHost, nativeOrigins } from "./coworking/host";
 import { registerPlanningRoutes } from "./planning/routes";
 import { cancelForfaitSlot, recordDebit } from "./planning/credit";
@@ -373,6 +375,7 @@ export async function registerRoutes(
   registerPaymentRoutes(app);
   if (process.env.NODE_ENV !== "test") startPaymentReconciler();
   registerSpacePhotoRoutes(app);
+  registerSiteImageRoutes(app);
   // Grille publique commune (site et application) : prix TTC, durées des formules, horaires, version servie.
   app.get("/api/tarifs", async (_req, res) => {
     try {
@@ -881,6 +884,8 @@ export async function registerRoutes(
     try {
       const { key, imageData, label } = req.body;
       if (!key || !imageData) return res.status(400).json({ message: "key et imageData requis" });
+      // Photos de l'accueil : route dédiée (fichier vérifié, référence propre à l'emplacement), jamais de base64 en contenu.
+      if (isHomeImageKey(String(key))) return res.status(400).json({ message: "Cette image se change dans Images › Page d’accueil." });
       if (imageData.length > 7_500_000) return res.status(413).json({ message: "Image trop volumineuse (max 5 Mo)" });
       const result = await storage.upsertSiteContent("images", key, imageData, label ?? key);
       res.json(result);
@@ -893,6 +898,7 @@ export async function registerRoutes(
   app.delete("/api/admin/upload-image/:key", requireAdmin, async (req, res) => {
     try {
       const { key } = req.params;
+      if (isHomeImageKey(key)) return res.status(400).json({ message: "Cette image se restaure dans Images › Page d’accueil." });
       await storage.upsertSiteContent("images", key, "", key);
       res.json({ ok: true });
     } catch (err: any) {

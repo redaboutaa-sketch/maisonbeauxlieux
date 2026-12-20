@@ -7,6 +7,7 @@ import { enrollmentHref, rentalHref, shortSpaceName } from "@shared/agenda";
 import { questionHref } from "@shared/support";
 import { priceLabels, type PublicTarifs } from "@shared/tarif";
 import type { Space } from "@shared/schema";
+import { HOME_IMAGE_ALT_SECTION, homeDefaultPhotos, isSiteMedia, type HomeImageKey } from "@shared/home-images";
 import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { useSiteContent } from "@/lib/site-content";
@@ -42,21 +43,25 @@ export default function Home() {
   const { c } = useSiteContent();
   const spaces = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
   const tarifs = useQuery<PublicTarifs>({ queryKey: ["/api/tarifs"] });
-  const rooms = [...(spaces.data ?? [])].filter(s => s.isActive).sort((a, b) => Number(a.hourlyPrice ?? 0) - Number(b.hourlyPrice ?? 0) || a.surface - b.surface);
+  // Photos : image propre à chaque emplacement si l'administration en a envoyé une (Images › Page d'accueil),
+  // sinon repli sur la photo réelle d'un espace (homeDefaultPhotos, logique inchangée depuis la refonte).
+  const defaults = homeDefaultPhotos(spaces.data ?? []);
+  const { rooms, "hero-main": largest } = defaults;
+  const custom = (key: HomeImageKey) => { const url = c("images", key); return isSiteMedia(url) ? url : null; };
+  const customAlt = (key: HomeImageKey) => c(HOME_IMAGE_ALT_SECTION, key).trim();
   const photo = (s?: Space) => s?.imageUrl || null;
-  // Photo du hero : le plus grand espace (photo réelle de la médiathèque).
-  const largest = [...rooms].sort((a, b) => b.surface - a.surface)[0];
-  const cabin = rooms.find(s => s.id !== largest?.id && photo(s)) ?? largest;
-  // Carte « me former » : un espace dont les usages déclarés mentionnent la formation, sinon un autre espace que celui du hero.
-  const trainingRoom = rooms.find(s => s.id !== largest?.id && s.id !== cabin?.id && photo(s) && s.usageTypes.some(u => /formation/i.test(u)))
-    ?? rooms.find(s => s.id !== largest?.id && s.id !== cabin?.id && photo(s)) ?? largest;
+  const slotImage = (key: HomeImageKey) => custom(key) ?? photo(defaults[key]);
+  const heroCustom = custom("hero-main");
+  const heroImage = slotImage("hero-main");
+  const heroAlt = heroCustom ? customAlt("hero-main") || "Maison Beaux Lieux à Vendeville"
+    : customAlt("hero-main") || largest?.imageAlt || (largest ? `Photo de l’${shortSpaceName(largest.name)} à Maison Beaux Lieux, Vendeville` : "");
   const from = startingPrice(tarifs.data);
   const packFrom = (tarifs.data?.spaces ?? []).flatMap(s => s.packs).sort((a, b) => Number(a.price) - Number(b.price))[0];
   const packHours = Array.from(new Set((tarifs.data?.spaces ?? []).flatMap(s => s.packs.map(p => p.hours)))).sort((a, b) => a - b);
 
   const pathways = [
     {
-      key: "formation", title: "Je souhaite me former", Icon: GraduationCap, image: photo(trainingRoom),
+      key: "formation", title: "Je souhaite me former", Icon: GraduationCap, image: slotImage("home-path-training"), alt: customAlt("home-path-training"),
       text: "Des formations esthétiques professionnelles en petits groupes, à Vendeville.",
       links: [
         { label: "Découvrir les formations", href: "/formations" },
@@ -66,7 +71,7 @@ export default function Home() {
       ],
     },
     {
-      key: "espace", title: "Je souhaite louer un espace", Icon: DoorOpen, image: photo(cabin),
+      key: "espace", title: "Je souhaite louer un espace", Icon: DoorOpen, image: slotImage("home-path-space"), alt: customAlt("home-path-space"),
       text: "Des espaces professionnels équipés pour accueillir votre propre clientèle.",
       links: [
         { label: `Découvrir les ${rooms.length || "six"} espaces professionnels`, href: "/espaces" },
@@ -109,20 +114,20 @@ export default function Home() {
         </div>
         <div className="relative min-w-0">
           <div className="aspect-[4/3] overflow-hidden rounded-3xl bg-mbl-sand shadow-lg shadow-stone-900/10 lg:aspect-[5/4]">
-            {photo(largest) && <OptimizedImage src={photo(largest)!} alt={largest.imageAlt || `Photo de l’${shortSpaceName(largest.name)} à Maison Beaux Lieux, Vendeville`}
-              className="h-full w-full object-cover" fetchPriority="high" sizes="(min-width: 1024px) 600px, 100vw" />}
+            {heroImage && <OptimizedImage src={heroImage} alt={heroAlt}
+              className="h-full w-full object-cover" fetchPriority="high" sizes="(min-width: 1024px) 600px, 100vw" data-testid="img-home-hero" />}
           </div>
-          {largest && <p className="mt-2 text-right text-xs text-mbl-muted">{shortSpaceName(largest.name)} · {largest.surface} m²</p>}
+          {!heroCustom && largest && <p className="mt-2 text-right text-xs text-mbl-muted">{shortSpaceName(largest.name)} · {largest.surface} m²</p>}
         </div>
       </section>
 
       {/* ——— Deux parcours de même importance ——— */}
       <section className="mx-auto max-w-7xl px-5 pb-14 sm:px-8" aria-label="Choisir votre parcours">
         <div className="grid gap-6 md:grid-cols-2">
-          {pathways.map(({ key, title, text, Icon, image, links }) => (
+          {pathways.map(({ key, title, text, Icon, image, alt, links }) => (
             <article key={key} className={`${card} flex min-w-0 flex-col overflow-hidden`} data-testid={`home-path-${key}`}>
               <div className="aspect-[2.2/1] overflow-hidden bg-mbl-sand">
-                {image && <OptimizedImage src={image} alt="" loading="lazy" className="h-full w-full object-cover" sizes="(min-width: 768px) 50vw, 100vw" />}
+                {image && <OptimizedImage src={image} alt={alt} loading="lazy" className="h-full w-full object-cover" sizes="(min-width: 768px) 50vw, 100vw" data-testid={`img-home-path-${key}`} />}
               </div>
               <div className="flex flex-1 flex-col p-6 sm:p-7">
                 <h2 className="flex items-center gap-3 font-serif text-2xl text-mbl-ink sm:text-[1.7rem]">
