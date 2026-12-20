@@ -10,8 +10,8 @@ import { mediaSpacePhotos, spaces, users } from "@shared/schema";
 import { db } from "./db";
 
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-const types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
-type PhotoType = keyof typeof types;
+export const types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+export type PhotoType = keyof typeof types;
 export const photoPath = (id: string, type: PhotoType) => `/media/espaces/${id}.${types[type]}`;
 
 /** Type réel d'après les premiers octets (l'extension et le type annoncé ne sont jamais crus). */
@@ -22,11 +22,11 @@ export function detectImage(buf: Buffer): PhotoType | null {
   return null;
 }
 
-class PhotoError extends Error { constructor(public status: number, message: string) { super(message); } }
-const alt = z.string().trim().max(300);
-const upload = z.object({ imageData: z.string().min(1).max(Math.ceil(MAX_PHOTO_BYTES * 4 / 3) + 200), alt: alt.optional() }).strict();
+export class PhotoError extends Error { constructor(public status: number, message: string) { super(message); } }
+export const alt = z.string().trim().max(300);
+export const upload = z.object({ imageData: z.string().min(1).max(Math.ceil(MAX_PHOTO_BYTES * 4 / 3) + 200), alt: alt.optional() }).strict();
 
-function decode(dataUrl: string) {
+export function decode(dataUrl: string) {
   const match = /^data:[a-z/+.-]*;base64,([A-Za-z0-9+/=\s]+)$/i.exec(dataUrl);
   if (!match) throw new PhotoError(400, "Fichier illisible. Choisissez une photo JPG, PNG ou WebP.");
   const buf = Buffer.from(match[1], "base64");
@@ -37,7 +37,7 @@ function decode(dataUrl: string) {
   return { buf, type };
 }
 
-async function requireDirection(req: Request) {
+export async function requireDirection(req: Request) {
   if (!req.session.userId) throw new PhotoError(401, "Non autorisé");
   const [user] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, req.session.userId));
   if (!user || user.role !== "admin") throw new PhotoError(403, "Accès interdit");
@@ -48,7 +48,7 @@ const spaceId = (req: Request) => {
   if (!id.success) throw new PhotoError(400, "Espace invalide.");
   return id.data;
 };
-function handle(run: (req: Request) => Promise<unknown>) {
+export function handle(run: (req: Request) => Promise<unknown>) {
   return async (req: Request, res: Response) => {
     res.set("Cache-Control", "private, no-store");
     try { res.json(await run(req)); }

@@ -14,6 +14,7 @@ import { Save, Upload, Trash2, Image, Type, Phone, Building2, GraduationCap, Eur
 import type { Space, Training } from "@shared/schema";
 import { shortSpaceName } from "@shared/agenda";
 import { spaceImage } from "@shared/seo";
+import { HOME_IMAGES, HOME_IMAGE_ALT_SECTION, homeDefaultPhotos, isSiteMedia, type HomeImageKey } from "@shared/home-images";
 
 type ContentItem = { id: number; section: string; key: string; value: string; label: string };
 
@@ -252,6 +253,91 @@ function SpacePhotoEditor({ space }: { space: Space }) {
       </div>
       <p className="text-xs text-muted-foreground">JPG, PNG, WebP — max 5 Mo. Ne modifie que {name}.</p>
       <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFile} data-testid={`space-photo-input-${space.slug}`} />
+    </div>
+  );
+}
+
+/**
+ * Photo d'un emplacement de l'accueil : référence propre à cet emplacement (fichier vérifié et conservé par le serveur).
+ * L'aperçu montre l'image réellement affichée : la photo personnalisée, sinon le repli (photo d'un espace).
+ * La réussite n'est annoncée qu'après la réponse du serveur ; en cas d'échec, l'image actuelle reste en ligne.
+ */
+function HomeImageEditor({ slot, spaces }: { slot: (typeof HOME_IMAGES)[number]; spaces: Space[] }) {
+  const { data = [] } = useContentQuery();
+  const { toast } = useToast();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const value = (section: string) => data.find(d => d.section === section && d.key === slot.key)?.value ?? "";
+  const stored = value("images");
+  const custom = isSiteMedia(stored);
+  const fallback = homeDefaultPhotos(spaces)[slot.key as HomeImageKey];
+  const preview = custom ? stored : fallback?.imageUrl || (fallback ? spaceImage(fallback) : "");
+  const savedAlt = value(HOME_IMAGE_ALT_SECTION);
+  const [alt, setAlt] = useState(savedAlt);
+  useEffect(() => { setAlt(savedAlt); }, [savedAlt, stored]);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["/api/content"] });
+  const fail = (title: string) => (err: any) => toast({ title, description: `${String(err?.message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"(.*)"\}$/, "$1") || "Réessayez."} L’image actuelle est conservée.`, variant: "destructive" });
+  const upload = useMutation({
+    mutationFn: (imageData: string) => apiRequest("POST", `/api/admin/site-images/${slot.key}`, { imageData, alt: alt.trim() }),
+    onSuccess: () => { refresh(); toast({ title: "Image enregistrée ✓", description: `${slot.label} : nouvelle image en ligne. Les autres photos ne changent pas.` }); },
+    onError: fail("Image non enregistrée"),
+  });
+  const reset = useMutation({
+    mutationFn: () => apiRequest("DELETE", `/api/admin/site-images/${slot.key}`),
+    onSuccess: () => { refresh(); toast({ title: "Image par défaut restaurée", description: `${slot.label} affiche de nouveau la photo de l’espace${fallback ? ` (${shortSpaceName(fallback.name)})` : ""}.` }); },
+    onError: fail("Restauration impossible"),
+  });
+  const saveAlt = useMutation({
+    mutationFn: () => apiRequest("PUT", `/api/admin/site-images/${slot.key}/alt`, { alt: alt.trim() }),
+    onSuccess: () => { refresh(); toast({ title: "Texte alternatif enregistré ✓", description: slot.label }); },
+    onError: fail("Texte non enregistré"),
+  });
+  const busy = upload.isPending || reset.isPending || saveAlt.isPending;
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) { toast({ title: "Format non accepté", description: "JPG, PNG ou WebP uniquement.", variant: "destructive" }); return; }
+    if (file.size > 5 * 1024 * 1024) { toast({ title: "Fichier trop volumineux", description: "Maximum 5 Mo.", variant: "destructive" }); return; }
+    const reader = new FileReader();
+    reader.onload = () => upload.mutate(reader.result as string);
+    reader.onerror = () => toast({ title: "Fichier illisible", variant: "destructive" });
+    reader.readAsDataURL(file);
+  }
+  return (
+    <div className="space-y-3 rounded-lg border bg-card p-4" data-testid={`home-image-${slot.key}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold leading-tight">{slot.label}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{slot.where}</p>
+        </div>
+        <Badge variant={custom ? "default" : "secondary"} className="text-xs shrink-0" data-testid={`home-image-state-${slot.key}`}>{custom ? "Personnalisée" : "Par défaut"}</Badge>
+      </div>
+      <div className="relative overflow-hidden rounded border bg-muted" style={{ aspectRatio: slot.aspect }}>
+        {preview && <img src={preview} alt={`Image actuellement affichée : ${slot.label}`} className="h-full w-full object-cover" data-testid={`home-image-preview-${slot.key}`} />}
+        {busy && <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white text-xs font-medium" role="status">{upload.isPending ? "Envoi en cours…" : "Enregistrement…"}</div>}
+      </div>
+      {!custom && fallback && <p className="text-xs text-muted-foreground">Par défaut : photo de l’espace {shortSpaceName(fallback.name)}.</p>}
+      <div className="space-y-1">
+        <label className="text-xs font-medium" htmlFor={`alt-home-${slot.key}`}>Texte alternatif (description de la photo)</label>
+        <div className="flex gap-2">
+          <Input id={`alt-home-${slot.key}`} value={alt} maxLength={300} onChange={e => setAlt(e.target.value)} placeholder="Ex. : salle de formation lumineuse" className="h-8 text-xs" data-testid={`home-image-alt-${slot.key}`} />
+          {alt.trim() !== savedAlt && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={busy} onClick={() => saveAlt.mutate()} data-testid={`home-image-alt-save-${slot.key}`}>Enregistrer</Button>}
+        </div>
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <Button size="sm" variant="outline" className="text-xs h-8" onClick={() => inputRef.current?.click()} disabled={busy} data-testid={`home-image-upload-${slot.key}`}>
+          <Upload className="h-3 w-3 mr-1.5" />
+          Changer l'image
+        </Button>
+        {custom && (
+          <Button size="sm" variant="ghost" className="text-xs h-8 text-destructive hover:text-destructive" onClick={() => reset.mutate()} disabled={busy} data-testid={`home-image-reset-${slot.key}`}>
+            <Trash2 className="h-3 w-3 mr-1.5" />
+            Restaurer défaut
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">JPG, PNG, WebP — max 5 Mo. Ne modifie que cet emplacement.</p>
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFile} data-testid={`home-image-input-${slot.key}`} />
     </div>
   );
 }
@@ -663,10 +749,19 @@ export function AdminContentTab() {
         <div className="mb-4">
           <p className="text-sm text-muted-foreground">Cliquez sur « Changer l'image » pour remplacer une photo. « Restaurer défaut » revient à l'image d'origine.</p>
         </div>
+        <div className="mb-4" id="images-page-accueil">
+          <h3 className="font-semibold">Page d’accueil</h3>
+          <p className="text-sm text-muted-foreground">Les trois photos de l’accueil, chacune indépendante : en changer une ne modifie ni les deux autres, ni les photos des espaces, ni les formations. Sans image personnalisée, l’emplacement affiche la photo d’un espace.</p>
+        </div>
+        {spacesLoading ? <Skeleton className="h-48" /> : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-images">
+            {HOME_IMAGES.map(slot => <HomeImageEditor key={slot.key} slot={slot} spaces={spaces ?? []} />)}
+          </div>
+        )}
+        <div className="mt-8 mb-4">
+          <h3 className="font-semibold">Autres visuels</h3>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <ImageUploader imageKey="hero-main"        label="Hero principal (accueil)"    staticPath="/images/hero-main.png" />
-          <ImageUploader imageKey="home-path-training" label="Carte Formation (accueil)" staticPath="/images/hero-formations.webp" />
-          <ImageUploader imageKey="home-path-space"    label="Carte Location d’espace (accueil)" staticPath="/images/section-cabin.webp" />
           <ImageUploader imageKey="hero-spaces"       label="Hero — Nos Espaces"          staticPath="/images/hero-spaces.png" />
           <ImageUploader imageKey="hero-formations"   label="Hero — Formations"           staticPath="/images/hero-formations.png" />
           <ImageUploader imageKey="section-cabin"     label="Section cabine (accueil)"    staticPath="/images/section-cabin.png" />
