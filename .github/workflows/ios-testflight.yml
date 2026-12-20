@@ -42,7 +42,7 @@ permissions:
 
 env:
   BUNDLE_ID: com.maisonbeauxlieux.coworking
-  MARKETING_VERSION: "1.0"
+  MARKETING_VERSION: "1.0.1"
   XCODE_VERSION: "27.2"
   XCODE_PROJECT: apps/coworking/ios/App/App.xcodeproj
   XCODE_SCHEME: App

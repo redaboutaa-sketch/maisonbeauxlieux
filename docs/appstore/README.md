@@ -5,7 +5,7 @@ Dossier de préparation de la fiche App Store Connect. Rien ici n'est publié au
 | Élément | Valeur |
 |---|---|
 | App | Maison Beaux Lieux · Bundle ID `com.maisonbeauxlieux.coworking` · Team ID `M3XYQ25XL6` (BEAVER DATA GROUP) |
-| Version | 1.0 (build : numéro d'exécution du workflow + 100) |
+| Version | 1.0.1 (1.0 approuvée ; build : numéro d'exécution du workflow + 100) |
 | Appareils | iPhone uniquement, iOS 16 minimum |
 | Prix | Gratuit, sans achat intégré |
 | Distribution proposée | **France uniquement** pour la première version, **à confirmer par le titulaire du compte** |
