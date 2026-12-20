@@ -59,4 +59,4 @@ for (const l of locs) {
 }
 const { data: vv } = await get(`/v1/appStoreVersions/${v.id}?fields[appStoreVersions]=copyright,releaseType,appStoreState`);
 summary(`- Copyright : ${vv.attributes.copyright || "**à renseigner**"} · état : ${vv.attributes.appStoreState}`);
-summary("- **Aucune soumission à App Review** : la soumission reste manuelle (App Store Connect › Distribution › 1.0.1 › Ajouter pour vérification).");
+if (process.env.SUBMIT_REVIEW !== "true") summary(`- **Aucune soumission à App Review** : soumission manuelle (App Store Connect › Distribution › ${version} › Ajouter pour vérification) ou entrée submit_review.`);
