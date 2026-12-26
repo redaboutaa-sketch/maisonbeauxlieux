@@ -5,7 +5,7 @@ import path from "node:path";
 import { PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, pageSeo } from "../shared/seo";
 import { landingPages, landingSpaces } from "../shared/landing-pages";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
-import type { PublicSeo } from "../shared/visibility";
+import { trainingSearchNames, type PublicSeo } from "../shared/visibility";
 import { ONLINE_PAYMENTS_ENABLED } from "../shared/payment-policy";
 import type { SiteContent, Space, Training } from "../shared/schema";
 
@@ -133,7 +133,10 @@ if (trainings.length) {
   const changed = { ...trainings[0], price: "8765.43", priceOptions: [], title: "Vérification formation non persistée" };
   const output = renderer.renderPage(`/formations/${changed.slug}`, [...baseQueries, { queryKey: ["/api/trainings", changed.slug], data: changed }, { queryKey: ["/api/trainings", changed.slug, "sessions"], data: [] }]);
   check(decode(output.html).includes(Number(changed.price).toLocaleString("fr-FR")), "Production SSR : prix de formation mis à jour");
-  check(pageSeo(`/formations/${changed.slug}`, { content, training: changed }).title.includes(changed.title), "Métadonnées formation synchronisées");
+  // Sans nom de recherche choisi, le titre suit le catalogue ; avec un nom de recherche, celui-ci fait foi (modifiable dans l'administration).
+  check(pageSeo("/formations/essai-non-publie", { content, training: { ...changed, slug: "essai-non-publie" } }).title.includes(changed.title), "Métadonnées formation synchronisées");
+  const named = trainings.find(t => trainingSearchNames[t.slug]);
+  if (named) check(pageSeo(`/formations/${named.slug}`, { content, training: named }).title.toLowerCase().includes(trainingSearchNames[named.slug].split(/[ :]/)[0].toLowerCase()), "Métadonnées formation : nom de recherche utilisé");
   const variants = { ...changed, priceOptions: [{ label: "Forfait 1", price: "690.00" }, { label: "Forfait 2", price: "850.00" }] };
   const variantOutput = renderer.renderPage(`/formations/${changed.slug}`, [...baseQueries, { queryKey: ["/api/trainings", changed.slug], data: variants }, { queryKey: ["/api/trainings", changed.slug, "sessions"], data: [] }]);
   check(decode(variantOutput.html).includes("850") && decode(variantOutput.html).includes("Deux forfaits possibles"), "Production SSR : les deux forfaits sont affichés");
