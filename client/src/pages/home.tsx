@@ -98,11 +98,11 @@ export default function Home() {
           <CenteredTitle id="project" lead="Des formations esthétiques en petits groupes et un coworking beauté près de Lille, réunis dans une même maison à Vendeville.">Choisissez votre projet</CenteredTitle>
           <div className="mt-9 grid gap-5 md:grid-cols-2 lg:gap-7">
             {paths.map(p => <Link key={p.key} href={p.href} data-testid={`home-path-${p.key}`}
-              className="group relative isolate flex aspect-[4/3] flex-col items-center justify-end overflow-hidden rounded-xl p-6 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-mbl-gold-dark sm:aspect-[1.55/1] sm:p-9">
+              className="group relative isolate flex aspect-[4/3] flex-col items-start justify-end overflow-hidden rounded-xl p-6 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-mbl-gold-dark sm:aspect-[1.55/1] sm:p-9">
               <OptimizedImage src={p.image.src} alt={p.image.alt} loading="lazy" sizes="(min-width: 768px) 50vw, 100vw" className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" data-testid={`img-home-path-${p.key}`} />
               <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#2b211b]/90 via-[#2b211b]/45 to-[#2b211b]/5" />
               <h3 className="font-serif text-[1.9rem] leading-tight text-white sm:text-[2.2rem]">{p.title}</h3>
-              <span className={`${lightButton} mt-5`}>{p.action}</span>
+              <span className={`${lightButton} mt-5`}>{p.action} <ArrowRight className="ml-3 h-4 w-4" aria-hidden /></span>
             </Link>)}
           </div>
         </div>
