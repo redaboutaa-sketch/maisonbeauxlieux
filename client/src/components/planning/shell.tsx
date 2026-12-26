@@ -11,7 +11,7 @@ export const legacyTabs: Record<Section, [string, string][]> = {
   formations: [["sessions", "Sessions"], ["trainings", "Catalogue des formations"]],
   espaces: [["spaces", "Fiches des espaces"]],
   clients: [["users", "Comptes clients"], ["messages", "Anciens messages"], ["documents", "Documents"], ["signatures", "Signatures"]],
-  plus: [["equipe", "Équipe et accès"], ["contenu", "Contenu du site"], ["reviews", "Avis"], ["indicators", "Indicateurs"], ["overview", "Ancien tableau de bord"]],
+  plus: [["equipe", "Équipe et accès"], ["contenu", "Contenu du site"], ["reviews", "Avis"], ["indicators", "Indicateurs"], ["visibilite", "Visibilité et référencement"], ["overview", "Ancien tableau de bord"]],
 };
 
 export function useSection(): { section: Section; sub: string | null } {

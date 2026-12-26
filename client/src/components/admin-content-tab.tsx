@@ -733,6 +733,8 @@ export function AdminContentTab() {
           <CardContent className="space-y-5">
             <FieldEditor section="contact" fieldKey="address"       label="Adresse postale"    fallback="21 Bis Rue de Faches, 59175 Vendeville" />
             <FieldEditor section="contact" fieldKey="phone"         label="Téléphone"          fallback="03.20.16.09.15" />
+            <FieldEditor section="contact" fieldKey="whatsapp"      label="Numéro WhatsApp (vide : aucun bouton)" />
+            <FieldEditor section="contact" fieldKey="google_profile" label="Lien de la fiche Google (vide : aucun lien)" />
             <FieldEditor section="contact" fieldKey="email"         label="E-mail de contact"  fallback="maison.beauxlieux@gmail.com" />
             <FieldEditor section="contact" fieldKey="hours_weekday" label="Horaires — semaine"  fallback="Lun - Sam : 9h - 20h" />
             <FieldEditor section="contact" fieldKey="hours_weekend" label="Horaires — dimanche" fallback="Dim : sur RDV" />

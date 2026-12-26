@@ -3,6 +3,9 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, pageSeo } from "../shared/seo";
+import { landingPages, landingSpaces } from "../shared/landing-pages";
+import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
+import type { PublicSeo } from "../shared/visibility";
 import { ONLINE_PAYMENTS_ENABLED } from "../shared/payment-policy";
 import type { SiteContent, Space, Training } from "../shared/schema";
 
@@ -24,7 +27,11 @@ async function json<T>(route: string): Promise<T> {
 const [spaces, trainings, content] = await Promise.all([
   json<Space[]>("/api/spaces"), json<Training[]>("/api/trainings"), json<SiteContent[]>("/api/content"),
 ]);
-const routes = [...Object.keys(PUBLIC_PAGES), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`)];
+const seo = await json<PublicSeo>("/api/seo");
+const launchHidden = launchOfferHidden(content.find(c => c.section === LAUNCH_OFFER_KEY.section && c.key === LAUNCH_OFFER_KEY.key)?.value);
+const routes = [...Object.keys(PUBLIC_PAGES).filter(p => !(launchHidden && p === "/offre-lancement")), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
+  ...landingPages.filter(p => landingSpaces(p, spaces).length).map(p => p.path), ...(seo.articles.length ? ["/conseils", ...seo.articles.map(a => `/conseils/${a.slug}`)] : [])]
+  .filter(p => !seo.pages.some(o => o.path === p && !o.indexable));
 const sitemap = await (await request("/sitemap.xml")).text();
 const listed = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), match => decode(match[1]));
 check(sitemap.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'), "Sitemap : espace de noms XML");

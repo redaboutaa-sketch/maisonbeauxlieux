@@ -26,6 +26,8 @@
     "db:tarif": "tsx script/sync-support-dev.ts tarif",
     "tarifs:check": "bash script/verify-support-isolated.sh --tarifs",
     "tarifs:grille": "tsx script/tarif-grid.ts",
+    "db:seo": "tsx script/sync-support-dev.ts seo",
+    "visibilite:check": "bash script/verify-support-isolated.sh --visibilite",
     "db:payment": "tsx script/sync-support-dev.ts payment",
     "payments:check": "bash script/verify-support-isolated.sh --payments && bash script/verify-support-isolated.sh --settlement && bash script/verify-support-isolated.sh --packs",
     "payments:settlement": "bash script/verify-support-isolated.sh --settlement",

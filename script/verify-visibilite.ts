@@ -1,0 +1,179 @@
+// Recette « Visibilité et référencement » : PostgreSQL jetable, données synthétiques, aucun appel à Google.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { deflateRawSync } from "node:zlib";
+import express from "express";
+import { createServer } from "node:http";
+import { eq } from "drizzle-orm";
+
+if (!/^postgresql:\/\/maison_fixture@127\.0\.0\.1:\d+\/maison_support_fixture$/.test(process.env.DATABASE_URL ?? "") || process.env.NODE_ENV !== "test") throw new Error("Utiliser uniquement la base de test locale isolée.");
+const { registerRoutes } = await import("../server/routes");
+const { registerSeoRoutes, respondWithPage } = await import("../server/seo");
+const { db } = await import("../server/db");
+const S = await import("../shared/schema");
+const { landingPages, landingSpaces, landingForTraining, landingPage } = await import("../shared/landing-pages");
+const V = await import("../shared/visibility");
+const { openingHours, pageSeo, PUBLIC_PAGES } = await import("../shared/seo");
+const { readExport, unzip } = await import("../server/visibility/search-console");
+const { preparedArticles } = await import("./seed-articles");
+const app = express();
+app.use(express.json({ limit: "10mb" }));
+const server = createServer(app);
+await registerRoutes(server, app);
+registerSeoRoutes(app);
+app.use("/{*path}", (req, res, next) => { respondWithPage(req, res, "<head><!--page-head--></head><!--page-body--><!--page-state-->", async () => ({ renderPage: (_url, queries) => ({ html: "corps", state: queries }) })).catch(next); });
+await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+const address = server.address(); assert.ok(address && typeof address === "object");
+const origin = `http://127.0.0.1:${address.port}`;
+const ok = (label: string) => console.log(`OK  ${label}`);
+let cookie = "";
+const call = async (path: string, method = "GET", body?: unknown, status = 200, auth = true) => {
+  const r = await fetch(origin + path, { method, redirect: "manual", headers: { ...(auth && { cookie }), "Content-Type": "application/json", "X-Site-Request": "1" }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
+  if (auth && r.headers.has("set-cookie")) cookie = r.headers.get("set-cookie")!.split(";")[0];
+  const text = await r.text(); let data: any = text; try { data = JSON.parse(text); } catch { /* html */ }
+  assert.equal(r.status, status, `${method} ${path}: ${data?.message ?? ""}`);
+  return { data, text, headers: r.headers };
+};
+const A = "/api/admin/visibilite";
+
+function zip(files: Record<string, string>) {
+  const parts: Buffer[] = [], central: Buffer[] = []; let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const n = Buffer.from(name), raw = Buffer.from(text), data = deflateRawSync(raw);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt32LE(data.length, 18); l.writeUInt32LE(raw.length, 22); l.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(offset, 42);
+    parts.push(l, n, data); central.push(c, n); offset += 30 + n.length + data.length;
+  }
+  const dir = Buffer.concat(central), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(files).length, 10); e.writeUInt32LE(dir.length, 12); e.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, dir, e]);
+}
+
+try {
+  // ——— Contenus fixes ———
+  const paths = landingPages.map(p => p.path);
+  assert.equal(new Set(paths).size, 10);
+  for (const key of ["title", "description", "h1", "intro"] as const) assert.equal(new Set(landingPages.map(p => p[key])).size, 10, `${key} distinct`);
+  for (const p of landingPages) {
+    assert.ok(p.title.length <= 70 && p.description.length >= 110 && p.description.length <= 170, `${p.path} longueurs ${p.title.length}/${p.description.length}`);
+    assert.ok(p.related.every(r => paths.includes(r)) && !/\d+ ?€/.test(JSON.stringify(p)), `${p.path} : liens valides, aucun prix recopié`);
+  }
+  for (const slug of [...Object.keys(V.trainingSearchNames), "inconnue"]) assert.ok(landingPage(landingForTraining(slug)), slug);
+  assert.deepEqual(openingHours(["Lun - Sam : 8h - 20h", "Dim : 9h - 18h", "Dim : sur RDV"]).map(h => [h.dayOfWeek.length, h.opens, h.closes]), [[6, "08:00", "20:00"], [1, "09:00", "18:00"]]);
+  assert.equal(V.whatsappHref("06 12 34 56 78"), "https://wa.me/33612345678"); assert.equal(V.whatsappHref(""), null); assert.equal(V.whatsappHref("03.20.16.09.15"), null);
+  assert.equal(V.googleProfileHref("javascript:alert(1)"), null);
+  const articles = await preparedArticles();
+  assert.equal(articles.length, 9);
+  ok("Textes : 10 pages distinctes, longueurs, liens, horaires, WhatsApp, 9 brouillons valides");
+
+  // ——— Jeu de données ———
+  const room = async (name: string, slug: string, usageTypes: string[], equipment: string[]) => (await db.insert(S.spaces).values({ name, slug, description: "Espace de test.", surface: 12, capacity: "5", hourlyPrice: "12", halfDayPrice: "39", dayPrice: "69", equipment, usageTypes }).returning())[0];
+  await room("Espace Ongles - test", "ongles", ["Onglerie"], ["Point d'eau"]);
+  await room("Espace Soins - test", "soins", ["Soins du corps", "Soins visages"], ["Banc de massage", "Head Spa"]);
+  const [training] = await db.insert(S.trainings).values({ title: "Pose gel + capsules", slug: "pose-gel-capsules", description: "Formation de test.", duration: "21 heures", audience: "Tout public", price: "750", program: ["Hygiène"] }).returning();
+  await db.insert(S.siteContent).values([{ section: "images", key: "section-cabin", value: "data:image/jpeg;base64,AAAA" }, { section: "contact", key: "hours_weekday", value: "Lun - Sam : 8h - 20h" }]);
+  const mail = `direction-${randomUUID()}@example.test`;
+  await call("/api/auth/register", "POST", { firstName: "Dir", lastName: "Test", email: mail, password: "motdepasse-test" }, 200).catch(() => call("/api/auth/login", "POST", { email: mail, password: "motdepasse-test" }));
+  await call(`${A}/pages`, "GET", undefined, 403);
+  await call(`${A}/pages`, "GET", undefined, 401, false);
+  await db.update(S.users).set({ role: "admin" }).where(eq(S.users.email, mail));
+  ok("Accès : anonyme 401, client 403");
+
+  // ——— Rendu, sitemap, indexabilité ———
+  const spaces = await db.select().from(S.spaces);
+  const matching = landingPages.filter(p => landingSpaces(p, spaces).length);
+  let sitemap = (await call("/sitemap.xml")).text;
+  for (const p of landingPages) {
+    const html = (await call(p.path)).text, has = matching.includes(p);
+    assert.equal(sitemap.includes(`${p.path}<`), has, p.path);
+    assert.ok(html.includes(`content="${has ? "index, follow" : "noindex, nofollow"}"`), p.path);
+  }
+  assert.ok(matching.length > 0 && matching.length < 10 && !sitemap.includes("/conseils"));
+  const home = (await call("/")).text;
+  assert.ok(!home.includes("data:image") && home.includes('"openingHoursSpecification"') && home.includes("Faches-Thumesnil"));
+  assert.ok((await call("/conseils")).text.includes("noindex"));
+  await call("/conseils/inexistant", "GET", undefined, 404);
+  const alias = await call("/formations/onglerie?x=1", "GET", undefined, 301);
+  assert.equal(alias.headers.get("location"), "/formations/pose-gel-capsules?x=1");
+  await call("/formations/maderotherapie", "GET", undefined, 404);
+  assert.ok((await fetch(origin + "/", { headers: { "accept-encoding": "br" } })).headers.get("content-encoding") === "br");
+  await call("/offre-lancement");
+  await db.insert(S.siteContent).values({ section: "navigation", key: "offre_lancement", value: "masquee" });
+  assert.equal((await call("/offre-lancement", "GET", undefined, 302)).headers.get("location"), "/tarifs");
+  ok("Rendu : sitemap, noindex sans espace adapté, 404, adresses courtes 301, compression, base64 retiré, offre masquée");
+
+  // ——— Pages et redirections ———
+  const edit = { path: "/espaces", title: "Titre <choisi> & testé", description: "Description choisie par la direction pour ce test.", intro: "", indexable: true, keywords: ["cabine lille"] };
+  await call(`${A}/pages`, "PUT", edit);
+  assert.ok((await call("/espaces")).text.includes("<title>Titre &lt;choisi&gt; &amp; testé</title>"));
+  await call(`${A}/pages`, "PUT", { ...edit, indexable: false });
+  assert.ok((await call("/espaces")).text.includes("noindex") && !(await call("/sitemap.xml")).text.includes("com/espaces<"));
+  await call(`${A}/pages`, "PUT", { ...edit, path: "/", indexable: false }, 400);
+  await call(`${A}/pages`, "PUT", { ...edit, path: "/inexistante" }, 404);
+  await call(`${A}/redirections`, "POST", { fromPath: "/ancienne", toPath: "/tarifs" });
+  assert.equal((await call("/ancienne", "GET", undefined, 301)).headers.get("location"), "/tarifs");
+  await call(`${A}/redirections`, "POST", { fromPath: "/ancienne", toPath: "/contact" }, 409);
+  for (const [fromPath, toPath] of [["/tarifs", "/contact"], ["/admin", "/tarifs"], ["/x", "/inexistante"], ["/x", "/ancienne"], ["/x", "//site.test"], ["/api/content", "/tarifs"]]) await call(`${A}/redirections`, "POST", { fromPath, toPath }, 400);
+  ok("Pages et redirections : textes échappés, indexabilité, boucles et cibles externes refusées");
+
+  // ——— Articles ———
+  const { id } = (await call(`${A}/articles`, "POST", articles[0])).data;
+  await call(`/conseils/${articles[0].slug}`, "GET", undefined, 404);
+  await call(`/api/seo/articles/${articles[0].slug}`, "GET", undefined, 404, false);
+  await call(`${A}/articles`, "POST", { ...articles[1], body: "court", status: "published" }, 400);
+  await call(`${A}/articles/${id}`, "PUT", { ...articles[0], status: "published" });
+  assert.ok((await call(`/conseils/${articles[0].slug}`)).text.includes('"Article"') && (await call("/sitemap.xml")).text.includes(`/conseils/${articles[0].slug}<`));
+  await call(`${A}/articles/${id}`, "DELETE", undefined, 400);
+  await call(`${A}/articles/${id}`, "PUT", { ...articles[0], slug: "nouvelle-adresse", status: "published" });
+  assert.equal((await call(`/conseils/${articles[0].slug}`, "GET", undefined, 301)).headers.get("location"), "/conseils/nouvelle-adresse");
+  ok("Articles : brouillon invisible, publication, changement d’adresse redirigé");
+
+  // ——— Fiches formation ———
+  const details = { heading: "", objectives: "Objectif validé.", prerequisites: "", methods: "", evaluation: "", access: "", accessibility: "", faq: [{ question: "Question de test ?", answer: "Réponse de test." }], published: false };
+  await call(`${A}/formations/${training.id}/programme`, "POST", { name: "faux.pdf", data: Buffer.from("<html>").toString("base64") }, 415);
+  await call(`${A}/formations/${training.id}/programme`, "POST", { name: "programme.pdf", data: Buffer.from("%PDF-1.4 test").toString("base64") });
+  await call(`${A}/formations/${training.id}`, "PUT", details);
+  const [row] = await db.select().from(S.seoTrainingDetails);
+  assert.equal((await call(`/api/seo/formations/${training.id}`)).data, null);
+  await call(`/media/programmes/${row.programFileId}.pdf`, "GET", undefined, 404);
+  await call(`${A}/formations/${training.id}`, "PUT", { ...details, published: true });
+  assert.equal((await call(`/api/seo/formations/${training.id}`)).data.programUrl, `/media/programmes/${row.programFileId}.pdf`);
+  assert.equal((await call(`/media/programmes/${row.programFileId}.pdf`)).headers.get("content-type"), "application/pdf");
+  assert.ok((await call(`/formations/pose-gel-capsules`)).text.includes("Question de test ?"));
+  await call(`${A}/formations/999999`, "PUT", details, 404);
+  ok("Fiches formation : invisibles avant validation, PDF contrôlé par son contenu");
+
+  // ——— Search Console ———
+  const none = (await call(`${A}/performances?periode=28`)).data;
+  assert.ok(none.current === null && none.breakdown === null && none.poles.length === 0 && none.months[0].goal === 120 && none.months[0].clicks === null);
+  const days = Array.from({ length: 14 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+  const file = zip({
+    "Graphique.csv": "\uFEFFDate,Clics,Impressions,CTR,Position\n" + days.map((d, i) => `${d},${i < 7 ? 1 : 3},10,"10 %",${i < 7 ? 20 : 10}`).join("\n"),
+    "Requêtes.csv": 'Requêtes les plus fréquentes,Clics,Impressions,CTR,Position\n"cabine, lille",0,"1,806",0%,"10,89"\n',
+    "Pages.csv": "Pages les plus populaires,Clics,Impressions,CTR,Position\nhttps://maisonbeauxlieux.com/formations/head-spa,4,20,20%,5\nhttps://maisonbeauxlieux.com/coworking-beaute-lille,6,30,20%,8\n",
+    "Appareils.csv": "Appareil,Clics,Impressions,CTR,Position\nMobile,18,90,20%,9\nOrdinateur,10,50,20%,11\n", "Pays.csv": "Pays,Clics,Impressions,CTR,Position\nFrance,28,140,20%,10\n",
+  });
+  const sent = (await call(`${A}/releves`, "POST", { name: "export.zip", data: file.toString("base64") })).data;
+  assert.deepEqual(sent, { start: "2027-01-01", end: "2027-01-14", rows: 19 });
+  const p7 = (await call(`${A}/performances?periode=7`)).data;
+  assert.deepEqual([p7.current.clicks, p7.previous.clicks, p7.current.position, p7.previous.position, p7.breakdown.exact], [21, 7, 10, 20, false]);
+  assert.deepEqual(p7.queries[0], { key: "cabine, lille", clicks: 0, impressions: 1806, position: 10.89 });
+  assert.deepEqual(p7.poles.map((p: any) => p.clicks), [4, 6, 0]);
+  assert.deepEqual(p7.months.find((m: any) => m.month === "2027-01"), { month: "2027-01", goal: 120, clicks: 28, days: 14, daysInMonth: 31 });
+  await call(`${A}/releves`, "POST", { name: "export.zip", data: file.toString("base64") });
+  assert.equal((await call(`${A}/performances?periode=7`)).data.current.clicks, 21, "un second import n’additionne pas");
+  await call(`${A}/objectifs`, "PUT", { month: "2027-01", clicks: 150 });
+  assert.equal((await call(`${A}/performances?periode=90`)).data.months[0].goal, 150);
+  await call(`${A}/releves`, "POST", { name: "x.csv", data: Buffer.from("a,b\n1,2").toString("base64") }, 400);
+  await call(`${A}/releves`, "POST", { name: "p.csv", data: Buffer.from("Pages,Clics,Impressions\nhttps://a.test/,1,2").toString("base64") }, 400);
+  await call(`${A}/synchroniser`, "POST", {}, 409);
+  await call(`${A}/performances?periode=12`, "GET", undefined, 400);
+  assert.throws(() => unzip(Buffer.from("PK\u0003\u0004pas un zip")));
+  assert.throws(() => readExport("bombe.zip", zip({ "Pages.csv": "a".repeat(21 * 1024 * 1024) })));
+  const list = (await call(`${A}/releves`)).data;
+  for (const i of list) await call(`${A}/releves/${i.id}`, "DELETE");
+  assert.equal((await db.select().from(S.seoMetrics)).length, 0);
+  ok("Search Console : ZIP français, période, comparaison, pôles, objectifs, aucune donnée inventée");
+  assert.ok(Object.keys(PUBLIC_PAGES).every(p => pageSeo(p).exists));
+  console.log("Visibilité : tous les contrôles sont passés.");
+} finally { server.close(); await db.$client.end(); }
+process.exit(0);

@@ -13,6 +13,7 @@ import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { useSiteContent } from "@/lib/site-content";
 import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
+import { ContactLinks } from "@/components/contact-links";
 import {
   Armchair, ArrowRight, BadgeCheck, CalendarDays, Clock3, DoorOpen, GraduationCap, Mail, MapPin, PanelsTopLeft, Phone, ReceiptText, Sparkles,
 } from "lucide-react";
@@ -230,12 +231,12 @@ export default function Home() {
       <section className="bg-mbl-brown py-16 text-mbl-ivory" data-testid="section-installation">
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-5 sm:px-8 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <h2 className="font-serif text-3xl leading-tight sm:text-4xl">De la formation à votre installation professionnelle</h2>
+            <h2 className="font-serif text-3xl leading-tight sm:text-4xl">Formez-vous aujourd’hui. Lancez votre activité demain.</h2>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-mbl-sand">
               Maison Beaux Lieux vous accompagne dans l’apprentissage de nouvelles compétences et le développement de votre activité. Après votre formation, profitez de nos espaces professionnels équipés pour accueillir votre propre clientèle, sans les contraintes d’un bail commercial classique.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Link href="/espaces" className={primaryButton}>Découvrir les espaces professionnels</Link>
+              <Link href="/coworking-beaute-lille" className={primaryButton}>Découvrir le coworking beauté</Link>
               <Link href={questionHref({ category: "projet" })} className="inline-flex min-h-12 items-center justify-center rounded-lg border border-mbl-sand/60 px-6 text-sm font-semibold text-mbl-ivory hover:bg-white/10" data-testid="button-installation-project">Être accompagné dans mon projet</Link>
             </div>
           </div>
@@ -298,6 +299,7 @@ export default function Home() {
             })}
           </div>
           <p className="mt-5 text-sm text-mbl-body">{c("contact", "location_note", "Facilement accessible depuis toute la métropole lilloise.")}</p>
+          <div className="mt-6"><ContactLinks app /></div>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Link href="/contact" className={primaryButton} data-testid="button-cta-contact">Nous contacter</Link>
             <Link href={questionHref({ category: "visite" })} className={secondaryButton}>Programmer une visite</Link>

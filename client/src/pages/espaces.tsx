@@ -11,6 +11,8 @@ import { PageFaq } from "@/lib/page-seo";
 import { OptimizedImage } from "@/components/optimized-image";
 import { fromPrice, priceLabels } from "@shared/tarif";
 import { euros, useTarifs } from "@/lib/tarifs";
+import { LandingLinks } from "@/components/landing-links";
+import { ContactLinks } from "@/components/contact-links";
 
 
 function SpaceCard({ space }: { space: Space }) {
@@ -126,6 +128,7 @@ export default function Espaces() {
           </div>
         )}
       </section>
+      <section className="bg-mbl-cream py-14"><div className="mx-auto max-w-7xl space-y-10 px-6 sm:px-8 lg:px-10"><LandingLinks title="Trouver un espace selon votre activité" /><ContactLinks app /></div></section>
       <PageFaq />
     </div>
   );

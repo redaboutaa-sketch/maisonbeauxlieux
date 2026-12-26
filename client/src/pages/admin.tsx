@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { AdminIndicators } from "@/components/admin-indicators";
+import { AdminVisibility } from "@/components/admin-visibility";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -708,7 +709,7 @@ export default function Admin() {
   if (!user || !allowed || !me) return null;
   const admin = user.role === "admin";
   const tabs = { reservations: ["bookings", "cancellations", "planning"], formations: ["sessions", "trainings"], espaces: ["spaces"],
-    clients: ["users", "messages", "documents", "signatures"], plus: ["equipe", "contenu", "reviews", "indicators", "overview", "inbox"] } as Record<string, string[]>;
+    clients: ["users", "messages", "documents", "signatures"], plus: ["equipe", "contenu", "reviews", "indicators", "visibilite", "overview", "inbox"] } as Record<string, string[]>;
   const legacyTab = (() => {
     const list = tabs[section];
     if (!list) return null;
@@ -745,6 +746,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="indicators"><AdminIndicators /></TabsContent>
+        <TabsContent value="visibilite"><AdminVisibility /></TabsContent>
 
         <TabsContent value="bookings">
           {bLoading ? (

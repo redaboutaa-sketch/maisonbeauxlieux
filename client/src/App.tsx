@@ -20,6 +20,9 @@ import Contact from "@/pages/contact";
 import Confidentialite from "@/pages/confidentialite";
 import Calendrier from "@/pages/calendrier";
 import Temoignages from "@/pages/temoignages";
+import Landing from "@/pages/landing";
+import Conseils, { Conseil } from "@/pages/conseils";
+import { landingPage, landingPages } from "@shared/landing-pages";
 const Connexion = lazy(() => import("@/pages/connexion"));
 const InscriptionFormation = lazy(() => import("@/pages/inscription-formation"));
 const ReservationEspace = lazy(() => import("@/pages/reservation-espace"));
@@ -52,6 +55,9 @@ function Router() {
       <Route path="/confidentialite" component={Confidentialite} />
       <Route path="/calendrier" component={Calendrier} />
       <Route path="/temoignages" component={Temoignages} />
+      <Route path="/conseils" component={Conseils} />
+      <Route path="/conseils/:slug" component={Conseil} />
+      {landingPages.map(p => <Route key={p.path} path={p.path} component={Landing} />)}
       <Route path="/donner-un-avis" component={DonnerUnAvis} />
       <Route path="/inscription-formation" component={InscriptionFormation} />
       <Route path="/reservation-espace" component={ReservationEspace} />
@@ -71,7 +77,7 @@ function Router() {
 
 function AppContent() {
   const [location] = useLocation();
-  const hasHero = pagesWithHero.includes(location) || location.startsWith("/espaces/") || location.startsWith("/formations/");
+  const hasHero = pagesWithHero.includes(location) || !!landingPage(location) || location.startsWith("/espaces/") || location.startsWith("/formations/");
 
   return (
     <div className="flex min-h-screen flex-col">

@@ -10,6 +10,10 @@ import { publicReviews } from "./reviews/service";
 import type { SeoData } from "../shared/seo";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
 import { llmsTxt } from "./llms";
+import { sendHtml } from "./compress";
+import { landingPage, landingPages, landingSpaces } from "@shared/landing-pages";
+import { trainingAliases } from "@shared/visibility";
+import { publicArticle, publicSeo, publicTrainingDetails, redirectTarget } from "./visibility/public";
 
 export type RenderModule = {
   renderPage: (url: string, queries: { queryKey: string[]; data: unknown }[]) => { html: string; state: unknown };
@@ -29,9 +33,12 @@ export function registerSeoRoutes(app: Express) {
   app.get("/index.html", (_req, res) => res.redirect(308, "/"));
   app.get("/sitemap.xml", async (_req, res, next) => {
     try {
-      const [spaces, trainings, content] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent()]);
+      const [spaces, trainings, content, seo] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo()]);
       const launchHidden = launchOfferHidden(content.find(c => c.section === LAUNCH_OFFER_KEY.section && c.key === LAUNCH_OFFER_KEY.key)?.value);
-      const paths = [...Object.keys(PUBLIC_PAGES).filter(p => !(launchHidden && p === "/offre-lancement")), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`)];
+      const paths = [...Object.keys(PUBLIC_PAGES).filter(p => !(launchHidden && p === "/offre-lancement")), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
+        ...landingPages.filter(p => landingSpaces(p, spaces).length).map(p => p.path),
+        ...(seo.articles.length ? ["/conseils", ...seo.articles.map(a => `/conseils/${a.slug}`)] : [])]
+        .filter(p => !seo.pages.some(o => o.path === p && !o.indexable));
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Array.from(new Set(paths)).map(path => `  <url><loc>${escapeHtml(`${SITE_URL}${path}`)}</loc></url>`).join("\n")}\n</urlset>\n`;
       // No lastmod: createdAt does not prove when pricing/programs last changed.
       res.set("Cache-Control", "no-cache").type("application/xml").send(xml);
@@ -73,7 +80,9 @@ export async function respondWithPage(req: Request, res: Response, template: str
   const staticPage = Object.hasOwn(PUBLIC_PAGES, path);
   const spaceSlug = /^\/espaces\/([^/]+)$/.exec(path)?.[1];
   const trainingSlug = /^\/formations\/([^/]+)$/.exec(path)?.[1];
-  if (requestedPath !== path && (privatePage || staticPage || spaceSlug || trainingSlug)) {
+  const landing = landingPage(path);
+  const articleSlug = /^\/conseils\/([^/]+)$/.exec(path)?.[1];
+  if (requestedPath !== path && (privatePage || staticPage || spaceSlug || trainingSlug || landing || articleSlug || path === "/conseils")) {
     const search = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
     return res.redirect(308, `${path}${search}`);
   }
@@ -89,22 +98,42 @@ export async function respondWithPage(req: Request, res: Response, template: str
   if (/\.[a-z0-9]+$/i.test(path) || path.startsWith("/assets/") || path.startsWith("/images/")) {
     return res.status(404).set("X-Robots-Tag", "noindex").type("text/plain").send("Fichier non trouvé");
   }
+  if (!privatePage) {
+    const query = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+    // Redirections de l’administration, puis adresses courtes des formations : jamais à la place d’une fiche active.
+    const target = await redirectTarget(path);
+    if (target) return res.redirect(301, `${target}${query}`);
+    if (trainingSlug && Object.hasOwn(trainingAliases, trainingSlug)) {
+      const active = await storage.getTrainings();
+      const slug = trainingAliases[trainingSlug];
+      if (!active.some(t => t.slug === trainingSlug) && active.some(t => t.slug === slug)) return res.redirect(301, `/formations/${slug}${query}`);
+    }
+  }
   const data: SeoData = {};
   const queries: { queryKey: string[]; data: unknown }[] = [];
   const params = new URL(req.originalUrl, SITE_URL).searchParams;
   if (!privatePage) {
-    data.content = await storage.getSiteContent();
+    // Les anciennes images enregistrées en base64 ne servent qu’à l’administration : jamais transmises dans les pages publiques.
+    data.content = (await storage.getSiteContent()).filter(item => !item.value.startsWith("data:"));
+    if (path === "/offre-lancement" && launchOfferHidden(contentValue(data, LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, ""))) return res.redirect(302, "/tarifs");
+    data.seo = await publicSeo();
+    queries.push({ queryKey: ["/api/seo"], data: data.seo });
     queries.push({ queryKey: ["/api/content"], data: data.content });
-    if (path === "/espaces" || path === "/tarifs" || path === "/") {
-      queries.push({ queryKey: ["/api/spaces"], data: await storage.getSpaces() });
+    if (path === "/espaces" || path === "/tarifs" || path === "/" || landing) {
+      data.spaces = await storage.getSpaces();
+      queries.push({ queryKey: ["/api/spaces"], data: data.spaces });
     }
-    if (path === "/espaces" || path === "/tarifs" || path === "/" || spaceSlug) {
+    if (articleSlug) {
+      data.article = await publicArticle(articleSlug);
+      queries.push({ queryKey: ["/api/seo/articles", articleSlug], data: data.article });
+    }
+    if (path === "/espaces" || path === "/tarifs" || path === "/" || spaceSlug || landing) {
       // Grille servie, rendue côté serveur : mêmes prix et durées que l'application, sans attendre le navigateur.
       const { publicTarifs } = await import("./tarif/grid");
       data.tarifs = await publicTarifs().catch(() => null);
       if (data.tarifs) queries.push({ queryKey: ["/api/tarifs"], data: data.tarifs });
     }
-    if (path === "/formations" || path === "/tarifs" || path === "/calendrier") {
+    if (path === "/formations" || path === "/tarifs" || path === "/calendrier" || landing) {
       data.trainings = await storage.getTrainings();
       queries.push({ queryKey: ["/api/trainings"], data: data.trainings });
     }
@@ -145,6 +174,8 @@ export async function respondWithPage(req: Request, res: Response, template: str
       data.training = training?.isActive ? training : null;
       queries.push({ queryKey: ["/api/trainings", trainingSlug], data: data.training });
       if (data.training) {
+        data.details = await publicTrainingDetails(data.training.id);
+        queries.push({ queryKey: ["/api/seo/formations", String(data.training.id)], data: data.details });
         data.sessions = await publicSessions({ id: data.training.id });
         queries.push({ queryKey: [`/api/agenda/training/${data.training.id}`], data: data.sessions });
         queries.push({ queryKey: [reviewApiKey("training", data.training.id, 0, true)],
@@ -163,7 +194,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
   const seo = pageSeo(path, data);
   const filteredPage = (path === "/calendrier" && calendarFilterKeys.some(param => params.has(param))) ||
     (path === "/temoignages" && (params.has("type") || params.has("page")));
-  const status = seo.indexable || privatePage ? 200 : 404;
+  const status = seo.exists || privatePage ? 200 : 404;
   const verification = path === "/" && req.hostname === new URL(SITE_URL).hostname && /^[A-Za-z0-9_-]{16,160}$/.test(process.env.GOOGLE_SITE_VERIFICATION ?? "")
     ? `<meta name="google-site-verification" content="${escapeHtml(process.env.GOOGLE_SITE_VERIFICATION!)}" />` : "";
   const head = `<title>${escapeHtml(seo.title)}</title>
@@ -193,5 +224,5 @@ export async function respondWithPage(req: Request, res: Response, template: str
   res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
   if (filteredPage) res.set("X-Robots-Tag", "noindex, follow");
   else if (!seo.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
-  return res.send(html);
+  return sendHtml(req, res, html);
 }
