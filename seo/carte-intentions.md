@@ -17,6 +17,11 @@ du 30/10/2026 au 26/11/2026 (fichier tfn-seo `gsc/2026-11-28.json`). Ce ne sont 
 | Sessions à venir | `/calendrier` | — |
 | Visite, renseignement, devis | `/contact` | 71 impr., pos. 3,0, 0 clic |
 | Offre de lancement | `/offre-lancement` | 36 impr., pos. 3,0 |
+| Comparer les formules, « combien coûte une cabine à l'heure » | `/tarifs` (simulateur) | — |
+| Comparer les espaces | `/espaces#comparer` | — |
+| Questions d'information (débuter, financer, s'organiser) | `/conseils/<article>`, après publication | voir le calendrier éditorial interne |
+
+Les articles répondent à des questions et renvoient vers une page commerciale ; ils ne reprennent pas son titre.
 
 ## Frontières avec les autres sites du même propriétaire
 
