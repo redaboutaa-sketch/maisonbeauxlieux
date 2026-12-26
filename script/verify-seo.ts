@@ -58,6 +58,9 @@ for (const route of routes) {
   check(/<meta name="robots" content="index, follow"/.test(html), `${route} : indexable`);
   check(/<html lang="fr"/.test(html), `${route} : langue française`);
   check(res.headers.get("cache-control")?.includes("no-store"), `${route} : données SSR sans cache périmé`);
+  check(!/\/images\/(?:hero-|section-)/.test(root), `${route} : aucun ancien visuel d’illustration`);
+  check(!/fonts\.googleapis|fonts\.gstatic/.test(html), `${route} : polices hébergées sur le site`);
+  check([...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`)].every(p => root.includes(`href="${p}"`)), `${route} : toutes les fiches reliées par le menu`);
   const scripts = Array.from(html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g));
   check(scripts.length === 1, `${route} : un seul graphe JSON-LD`);
   const schema = JSON.parse(scripts[0][1]);
@@ -115,6 +118,10 @@ if (!ONLINE_PAYMENTS_ENABLED) {
   }
 }
 check((await request("/api/contact", { method: "POST", headers: { "Content-Type": "application/json", "X-Site-Request": "1" }, body: "{}" })).status === 400, "Formulaire contact invalide rejeté sans création de message");
+for (const space of spaces) {
+  const res = await request(`/api/simulateur?espace=${space.id}&duree=120&venues=3`);
+  check(res.status === 200 && (await res.json()).options.length > 0, `${space.slug} : simulateur calculé par le serveur`);
+}
 const robots = await (await request("/robots.txt")).text();
 check(robots.includes("User-agent: Googlebot") && robots.includes("User-agent: Bingbot") && robots.includes("User-agent: OAI-SearchBot"), "Robots : accès de recherche explicite");
 check(robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`), "Robots : sitemap déclaré");

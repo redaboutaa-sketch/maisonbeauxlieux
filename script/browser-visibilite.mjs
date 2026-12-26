@@ -60,7 +60,7 @@ try {
     await page.setViewportSize(viewport);
     await visit(page, `${base}/admin?section=plus&sous=visibilite`, errors);
     await page.locator('[data-testid="admin-visibility"]').waitFor({ timeout: 15000 });
-    for (const tab of ["performances", "pages", "formations", "articles", "redirections"]) {
+    for (const tab of ["performances", "suivi", "pages", "formations", "articles", "redirections"]) {
       await page.locator(`[data-testid="visibility-${tab}"]`).click();
       await page.waitForTimeout(700);
       const l = await layout(page);

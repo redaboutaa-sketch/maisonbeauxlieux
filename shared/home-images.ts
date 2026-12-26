@@ -4,7 +4,7 @@
 import type { Space } from "./schema";
 
 export const HOME_IMAGES = [
-  { key: "hero-main", label: "Accueil — Photo principale", where: "Grande photo à droite du titre « Formez-vous. Lancez-vous. Développez votre activité. »", aspect: "5 / 4" },
+  { key: "hero-main", label: "Accueil — Photo principale", where: "Grande photo à droite du grand titre", aspect: "5 / 4" },
   { key: "home-path-training", label: "Accueil — Carte Je souhaite me former", where: "Photo de la carte qui mène aux formations.", aspect: "2.2 / 1" },
   { key: "home-path-space", label: "Accueil — Carte Je souhaite louer un espace", where: "Photo de la carte qui mène aux espaces coworking.", aspect: "2.2 / 1" },
 ] as const;
