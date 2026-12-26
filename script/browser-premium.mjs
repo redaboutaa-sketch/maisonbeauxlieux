@@ -11,7 +11,7 @@ const browser = await chromium.launch({ executablePath });
 const pages = ["/", "/formations", "/espaces", "/tarifs", "/calendrier", "/contact", "/a-propos", "/formations/head-spa", "/espaces/signature", "/espaces/elegance", "/coworking-beaute-lille", "/reservation-espace", "/inscription-formation"];
 const failures = []; let checks = 0;
 const check = (ok, text) => { checks++; if (!ok) failures.push(text); };
-const open = async (page, path) => { for (let k = 0; k < 4; k++) try { const r = await page.goto(base + path, { waitUntil: "load" }); await page.waitForTimeout(150); return r; } catch (e) { if (!/NETWORK_CHANGED/.test(String(e)) || k === 3) throw e; } };
+const open = async (page, path) => { for (let k = 0; k < 4; k++) try { const r = await page.goto(base + path, { waitUntil: "load" }); await page.waitForTimeout(150); return r; } catch (e) { if (!/NETWORK_CHANGED|chrome-error:/.test(String(e)) || k === 3) throw e; } };
 await Promise.all([[360, 740], [390, 844], [430, 932], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]].map(async ([width, height]) => {
   const context = await browser.newContext({ viewport: { width, height }, locale: "fr-FR", httpCredentials, reducedMotion: "reduce" }), page = await context.newPage();
   const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/NETWORK_CHANGED|status of 401/.test(m.text())) errors.push(m.text()); });
