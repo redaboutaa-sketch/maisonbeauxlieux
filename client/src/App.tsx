@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
 import { Navbar } from "@/components/navbar";
+import { MobileActions } from "@/components/mobile-actions";
 import { Footer } from "@/components/footer";
 import { AudiencePreferences } from "@/components/audience-preferences";
 import Home from "@/pages/home";
@@ -39,7 +40,7 @@ import NotFound from "@/pages/not-found";
 import OnlineBookingUnavailable from "@/pages/online-booking-unavailable";
 import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 
-const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement"];
+const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement", "/calendrier"];
 
 function Router() {
   return (
@@ -85,11 +86,12 @@ function AppContent() {
       <a href="#contenu-principal" className="sr-only z-[80] rounded bg-card p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Aller au contenu principal</a>
       <Navbar />
       <main id="contenu-principal" tabIndex={-1} className={`flex-1 ${hasHero ? "" : "pt-20"}`}>
-        <Suspense fallback={<div role="status" className="py-24 text-center text-[#666]">Chargement…</div>}>
+        <Suspense fallback={<div role="status" className="py-24 text-center text-mbl-body">Chargement…</div>}>
           <Router />
         </Suspense>
       </main>
       <Footer />
+      <MobileActions />
       <AudiencePreferences />
     </div>
   );

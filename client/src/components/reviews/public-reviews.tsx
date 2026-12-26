@@ -26,7 +26,7 @@ export function ReviewCard({ review }: { review: PublicReview }) {
 export function ReviewExcerpt({ kind, item }: { kind?: ReviewKind; item?: number } = {}) {
   const { data } = useQuery<PublicReviews>({ queryKey: [reviewApiKey(kind, item, 0, true)], staleTime: 0 });
   if (!data?.rows.length) return null;
-  return <section className="border-y bg-[#f9f6f2] py-12" aria-label="Extrait des témoignages">
+  return <section className="border-y bg-mbl-cream py-12" aria-label="Extrait des témoignages">
     <div className="mx-auto max-w-5xl space-y-5 px-6">
       <h2 className="font-serif text-2xl font-semibold">Derniers témoignages publiés</h2>
       <p className="text-sm text-muted-foreground">Extrait des avis vérifiés{kind === "training" ? " sur cette formation" : kind === "rental" ? " sur cet espace" : ""}, du plus récent au plus ancien.</p>

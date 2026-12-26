@@ -14,14 +14,14 @@ export function Footer() {
   const { data: seo } = useQuery<PublicSeo>({ queryKey: ["/api/seo"], staleTime: 5 * 60 * 1000 });
 
   return (
-    <footer className="bg-[#2c2c2c] text-white" data-testid="footer">
+    <footer className="bg-mbl-brown pb-14 text-white lg:pb-0" data-testid="footer">
       <div className="mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-10">
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <Link href="/">
               <img src={logoMbl} alt="Maison Beaux Lieux" className="h-24 w-auto object-contain rounded-xl" />
             </Link>
-            <p className="mt-4 text-sm text-white/60 leading-relaxed">
+            <p className="mt-4 text-sm text-mbl-sand leading-relaxed">
               Votre espace beauté professionnel à Vendeville, près de Lille. Location d'espaces et formations esthétiques.
             </p>
             <a
@@ -39,13 +39,13 @@ export function Footer() {
                 height={302}
                 loading="lazy"
               />
-              <ExternalLink className="h-3 w-3 text-white/30 group-hover:text-white/60 transition-colors" />
+              <ExternalLink className="h-3 w-3 text-mbl-gold group-hover:text-mbl-sand transition-colors" />
             </a>
-            <p className="mt-2 text-xs text-white/50">{c("contact", "certificate_note", "Titulaire du certificat : TECH FORMATION NORD — actions de formation.")}</p>
+            <p className="mt-2 text-xs text-mbl-sand">{c("contact", "certificate_note", "Titulaire du certificat : TECH FORMATION NORD — actions de formation.")}</p>
           </div>
 
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">Navigation</h4>
+            <h2 className="font-serif text-xl text-mbl-ivory">Navigation</h2>
             <ul className="mt-5 space-y-3">
               {[
                 { href: "/espaces", label: "Espaces Coworking" },
@@ -63,42 +63,42 @@ export function Footer() {
               ].map((l) => (
                 <li key={l.href}>
                   <Link href={l.href}>
-                    <span className="text-sm text-white/50 hover:text-white transition-colors" data-testid={`link-footer-${l.href.slice(1)}`}>
+                    <span className="text-sm text-mbl-sand hover:text-white transition-colors" data-testid={`link-footer-${l.href.slice(1)}`}>
                       {l.label}
                     </span>
                   </Link>
                 </li>
               ))}
-              <li><button type="button" className="text-left text-sm text-white/70 underline" onClick={openAudiencePreferences} data-testid="audience-preferences">Préférences de mesure</button></li>
+              <li><button type="button" className="text-left text-sm text-mbl-sand underline" onClick={openAudiencePreferences} data-testid="audience-preferences">Préférences de mesure</button></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">Contact</h4>
+            <h2 className="font-serif text-xl text-mbl-ivory">Contact</h2>
             <ul className="mt-5 space-y-4">
-              <li className="flex items-start gap-3 text-sm text-white/50">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <li className="flex items-start gap-3 text-sm text-mbl-sand">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-mbl-gold" />
                 <span data-testid="text-footer-address">{c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville")}</span>
               </li>
-              <li className="flex items-center gap-3 text-sm text-white/50">
-                <Phone className="h-4 w-4 shrink-0 text-primary" />
+              <li className="flex items-center gap-3 text-sm text-mbl-sand">
+                <Phone className="h-4 w-4 shrink-0 text-mbl-gold" />
                 <a className="break-all underline" href={`tel:${c("contact", "phone", "03.20.16.09.15").replace(/[^\d+]/g, "")}`} data-audience-click="click_phone" data-audience-placement="footer" data-testid="text-footer-phone">{c("contact", "phone", "03.20.16.09.15")}</a>
               </li>
-              <li className="flex items-center gap-3 text-sm text-white/50">
-                <Mail className="h-4 w-4 shrink-0 text-primary" />
+              <li className="flex items-center gap-3 text-sm text-mbl-sand">
+                <Mail className="h-4 w-4 shrink-0 text-mbl-gold" />
                 <a className="break-all underline" href={`mailto:${c("contact", "email", "maison.beauxlieux@gmail.com")}`} data-audience-click="click_email" data-audience-placement="footer" data-testid="text-footer-email">{c("contact", "email", "maison.beauxlieux@gmail.com")}</a>
               </li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">Horaires</h4>
+            <h2 className="font-serif text-xl text-mbl-ivory">Horaires</h2>
             <ul className="mt-5 space-y-3">
-              <li className="flex items-center gap-3 text-sm text-white/50">
-                <Clock className="h-4 w-4 shrink-0 text-primary" />
+              <li className="flex items-center gap-3 text-sm text-mbl-sand">
+                <Clock className="h-4 w-4 shrink-0 text-mbl-gold" />
                 <span data-testid="text-footer-hours-weekday">{c("contact", "hours_weekday", "Lun - Sam : 9h - 20h")}</span>
               </li>
-              <li className="ml-7 text-sm text-white/50" data-testid="text-footer-hours-weekend">
+              <li className="ml-7 text-sm text-mbl-sand" data-testid="text-footer-hours-weekend">
                 {c("contact", "hours_weekend", "Dim : sur RDV")}
               </li>
             </ul>
@@ -106,15 +106,15 @@ export function Footer() {
         </div>
 
         <nav aria-label="Location par activité" className="mt-12 border-t border-white/10 pt-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">Louer selon votre activité, près de Lille</p>
+          <p className="font-serif text-xl font-semibold text-mbl-ivory">Louer selon votre activité, près de Lille</p>
           <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-3">
-            {landingPages.map(p => <li key={p.path}><Link href={p.path} className="text-sm text-white/70 hover:text-white">{p.label}</Link></li>)}
-            <li><a href={APP_URL} className="text-sm text-white/70 underline hover:text-white" data-testid="link-footer-app">Application de réservation</a></li>
+            {landingPages.map(p => <li key={p.path}><Link href={p.path} className="text-sm text-mbl-sand hover:text-white">{p.label}</Link></li>)}
+            <li><a href={APP_URL} className="text-sm text-mbl-sand underline hover:text-white" data-testid="link-footer-app">Application de réservation</a></li>
           </ul>
         </nav>
 
         <div className="mt-10 border-t border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-white/40" data-testid="text-copyright">
+          <p className="text-xs text-mbl-sand" data-testid="text-copyright">
             &copy; {new Date().getFullYear()} Maison Beaux Lieux. Tous droits réservés.
           </p>
           <div className="flex items-center gap-4">
@@ -123,40 +123,40 @@ export function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram"
-              className="text-white/40 hover:text-white transition-colors"
+              className="text-mbl-sand hover:text-white transition-colors"
               data-testid="link-instagram"
             >
-              <SiInstagram className="h-4 w-4" />
+              <SiInstagram aria-hidden className="h-4 w-4" />
             </a>
             <a
               href="https://www.tiktok.com/@maison.beaux.lieux?_r=1&_t=ZN-95KsP6UNLwE"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="TikTok"
-              className="text-white/40 hover:text-white transition-colors"
+              className="text-mbl-sand hover:text-white transition-colors"
               data-testid="link-tiktok"
             >
-              <SiTiktok className="h-4 w-4" />
+              <SiTiktok aria-hidden className="h-4 w-4" />
             </a>
             <a
               href="https://www.snapchat.com/@m.beauxlieux"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Snapchat"
-              className="text-white/40 hover:text-white transition-colors"
+              className="text-mbl-sand hover:text-white transition-colors"
               data-testid="link-snapchat"
             >
-              <SiSnapchat className="h-4 w-4" />
+              <SiSnapchat aria-hidden className="h-4 w-4" />
             </a>
             <a
               href="https://www.facebook.com/profile.php?id=61573632094213"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook"
-              className="text-white/40 hover:text-white transition-colors"
+              className="text-mbl-sand hover:text-white transition-colors"
               data-testid="link-facebook"
             >
-              <SiFacebook className="h-4 w-4" />
+              <SiFacebook aria-hidden className="h-4 w-4" />
             </a>
           </div>
         </div>

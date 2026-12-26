@@ -64,8 +64,8 @@ function QuestionForm({ search }: { search: string }) {
           : "L’envoi du code de suivi par e-mail n’est pas disponible pour le moment. Votre demande reste enregistrée et consultable par l’équipe."}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
-        <Button asChild><Link href="/mon-compte?vue=messages">Suivre ma demande</Link></Button>
-        <Button variant="outline" data-testid="button-new-message" onClick={() => {
+        <Button className="min-h-11" asChild><Link href="/mon-compte?vue=messages">Suivre ma demande</Link></Button>
+        <Button className="min-h-11" variant="outline" data-testid="button-new-message" onClick={() => {
           submission.current = undefined;
           setReference("");
           mutation.reset();
@@ -114,7 +114,7 @@ function QuestionForm({ search }: { search: string }) {
           <input type="text" tabIndex={-1} aria-hidden hidden autoComplete="off" {...form.register("website")} />
           <p className="text-sm text-muted-foreground">Vos coordonnées servent à traiter cette demande. N’indiquez pas de mot de passe ni de donnée sensible. <Link href="/confidentialite" className="font-medium underline">Confidentialité</Link>.</p>
           {mutation.isError && <p role="alert" className="text-sm text-destructive">{supportError(mutation.error)}</p>}
-          <Button type="submit" disabled={mutation.isPending} data-testid="button-send-contact">
+          <Button className="min-h-11" type="submit" disabled={mutation.isPending} data-testid="button-send-contact">
             {mutation.isPending ? "Enregistrement…" : "Envoyer le message"} <Send className="ml-2 h-4 w-4" aria-hidden />
           </Button>
         </form>

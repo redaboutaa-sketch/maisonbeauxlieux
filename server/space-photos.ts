@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { mediaSpacePhotos, spaces, users } from "@shared/schema";
+import { sendMedia } from "./image-variants";
 import { db } from "./db";
 
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -99,8 +100,7 @@ export function registerSpacePhotoRoutes(app: Express) {
       const [photo] = await db.select({ bytes: mediaSpacePhotos.bytes, contentType: mediaSpacePhotos.contentType, sha256: mediaSpacePhotos.sha256 })
         .from(mediaSpacePhotos).where(eq(mediaSpacePhotos.id, match[1]));
       if (!photo || types[photo.contentType] !== match[2]) return res.status(404).end();
-      res.set({ "Content-Type": photo.contentType, "Cache-Control": "public, max-age=31536000, immutable", ETag: `"${photo.sha256.slice(0, 32)}"`,
-        "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" }).send(photo.bytes);
+      await sendMedia(req, res, photo);
     } catch { res.status(503).end(); }
   });
 }

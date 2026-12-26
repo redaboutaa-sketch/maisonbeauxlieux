@@ -1,11 +1,11 @@
 import { ONLINE_PAYMENTS_ENABLED } from "./payment-policy";
 import { trainingPriceLabel, trainingPriceOptions } from "./training-pricing";
 import type { SiteContent, Space, Training } from "./schema";
-import { optimizedImageSource } from "./images";
+import { optimizedImageSource, placeImage, placeNames, trainingPhoto } from "./images";
 import { shortSpaceName } from "./agenda";
 import { landingPage, landingSpaces } from "./landing-pages";
-import { servedTowns, socialProfiles, trainingSearchNames, type PublicArticle, type PublicSeo, type PublicTrainingDetails } from "./visibility";
-import { durationText, type PublicTarifs, type TarifFormat } from "./tarif";
+import { APP_URL, servedTowns, socialProfiles, trainingSearchNames, type PublicArticle, type PublicSeo, type PublicTrainingDetails } from "./visibility";
+import { durationText, taxNotice, type PublicTarifs, type TarifFormat } from "./tarif";
 
 export const SITE_URL = "https://maisonbeauxlieux.com";
 export const PUBLIC_PAGES = {
@@ -13,61 +13,61 @@ export const PUBLIC_PAGES = {
     title: "Formation esthétique et coworking beauté près de Lille | Maison Beaux Lieux",
     description: "Formez-vous et développez votre activité à Vendeville, près de Lille : formations esthétiques en petits groupes et location de cabines esthétiques équipées pour les professionnels de la beauté.",
     label: "Accueil",
-    image: "/images/hero-main.png",
+    image: "/images/lieu-accueil.webp",
   },
   "/espaces": {
     title: "Location de cabine esthétique près de Lille | Maison Beaux Lieux",
     description: "Cabines et espaces beauté équipés à louer à Vendeville, près de Lille : soins, modelage, onglerie, coiffure, Head Spa. Prix à l’heure, à la journée et visite.",
     label: "Espaces",
-    image: "/images/hero-spaces.png",
+    image: "/images/lieu-equilibre.webp",
   },
   "/formations": {
     title: "Formation esthétique près de Lille : cils, ongles, Head Spa | Maison Beaux Lieux",
     description: "Formations esthétiques en petits groupes à Vendeville, près de Lille : cils, onglerie, Head Spa, soins, capillaire. Programmes, tarifs, dates 2027 et inscription.",
     label: "Formations",
-    image: "/images/hero-formations.png",
+    image: "/images/lieu-signature.webp",
   },
   "/tarifs": {
     title: "Tarifs des espaces beauté et formations | Maison Beaux Lieux",
     description: "Consultez les tarifs des espaces professionnels de Maison Beaux Lieux à Vendeville : location à l’heure, à la demi-journée ou à la journée, packs d’heures et prix des formations esthétiques.",
     label: "Tarifs",
-    image: "/images/hero-spaces.png",
+    image: "/images/lieu-elegance.webp",
   },
   "/a-propos": {
     title: "Coworking beauté à Vendeville : notre lieu | Maison Beaux Lieux",
     description: "Découvrez Maison Beaux Lieux, un lieu dédié aux professionnels de la beauté et du bien-être à Vendeville, près de Lille : coworking, cabines et formations.",
     label: "À propos",
-    image: "/images/section-location.png",
+    image: "/images/lieu-prestige.webp",
   },
   "/contact": {
     title: "Contact et visite à Vendeville, près de Lille | Maison Beaux Lieux",
     description: "Contactez Maison Beaux Lieux pour visiter les espaces à Vendeville, vous renseigner sur une location de cabine ou obtenir des informations sur une formation esthétique.",
     label: "Contact",
-    image: "/images/section-accueil.png",
+    image: "/images/lieu-accueil.webp",
   },
   "/confidentialite": {
     title: "Confidentialité des demandes | Maison Beaux Lieux",
     description: "Comment Maison Beaux Lieux traite vos demandes et messages, qui peut y accéder et comment exercer vos droits.",
     label: "Confidentialité",
-    image: "/images/section-accueil.png",
+    image: "/images/lieu-accueil.webp",
   },
   "/calendrier": {
     title: "Calendrier des formations esthétiques 2027 près de Lille | Maison Beaux Lieux",
     description: "Découvrez les formations esthétiques de Maison Beaux Lieux à Vendeville, près de Lille. Consultez les prochaines sessions, les tarifs et les disponibilités.",
     label: "Calendrier",
-    image: "/images/hero-formations.png",
+    image: "/images/lieu-signature.webp",
   },
   "/temoignages": {
     title: "Témoignages vérifiés | Maison Beaux Lieux",
     description: "Lisez les témoignages autorisés après une formation esthétique ou une location d’espace chez Maison Beaux Lieux, à Vendeville.",
     label: "Témoignages",
-    image: "/images/section-accueil.png",
+    image: "/images/lieu-accueil.webp",
   },
   "/offre-lancement": {
     title: "Offre de lancement des espaces beauté | Maison Beaux Lieux",
     description: "Découvrez l’offre de lancement de Maison Beaux Lieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",
     label: "Offre de lancement",
-    image: "/images/hero-spaces.png",
+    image: "/images/lieu-eclat.webp",
   },
 } as const;
 
@@ -138,31 +138,51 @@ export function contentValue(data: SeoData, section: string, key: string, fallba
 
 export function absoluteUrl(url: string) {
   // Sharing metadata must use a fetchable image, not a CMS data URI.
-  return url.startsWith("data:") ? `${SITE_URL}/images/hero-main.webp` : new URL(optimizedImageSource(url), SITE_URL).href;
+  return url.startsWith("data:") ? `${SITE_URL}/images/lieu-accueil.webp` : new URL(optimizedImageSource(url), SITE_URL).href;
 }
 
 /**
  * Photo d'un espace, règle commune au site, au référencement et à l'application :
  * 1. photo individuelle de l'espace (spaces.image_url, administrée dans « Contenu du site ») ;
- * 2. sinon, visuel de repli existant (fichier statique, indépendant des images générales des pages).
+ * 2. sinon, photo réelle du même espace fournie avec le site ; à défaut, l’accueil de la Maison.
  */
 export function spaceImage(space: Pick<Space, "imageUrl" | "slug">) {
-  return space.imageUrl || ({
-    "espace-essentiel": "/images/section-cabin.png",
-    "cabine-essentielle": "/images/section-cabin.png",
-    "studio-beaute": "/images/section-studio.png",
-    "salle-formation": "/images/section-formation.png",
-  } as Record<string, string>)[space.slug] || "/images/section-cabin.png";
+  const own = placeNames.find(name => name !== "accueil" && space.slug.endsWith(name === "essentiel" ? "essentielle" : name)) ?? placeNames.find(name => name !== "accueil" && space.slug.endsWith(name));
+  return space.imageUrl || placeImage(own ?? "accueil");
 }
 /** Texte alternatif : celui saisi pour la photo de l'espace, sinon un texte qui nomme cet espace. */
 export const spaceImageAlt = (space: Pick<Space, "imageAlt" | "imageUrl" | "name">, fallback: string) =>
   (space.imageUrl && space.imageAlt?.trim()) || fallback;
 
+/** Prix d’appel réel, formulé avec l’espace et l’unité auxquels il s’applique. */
+function lowestHourSentence(tarifs: PublicTarifs | null | undefined) {
+  const hours = (tarifs?.spaces ?? []).flatMap(space => space.formats.filter(f => f.formula === "hour" && f.price != null).map(f => ({ space, f }))).sort((a, b) => Number(a.f.price) - Number(b.f.price));
+  if (!hours.length) return null;
+  const amount = (v: string) => `${Number(v).toLocaleString("fr-FR", { minimumFractionDigits: Number(v) % 1 ? 2 : 0 })} €`;
+  const text = ({ space, f }: typeof hours[number]) => `${amount(f.price!)} ${f.taxes ?? "TTC"} l’heure${f.taxes === "HT" && f.priceTtc ? ` (${amount(f.priceTtc)} TTC)` : ""}${space.seats ? " par poste" : ""} pour ${shortSpaceName(space.name)}`;
+  const last = hours[hours.length - 1];
+  return `Chez Maison Beaux Lieux, à Vendeville, le tarif à l’heure commence à ${text(hours[0])}${last !== hours[0] ? ` et va jusqu’à ${text(last)}` : ""}. Des demi-journées, des journées et des packs d’heures sont aussi proposés.`;
+}
+
 export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
   const address = contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
+  if (path === "/tarifs") {
+    const answer = lowestHourSentence(data.tarifs);
+    return [
+      ...(answer ? [{ question: "Combien coûte la location d’une cabine esthétique près de Lille ?", answer }] : []),
+      { question: "Vaut-il mieux louer à l’heure, à la demi-journée ou avec un pack ?", answer: "Cela dépend de la durée de vos rendez-vous et de leur fréquence. L’heure convient à un rendez-vous isolé, la demi-journée et la journée à plusieurs rendez-vous le même jour, un pack à un usage régulier du même espace. Le simulateur de cette page compare les formules pour votre rythme." },
+      { question: "Les prix sont-ils HT ou TTC ?", answer: `${taxNotice(data.tarifs?.tax)}. Aucun supplément n’est appliqué le week-end.` },
+      { question: "Quand faut-il payer ?", answer: "Après la confirmation de votre créneau par l’équipe. Aucun paiement n’est demandé à l’envoi de la demande." },
+    ];
+  }
   if (path === "/" || path === "/espaces") {
+    const price = lowestHourSentence(data.tarifs);
     return [
       { question: "Où louer une cabine beauté près de Lille ?", answer: `Maison Beaux Lieux propose des espaces professionnels au ${address}, à Vendeville, près de Lille. Les fiches des espaces présentent leurs usages, équipements et tarifs.` },
+      ...(price ? [{ question: "Combien coûte la location d’une cabine esthétique ?", answer: price }] : []),
+      { question: "Qu’est-ce que le coworking beauté ?", answer: "C’est la location d’un espace professionnel déjà équipé, partagé entre plusieurs indépendants de la beauté, chacun sur ses créneaux. Vous payez le temps réservé, sans bail commercial ni abonnement mensuel." },
+      ...(path === "/" ? [{ question: "Peut-on se former puis louer un espace au même endroit ?", answer: "Oui. Les formations ont lieu en présentiel à Vendeville, et les espaces du même lieu se louent ensuite à l’heure, à la demi-journée, à la journée ou avec un pack d’heures." },
+        { question: "Qui est titulaire de la certification Qualiopi ?", answer: "Tech Formation Nord, organisme de formation, au titre de la catégorie « Actions de formation ». Cette certification porte sur la qualité du processus de l’organisme : elle ne garantit pas le financement d’une formation." }] : []),
       { question: "À qui s’adresse le coworking beauté ?", answer: "Le coworking s’adresse aux professionnels de l’esthétique, de l’onglerie et du bien-être, ainsi qu’aux formateurs. Choisissez un espace adapté à votre activité en consultant ses usages et ses équipements." },
       { question: "Comment réserver un espace ?", answer: "Depuis la fiche d’un espace, choisissez « Demander ce créneau ». L’équipe vérifie votre demande puis confirme le créneau et le tarif. Aucun paiement n’est demandé à l’envoi : le règlement intervient après la confirmation." },
       { question: "Quels équipements sont inclus ?", answer: "Les équipements varient selon l’espace. Consultez la liste publiée sur chaque fiche avant de réserver et contactez l’équipe pour tout besoin de matériel complémentaire." },
@@ -239,7 +259,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
     || (training?.isActive ? `Formation ${searchName} à Vendeville, près de Lille (${facts}). Programme, public, prochaines dates et demande d’inscription.` : undefined)
     || "Maison Beaux Lieux, coworking beauté et formations à Vendeville, près de Lille.";
   const canonical = `${SITE_URL}${path}`;
-  const image = absoluteUrl(space ? spaceImage(space) : training?.imageUrl || article?.imageUrl || landingRooms?.find(s => s.imageUrl)?.imageUrl || fixed?.image || "/images/hero-main.png");
+  const image = absoluteUrl(space ? spaceImage(space) : (training && trainingPhoto(training).src) || article?.imageUrl || landingRooms?.find(s => s.imageUrl)?.imageUrl || fixed?.image || placeImage("accueil"));
   const faq = pageFaq(path, data);
   const orgId = `${SITE_URL}/#organization`;
   const graph: Record<string, unknown>[] = [];
@@ -259,7 +279,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       "@type": ["Organization", "LocalBusiness"], "@id": orgId,
       name: "Maison Beaux Lieux", url: `${SITE_URL}/`,
       description: "Coworking beauté et formations esthétiques à Vendeville, près de Lille.",
-      logo: `${SITE_URL}/favicon.png`, image: `${SITE_URL}/images/section-accueil.webp`,
+      logo: `${SITE_URL}/favicon.png`, image: `${SITE_URL}/images/lieu-accueil.webp`,
       sameAs: socialProfiles, areaServed: servedTowns.map(name => ({ "@type": "City", name })),
       ...(hours.length && { openingHoursSpecification: hours }),
       telephone: contentValue(data, "contact", "phone", "03.20.16.09.15"),
@@ -272,6 +292,17 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       "@type": "WebPage", "@id": `${canonical}#webpage`, url: canonical,
       name: title, description, inLanguage: "fr-FR",
       isPartOf: { "@id": `${SITE_URL}/#website` }, about: { "@id": orgId },
+      primaryImageOfPage: { "@type": "ImageObject", url: image, contentUrl: image },
+    });
+    // Titulaire du certificat publié sur le site : entité distincte, jamais confondue avec Maison Beaux Lieux.
+    if (path === "/" || path === "/formations" || training) graph.push({
+      "@type": "EducationalOrganization", "@id": `${SITE_URL}/#tech-formation-nord`, name: "Tech Formation Nord",
+      hasCredential: { "@type": "EducationalOccupationalCredential", name: "Certification Qualiopi", credentialCategory: "Actions de formation", url: `${SITE_URL}/qualiopi-certificat.pdf` },
+    });
+    if (path === "/") graph.push({
+      "@type": ["WebApplication", "MobileApplication"], "@id": `${APP_URL}/#application`, name: "Maison Beaux Lieux", url: `${APP_URL}/`,
+      applicationCategory: "BusinessApplication", operatingSystem: "Navigateur web", inLanguage: "fr-FR", publisher: { "@id": orgId },
+      description: "Application web pour consulter les espaces, demander un créneau et suivre ses réservations.",
     });
     if (path !== "/") graph.push({
       "@type": "BreadcrumbList", "@id": `${canonical}#breadcrumbs`,
@@ -294,21 +325,22 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       "@type": "Article", "@id": `${canonical}#article`, headline: article.title, description, url: canonical, image, inLanguage: "fr-FR",
       ...(article.publishedAt && { datePublished: article.publishedAt }), dateModified: article.updatedAt, author: { "@id": orgId }, publisher: { "@id": orgId },
     });
+    const taught = /^(\d{1,3})\s*(?:h|heures?)$/i.exec(training?.duration?.trim() ?? "")?.[1], workload = taught && `PT${taught}H`;
     const instances = training ? data.sessions?.slice(0, TRAINING_SESSION_DISPLAY_LIMIT)
       .filter(s => s.trainingId === training.id && s.availability !== "cancelled" && s.slots.length > 0 && s.location)
-      .map(s => ({ "@type": "CourseInstance", "@id": `${canonical}#session-${s.id}`,
+      .map(s => ({ "@type": "CourseInstance", "@id": `${canonical}#session-${s.id}`, courseMode: "Onsite", ...(workload && { courseWorkload: workload }),
         startDate: s.slots[0].start, endDate: s.slots[s.slots.length - 1].end, location: { "@type": "Place", name: s.location },
       })) : undefined;
     if (training) graph.push({
       "@type": "Course", "@id": `${canonical}#course`, name: training.title,
-      description: training.description, url: canonical,
+      description: training.description, url: canonical, image, inLanguage: "fr-FR",
       provider: { "@id": orgId },
       ...(instances?.length && { hasCourseInstance: instances }),
       audience: { "@type": "EducationalAudience", educationalRole: training.audience },
       ...(training.program?.length ? { teaches: training.program } : {}),
       offers: training.priceOptions?.length
-        ? trainingPriceOptions(training).map(option => ({ "@type": "Offer", name: option.label, price: option.price, priceCurrency: "EUR", url: canonical }))
-        : { "@type": "Offer", name: "Fonds propres", price: training.price, priceCurrency: "EUR", url: canonical },
+        ? trainingPriceOptions(training).map(option => ({ "@type": "Offer", name: option.label, price: option.price, priceCurrency: "EUR", category: "Paid", url: canonical }))
+        : { "@type": "Offer", name: "Fonds propres", price: training.price, priceCurrency: "EUR", category: "Paid", url: canonical },
     });
     // Calendrier : sessions publiées à venir (dates seules, sans horaire ; tarif TTC de la session ; lieu de la Maison).
     if (path === "/calendrier" && data.sessions?.length) graph.push({

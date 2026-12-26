@@ -51,7 +51,7 @@ try {
   const spacesNow = async () => Object.fromEntries(((await visitor("/api/spaces")) as any[]).map(s => [s.slug, s]));
   const before = await spacesNow();
   assert.ok(Object.values(before).every((s: any) => s.imageUrl === null));
-  assert.equal(spaceImage(before["espace-equilibre"]), spaceImage(before["espace-eclat"]), "Situation de départ : même visuel de repli pour tous");
+  assert.deepEqual(["equilibre", "essentiel", "eclat"].map(k => spaceImage(before[`espace-${k}`])), ["equilibre", "essentiel", "eclat"].map(k => `/images/lieu-${k}.webp`), "Situation de départ : photo réelle de chaque espace fournie avec le site");
 
   // Permissions
   await visitor(`/api/admin/spaces/${equilibre.id}/photo`, "POST", { imageData: url(PNG, "image/png") }, 401);
@@ -85,10 +85,11 @@ try {
   assert.equal(served.status, 200); assert.equal(served.type, "image/png"); assert.equal(served.sha, sha(PNG));
   assert.match(served.cache ?? "", /immutable/);
   assert.equal((await media(now["espace-essentiel"].imageUrl)).type, "image/webp");
+  assert.equal((await media(`${e1.imageUrl}?w=420`)).type, "image/webp", "Version allégée"); assert.equal((await media(`${e1.imageUrl}?w=421`)).type, "image/png", "Largeur non prévue : original");
   const app = Object.fromEntries(((await visitor("/api/coworking/catalog")) as any[]).map(s => [s.slug, s]));
   assert.equal(app["espace-equilibre"].image, e1.imageUrl); assert.equal(app["espace-essentiel"].image, now["espace-essentiel"].imageUrl);
   assert.equal(app["espace-equilibre"].imageAlt, "Cabine Équilibre, table de soin et lumière douce");
-  assert.equal(app["espace-eclat"].image, "/images/section-cabin.png", "Sans photo : visuel de repli");
+  assert.equal(app["espace-eclat"].image, "/images/lieu-eclat.webp", "Sans photo : visuel de repli");
   assert.equal((await media("/media/espaces/00000000-0000-4000-8000-000000000000.png")).status, 404);
   assert.equal((await media(e1.imageUrl.replace(".png", ".webp"))).status, 404, "Extension incohérente refusée");
   ok("Liste, fiche, fichier diffusé (type réel, cache immuable par version) et application : chaque espace lit sa propre photo ; repli pour les autres");
@@ -130,7 +131,7 @@ try {
   now = await spacesNow();
   assert.equal(now["espace-equilibre"].imageUrl, null); assert.equal(now["espace-equilibre"].imageAlt, null);
   assert.match(now["espace-essentiel"].imageUrl, /\.webp$/);
-  assert.equal(spaceImage(now["espace-equilibre"]), "/images/section-cabin.png");
+  assert.equal(spaceImage(now["espace-equilibre"]), "/images/lieu-equilibre.webp");
   assert.equal((await media(e2.imageUrl)).status, 200, "Fichier conservé (aucune suppression physique)");
   ok("Retrait de la photo d’Équilibre : seul Équilibre revient au visuel de repli ; Essentiel garde la sienne ; fichier conservé");
 

@@ -1,40 +1,41 @@
-// Accueil premium (refonte du 16/12/2026, maquette docs/maquettes/refonte-accueil.webp).
-// Photos : uniquement les photos réelles des espaces (médiathèque). Tarifs : grille publique servie par le serveur
-// (/api/tarifs, régime HT/TTC en vigueur) ; aucun montant n'est écrit dans ce composant.
+// Accueil premium 2027 (maquette docs/maquettes/refonte-premium-2027.webp).
+// Photos : uniquement des photos réelles des locaux. Chiffres, tarifs et dates : servis par le serveur ; rien n'est écrit en dur ici.
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { enrollmentHref, rentalHref, shortSpaceName } from "@shared/agenda";
+import { ArrowRight, Clock3, DoorOpen, Mail, MapPin, Phone } from "lucide-react";
+import { enrollmentHref, rentalHref, shortSpaceName, type PublicSession } from "@shared/agenda";
+import type { Space, Training } from "@shared/schema";
+import { HOME_IMAGE_ALT_SECTION, isSiteMedia, type HomeImageKey } from "@shared/home-images";
+import { placeAlt, placeImage, trainingPhoto, type PlaceName } from "@shared/images";
 import { questionHref } from "@shared/support";
 import { priceLabels, type PublicTarifs } from "@shared/tarif";
-import type { Space } from "@shared/schema";
-import { HOME_IMAGE_ALT_SECTION, homeDefaultPhotos, isSiteMedia, type HomeImageKey } from "@shared/home-images";
-import { UpcomingSessions } from "@/components/agenda/public-sessions";
-import { ReviewExcerpt } from "@/components/reviews/public-reviews";
-import { useSiteContent } from "@/lib/site-content";
-import { PageFaq } from "@/lib/page-seo";
-import { OptimizedImage } from "@/components/optimized-image";
+import { trainingPriceLabel } from "@shared/training-pricing";
+import { APP_URL } from "@shared/visibility";
+import { UpcomingSessions, sessionDates } from "@/components/agenda/public-sessions";
 import { ContactLinks } from "@/components/contact-links";
-import {
-  Armchair, ArrowRight, BadgeCheck, CalendarDays, Clock3, DoorOpen, GraduationCap, Mail, MapPin, PanelsTopLeft, Phone, ReceiptText, Sparkles,
-} from "lucide-react";
+import { OptimizedImage } from "@/components/optimized-image";
+import { Banner, CenteredTitle, container, GoldRule, ghostLightButton, lightButton, panel, paragraph, primaryButton, secondaryButton, sectionTitle } from "@/components/premium";
+import { ReviewExcerpt } from "@/components/reviews/public-reviews";
+import { Simulator } from "@/components/simulator";
+import { PageFaq } from "@/lib/page-seo";
+import { useSiteContent } from "@/lib/site-content";
 
-const eyebrow = "text-[11px] font-semibold uppercase tracking-[.22em] text-mbl-gold-dark";
-const sectionTitle = "font-serif text-3xl leading-tight text-mbl-ink sm:text-4xl";
-const paragraph = "text-[15px] leading-relaxed text-mbl-body sm:text-base";
-export const primaryButton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mbl-gold px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-mbl-gold-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mbl-gold-dark";
-export const secondaryButton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-mbl-gold bg-white/60 px-6 text-sm font-semibold text-mbl-gold-dark transition-colors hover:bg-mbl-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mbl-gold-dark";
-// Textes du hero (refonte) : modifiables dans l'administration (accueil.hero_heading / hero_lead) ; les anciennes clés
-// hero_title / hero_subtitle de l'ancien bandeau ne sont plus affichées et restent en base, intactes.
-export const HERO_HEADING = "Formez-vous. Lancez-vous. Développez votre activité.";
-export const HERO_LEAD = "Votre centre de formation esthétique et vos espaces professionnels dédiés aux métiers de la beauté et du bien-être, à Vendeville, près de Lille.";
-const card = "rounded-2xl border border-mbl-line bg-white/80 shadow-sm shadow-stone-900/5";
+// Textes du bandeau : modifiables dans l'administration (accueil.hero_heading / hero_lead).
+export const HERO_HEADING = "Votre talent mérite un lieu d’exception.";
+export const HERO_LEAD = "Formez-vous, lancez-vous et développez votre activité beauté près de Lille.";
+/** Formations mises en avant : la maquette en montre trois ; une formation désactivée est remplacée par la suivante. */
+const featured = ["head-spa", "pose-gel-capsules", "extensions-de-cils", "rehaussement-cils-browlift", "maderotherapie-visage-corps", "hydra-face-peeling-nano"];
+const shortNames: Record<string, string> = { "pose-gel-capsules": "Onglerie", "extensions-de-cils": "Extensions de cils", "head-spa": "Head Spa" };
 
 const euros = (price: string) => Number(price).toLocaleString("fr-FR", { minimumFractionDigits: Number(price) % 1 ? 2 : 0, maximumFractionDigits: 2 });
 
+function lowestHour(tarifs: PublicTarifs | undefined) {
+  return (tarifs?.spaces ?? []).flatMap(s => s.formats.filter(f => f.formula === "hour" && f.price != null)).sort((a, b) => Number(a.price) - Number(b.price))[0];
+}
+
 /** Tarif horaire le plus bas de la grille en vigueur : « À partir de 12 € HT/h — 14,40 € TTC/h » (ou TTC seul en régime TTC). */
 export function startingPrice(tarifs: PublicTarifs | undefined) {
-  const hours = (tarifs?.spaces ?? []).flatMap(s => s.formats.filter(f => f.formula === "hour" && f.price != null));
-  const lowest = hours.sort((a, b) => Number(a.price) - Number(b.price))[0];
+  const lowest = lowestHour(tarifs);
   if (!lowest) return null;
   if (lowest.taxes === "HT" && lowest.priceTtc) return `À partir de ${euros(lowest.price!)} € HT/h — ${euros(lowest.priceTtc)} € TTC/h`;
   return `À partir de ${euros(lowest.price!)} € TTC/h`;
@@ -43,267 +44,198 @@ export function startingPrice(tarifs: PublicTarifs | undefined) {
 export default function Home() {
   const { c } = useSiteContent();
   const spaces = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
+  const trainings = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
   const tarifs = useQuery<PublicTarifs>({ queryKey: ["/api/tarifs"] });
-  // Photos : image propre à chaque emplacement si l'administration en a envoyé une (Images › Page d'accueil),
-  // sinon repli sur la photo réelle d'un espace (homeDefaultPhotos, logique inchangée depuis la refonte).
-  const defaults = homeDefaultPhotos(spaces.data ?? []);
-  const { rooms, "hero-main": largest } = defaults;
-  const custom = (key: HomeImageKey) => { const url = c("images", key); return isSiteMedia(url) ? url : null; };
-  const customAlt = (key: HomeImageKey) => c(HOME_IMAGE_ALT_SECTION, key).trim();
-  const photo = (s?: Space) => s?.imageUrl || null;
-  const slotImage = (key: HomeImageKey) => custom(key) ?? photo(defaults[key]);
-  const heroCustom = custom("hero-main");
-  const heroImage = slotImage("hero-main");
-  const heroAlt = heroCustom ? customAlt("hero-main") || "Maison Beaux Lieux à Vendeville"
-    : customAlt("hero-main") || largest?.imageAlt || (largest ? `Photo de l’${shortSpaceName(largest.name)} à Maison Beaux Lieux, Vendeville` : "");
-  const from = startingPrice(tarifs.data);
-  const packFrom = (tarifs.data?.spaces ?? []).flatMap(s => s.packs).sort((a, b) => Number(a.price) - Number(b.price))[0];
-  const packHours = Array.from(new Set((tarifs.data?.spaces ?? []).flatMap(s => s.packs.map(p => p.hours)))).sort((a, b) => a - b);
+  const sessions = useQuery<PublicSession[]>({ queryKey: ["/api/agenda/calendar?upcoming=1"], staleTime: 0 });
 
-  const pathways = [
-    {
-      key: "formation", title: "Je souhaite me former", Icon: GraduationCap, image: slotImage("home-path-training"), alt: customAlt("home-path-training"),
-      text: "Des formations esthétiques professionnelles en petits groupes, à Vendeville.",
-      links: [
-        { label: "Découvrir les formations", href: "/formations" },
-        { label: "Consulter les prochaines dates", href: "/calendrier" },
-        { label: "Étudier mon financement", href: questionHref({ category: "financement" }) },
-        { label: "Demander mon inscription", href: enrollmentHref() },
-      ],
-    },
-    {
-      key: "espace", title: "Je souhaite louer un espace", Icon: DoorOpen, image: slotImage("home-path-space"), alt: customAlt("home-path-space"),
-      text: "Des espaces professionnels équipés pour accueillir votre propre clientèle.",
-      links: [
-        { label: `Découvrir les ${rooms.length || "six"} espaces professionnels`, href: "/espaces" },
-        { label: "Consulter les tarifs", href: "/tarifs" },
-        { label: "Demander un créneau", href: rentalHref() },
-        { label: "Programmer une visite", href: questionHref({ category: "visite" }) },
-      ],
-    },
+  const rooms = (spaces.data ?? []).filter(s => s.isActive).sort((a, b) => Number(a.hourlyPrice ?? 0) - Number(b.hourlyPrice ?? 0) || a.surface - b.surface);
+  const catalogue = (trainings.data ?? []).filter(t => t.isActive);
+  const selection = [...featured.flatMap(slug => catalogue.find(t => t.slug === slug) ?? []), ...catalogue.filter(t => !featured.includes(t.slug))].slice(0, 3);
+  const nextOf = (id: number) => (sessions.data ?? []).find(s => s.trainingId === id && s.availability === "open");
+  const lowest = lowestHour(tarifs.data), from = startingPrice(tarifs.data);
+
+  // Image envoyée par l'administration (Images › Page d'accueil), sinon photo réelle des locaux.
+  const slot = (key: HomeImageKey, place: PlaceName) => {
+    const url = c("images", key), alt = c(HOME_IMAGE_ALT_SECTION, key).trim();
+    return isSiteMedia(url) ? { src: url, alt: alt || "Maison Beaux Lieux à Vendeville" } : { src: placeImage(place), alt: placeAlt(place) };
+  };
+  const hero = slot("hero-main", "accueil");
+  const paths = [
+    { key: "formation", title: "Je souhaite me former", action: "Découvrir les formations", href: "/formations", image: slot("home-path-training", "signature") },
+    { key: "espace", title: "Je souhaite louer un espace", action: "Découvrir les espaces", href: "/espaces", image: slot("home-path-space", "essentiel") },
   ];
-  const features = [
-    { title: c("accueil", "f1_title", "Locations flexibles"), desc: c("accueil", "f1_desc", "À l'heure, la demi-journée ou la journée"), Icon: Clock3 },
-    { title: c("accueil", "f2_title", "Cabines équipées"), desc: c("accueil", "f2_desc", "Tout le matériel professionnel est déjà sur place"), Icon: Sparkles },
-    { title: c("accueil", "f3_title", "Sans engagement"), desc: c("accueil", "f3_desc", "Aucune contrainte de bail, totale liberté"), Icon: DoorOpen },
-    { title: c("accueil", "f4_title", "Espaces adaptés"), desc: c("accueil", "f4_desc", "Conçus spécialement pour les métiers de la beauté"), Icon: PanelsTopLeft },
-    { title: c("accueil", "f5_title", "Accueil cosy"), desc: c("accueil", "f5_desc", "Des espaces d'accueil chaleureux pour vos clientes"), Icon: Armchair },
-    { title: c("accueil", "f6_title", "Tarifs abordables"), desc: c("accueil", "f6_desc", "Des prix transparents et compétitifs"), Icon: ReceiptText },
-  ];
+  const figures = [
+    rooms.length > 0 && { value: rooms.length, before: "", after: "espaces professionnels", href: "/espaces" },
+    catalogue.length > 0 && { value: catalogue.length, before: "", after: "formations disponibles", href: "/formations" },
+    lowest && { value: `${euros(lowest.price!)} €`, before: "Dès", after: lowest.taxes === "HT" ? "HT/h" : "TTC/h", href: "/tarifs" },
+  ].filter(f => !!f);
   const address = c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
   const email = c("contact", "email", "maison.beauxlieux@gmail.com");
   const phone = c("contact", "phone", "03.20.16.09.15");
   const hours = [c("contact", "hours_weekday", "Lun - Sam : 8h - 20h"), c("contact", "hours_weekend", "Dim : 9h - 18h")].filter(Boolean);
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Maison Beaux Lieux, ${address}`)}`;
 
   return (
     <div className="bg-mbl-ivory text-mbl-ink">
-      {/* ——— Hero : texte et boutons à gauche, photo réelle à droite (empilés sur mobile) ——— */}
-      <section className="mx-auto grid max-w-7xl items-center gap-8 px-5 pb-12 pt-28 sm:px-8 sm:pt-32 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-16" data-testid="section-hero">
-        <div className="min-w-0">
-          <p className={eyebrow}>Maison Beaux Lieux · Vendeville, près de Lille</p>
-          <h1 className="mt-4 text-balance font-serif text-[clamp(2.2rem,4.6vw,3.9rem)] leading-[1.08] text-mbl-ink" data-testid="text-hero-title">
-            {c("accueil", "hero_heading", HERO_HEADING)}
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">
-            {c("accueil", "hero_lead", HERO_LEAD)}
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link href="/formations" className={primaryButton} data-testid="button-hero-formations">Découvrir les formations <ArrowRight className="h-4 w-4" aria-hidden /></Link>
-            <Link href="/espaces" className={secondaryButton} data-testid="button-hero-espaces">Découvrir les espaces et les tarifs</Link>
-          </div>
-          {from && <p className="mt-5 text-sm font-medium text-mbl-taupe" data-testid="text-hero-starting-price">{from}</p>}
+      <Banner large image={hero.src} alt={hero.alt} position="center 62%" testId="section-hero" titleTestId="text-hero-title" title={c("accueil", "hero_heading", HERO_HEADING)}>
+        <p className="mt-6 max-w-lg font-serif text-[1.35rem] font-medium leading-snug text-mbl-body sm:text-[1.5rem]">{c("accueil", "hero_lead", HERO_LEAD)}</p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <Link href="/formations" className={primaryButton} data-testid="button-hero-formations">Découvrir les formations</Link>
+          <Link href="/espaces" className={secondaryButton} data-testid="button-hero-espaces">Découvrir les espaces</Link>
         </div>
-        <div className="relative min-w-0">
-          <div className="aspect-[4/3] overflow-hidden rounded-3xl bg-mbl-sand shadow-lg shadow-stone-900/10 lg:aspect-[5/4]">
-            {heroImage && <OptimizedImage src={heroImage} alt={heroAlt}
-              className="h-full w-full object-cover" fetchPriority="high" sizes="(min-width: 1024px) 600px, 100vw" data-testid="img-home-hero" />}
-          </div>
-          {!heroCustom && largest && <p className="mt-2 text-right text-xs text-mbl-muted">{shortSpaceName(largest.name)} · {largest.surface} m²</p>}
-        </div>
-      </section>
+      </Banner>
 
-      {/* ——— Deux parcours de même importance ——— */}
-      <section className="mx-auto max-w-7xl px-5 pb-14 sm:px-8" aria-label="Choisir votre parcours">
-        <div className="grid gap-6 md:grid-cols-2">
-          {pathways.map(({ key, title, text, Icon, image, alt, links }) => (
-            <article key={key} className={`${card} flex min-w-0 flex-col overflow-hidden`} data-testid={`home-path-${key}`}>
-              <div className="aspect-[2.2/1] overflow-hidden bg-mbl-sand">
-                {image && <OptimizedImage src={image} alt={alt} loading="lazy" className="h-full w-full object-cover" sizes="(min-width: 768px) 50vw, 100vw" data-testid={`img-home-path-${key}`} />}
-              </div>
-              <div className="flex flex-1 flex-col p-6 sm:p-7">
-                <h2 className="flex items-center gap-3 font-serif text-2xl text-mbl-ink sm:text-[1.7rem]">
-                  <span aria-hidden className="grid h-10 w-10 place-items-center rounded-xl bg-mbl-cream text-mbl-gold-dark"><Icon className="h-5 w-5" /></span>{title}
-                </h2>
-                <p className={`mt-3 ${paragraph}`}>{text}</p>
-                <ul className="mt-5 grid gap-2">
-                  {links.map(l => <li key={l.label}>
-                    <Link href={l.href} className="group flex min-h-11 items-center justify-between gap-3 rounded-lg border border-mbl-line bg-mbl-ivory px-4 text-sm font-medium text-mbl-ink hover:border-mbl-gold hover:bg-white">
-                      {l.label}<ArrowRight className="h-4 w-4 text-mbl-gold-dark transition-transform group-hover:translate-x-0.5" aria-hidden />
-                    </Link>
-                  </li>)}
-                </ul>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      {figures.length > 0 && <section className="border-y border-mbl-line bg-mbl-cream" aria-label="Maison Beaux Lieux en chiffres" data-testid="section-figures">
+        <ul className={`${container} grid py-2 md:grid-cols-3 md:py-6`}>
+          {figures.map((f, i) => <li key={f.href} className={`text-center font-serif text-[1.45rem] italic leading-tight text-mbl-ink lg:text-[1.75rem] ${i ? "border-t border-mbl-line md:border-l md:border-t-0 md:border-mbl-gold/60" : ""}`}>
+            <Link href={f.href} className="block py-3 hover:text-mbl-gold-dark md:py-1">{f.before} <strong className="text-[1.25em] font-semibold text-mbl-gold-dark">{f.value}</strong> {f.after}</Link></li>)}
+        </ul>
+        {from && <p className="sr-only" data-testid="text-hero-starting-price">{from}</p>}
+      </section>}
 
-      {/* ——— 1. Prochaines formations ——— */}
-      <section className="bg-mbl-cream py-14" data-testid="section-sessions">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <UpcomingSessions variant="home" />
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/calendrier" className={secondaryButton}><CalendarDays className="h-4 w-4" aria-hidden /> Voir le calendrier des formations</Link>
+      <section className="py-14 sm:py-16" aria-labelledby="project">
+        <div className={container}>
+          <CenteredTitle id="project" lead="Des formations esthétiques en petits groupes et un coworking beauté près de Lille, réunis dans une même maison à Vendeville.">Choisissez votre projet</CenteredTitle>
+          <div className="mt-9 grid gap-5 md:grid-cols-2 lg:gap-7">
+            {paths.map(p => <Link key={p.key} href={p.href} data-testid={`home-path-${p.key}`}
+              className="group relative isolate flex aspect-[4/3] flex-col items-center justify-end overflow-hidden rounded-xl p-6 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-mbl-gold-dark sm:aspect-[1.55/1] sm:p-9">
+              <OptimizedImage src={p.image.src} alt={p.image.alt} loading="lazy" sizes="(min-width: 768px) 50vw, 100vw" className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" data-testid={`img-home-path-${p.key}`} />
+              <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#2b211b]/90 via-[#2b211b]/45 to-[#2b211b]/5" />
+              <h3 className="font-serif text-[1.9rem] leading-tight text-white sm:text-[2.2rem]">{p.title}</h3>
+              <span className={`${lightButton} mt-5`}>{p.action}</span>
+            </Link>)}
           </div>
         </div>
       </section>
 
-      {/* ——— 2. Les espaces professionnels (photos réelles, tarifs de la grille) ——— */}
-      {rooms.length > 0 && <section className="py-16" data-testid="section-spaces">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <p className={eyebrow}>Location d’espaces</p>
-          <h2 className={`mt-3 ${sectionTitle}`}>Les {rooms.length} espaces professionnels</h2>
-          <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {selection.length > 0 && <section className="pb-14 sm:pb-16" aria-labelledby="trainings" data-testid="section-trainings">
+        <div className={container}>
+          <CenteredTitle id="trainings">Nos formations</CenteredTitle>
+          <ul className="mt-9 grid gap-5 md:grid-cols-3 lg:gap-7">
+            {selection.map(t => {
+              const photo = trainingPhoto(t), next = nextOf(t.id);
+              return <li key={t.id}><Link href={`/formations/${t.slug}`} data-testid={`home-training-${t.slug}`} className="group flex h-full flex-col overflow-hidden rounded-xl bg-mbl-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-mbl-gold-dark">
+                <span className="block aspect-[1.55/1] overflow-hidden"><OptimizedImage src={photo.src} alt={photo.alt} loading="lazy" sizes="(min-width: 768px) 33vw, 100vw" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" /></span>
+                <span className="flex flex-1 flex-col px-5 pb-5 pt-4">
+                  <span className="flex items-center justify-between gap-3"><h3 className="font-serif text-[1.6rem] leading-tight text-mbl-ink">{shortNames[t.slug] ?? t.title}</h3><ArrowRight className="h-5 w-5 shrink-0 text-mbl-gold-dark transition-transform group-hover:translate-x-1" strokeWidth={1.5} aria-hidden /></span>
+                  <span className="mt-1 text-sm text-mbl-body">{[t.duration !== "À définir" && t.duration, `${trainingPriceLabel(t)} TTC`].filter(Boolean).join(" · ")}</span>
+                  <span className="mt-1 text-sm text-mbl-body">{next ? `Prochaine session : ${sessionDates(next).replace(/^Du /, "du ")}` : "Dates à venir"}</span>
+                  <span className="mt-3 text-sm font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Découvrir</span>
+                </span>
+              </Link></li>;
+            })}
+          </ul>
+          <p className="mt-8 text-center"><Link href="/formations" className={secondaryButton}>Voir les {catalogue.length} formations</Link></p>
+        </div>
+      </section>}
+
+      <section className="border-y border-mbl-line bg-mbl-cream py-14 sm:py-16" data-testid="section-sessions"><div className={container}><UpcomingSessions variant="home" /></div></section>
+
+      {rooms.length > 0 && <section className="py-14 sm:py-16" aria-labelledby="spaces" data-testid="section-spaces">
+        <div className={container}>
+          <CenteredTitle id="spaces" lead="Des espaces équipés à louer à l’heure, à la demi-journée, à la journée ou avec un pack d’heures, sans bail commercial.">Nos {rooms.length} espaces de coworking beauté</CenteredTitle>
+          <ul className="mt-9 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-7">
             {rooms.map(room => {
               const t = tarifs.data?.spaces.find(s => s.id === room.id);
               const hour = t?.formats.find(f => f.formula === "hour" && f.price != null);
               const label = hour ? priceLabels(hour, Boolean(t?.seats)) : null;
-              return <li key={room.id} className={`${card} overflow-hidden`} data-testid={`home-space-${room.slug}`}>
-                <Link href={`/espaces/${room.slug}`} className="block">
-                  <div className="aspect-[4/3] overflow-hidden bg-mbl-sand">
-                    {room.imageUrl && <OptimizedImage src={room.imageUrl} alt={room.imageAlt || `Photo de l’${shortSpaceName(room.name)}`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]" sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" />}
-                  </div>
-                  <div className="p-5">
-                    <h3 className="font-serif text-xl text-mbl-ink">{shortSpaceName(room.name)}</h3>
-                    <p className="mt-1 text-sm text-mbl-muted">{room.surface} m² · {room.usageTypes.slice(0, 2).join(", ")}</p>
-                    {label && <p className="mt-3 text-sm text-mbl-ink"><strong className="text-base">{label.amount}</strong> {label.unit}{label.ttcHint && <span className="block text-xs text-mbl-muted">{label.ttcHint}</span>}</p>}
-                  </div>
-                </Link>
-              </li>;
+              return <li key={room.id} data-testid={`home-space-${room.slug}`}><Link href={`/espaces/${room.slug}`} className="group block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-mbl-gold-dark">
+                <span className="block aspect-[1.4/1] overflow-hidden rounded-xl bg-mbl-sand">{room.imageUrl && <OptimizedImage src={room.imageUrl} alt={room.imageAlt || `${shortSpaceName(room.name)}, Maison Beaux Lieux à Vendeville`} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />}</span>
+                <span className="mt-4 flex items-baseline justify-between gap-3"><h3 className="font-serif text-2xl text-mbl-ink">{shortSpaceName(room.name)}</h3><span className="text-sm text-mbl-body">{room.surface} m²</span></span>
+                <span className="mt-1 block text-sm text-mbl-body">{room.usageTypes.slice(0, 2).join(", ")}</span>
+                {label && <span className="mt-2 block text-sm text-mbl-ink"><strong>{label.amount}</strong> {label.unit}{label.ttcHint && <span className="text-mbl-body"> · {label.ttcHint}</span>}</span>}
+              </Link></li>;
             })}
           </ul>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href={rentalHref()} className={primaryButton} data-testid="button-spaces-request">Demander un créneau <ArrowRight className="h-4 w-4" aria-hidden /></Link>
-            <Link href="/tarifs" className={secondaryButton}>Consulter tous les tarifs</Link>
+          <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link href={rentalHref()} className={primaryButton} data-testid="button-spaces-request">Demander un créneau</Link>
+            <Link href="/espaces#comparer" className={secondaryButton}>Comparer les espaces</Link>
           </div>
         </div>
       </section>}
 
-      {/* ——— 3. Solutions de location et forfaits (montants de la grille) ——— */}
-      <section className="bg-mbl-cream py-16" data-testid="section-solutions">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <p className={eyebrow}>Solutions</p>
-          <h2 className={`mt-3 ${sectionTitle}`}>Location ponctuelle ou forfait d’heures</h2>
-          <div className="mt-8 grid gap-6 md:grid-cols-2">
-            <div className={`${card} p-6 sm:p-7`}>
-              <h3 className="font-serif text-2xl">Location ponctuelle</h3>
-              <p className={`mt-3 ${paragraph}`}>À l’heure, à la demi-journée (4 h) ou à la journée (7 h), sans engagement et sans supplément le week-end.</p>
-              {from && <p className="mt-4 text-sm font-medium text-mbl-taupe">{from}</p>}
-              <Link href={rentalHref()} className={`${primaryButton} mt-6`}>Demander un créneau</Link>
-            </div>
-            <div className={`${card} p-6 sm:p-7`}>
-              <h3 className="font-serif text-2xl">Forfaits d’heures</h3>
-              <p className={`mt-3 ${paragraph}`}>{packHours.length ? `Packs de ${packHours.map(h => `${h} h`).join(", ")} prépayés, utilisables dans l’espace choisi pendant leur durée de validité.` : "Packs d’heures prépayés, utilisables dans l’espace choisi."}</p>
-              {packFrom && <p className="mt-4 text-sm font-medium text-mbl-taupe">À partir de {euros(packFrom.price)} € TTC</p>}
-              <Link href="/tarifs#acheter-un-pack" className={`${secondaryButton} mt-6`}>Voir les forfaits</Link>
-            </div>
+      <section className="border-y border-mbl-line bg-mbl-sand/60 py-14 sm:py-16" id="simulateur" aria-labelledby="simulator" data-testid="section-simulator">
+        <div className={container}>
+          <CenteredTitle id="simulator" lead="Choisissez votre activité et votre rythme : le total et la formule la moins chère s’affichent, au tarif en vigueur.">Estimez le coût de votre location</CenteredTitle>
+          <div className="mt-9"><Simulator /></div>
+        </div>
+      </section>
+
+      <section className="bg-mbl-brown py-14 text-mbl-ivory sm:py-16" aria-labelledby="installation" data-testid="section-installation">
+        <div className={container}>
+          <div className="mx-auto max-w-3xl text-center"><h2 id="installation" className="font-serif text-[2rem] leading-tight sm:text-[2.6rem]">De la formation à l’installation</h2><GoldRule className="mx-auto mt-3" /></div>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-0 md:divide-x md:divide-mbl-gold/50">
+            {[
+              { title: "Formez-vous", text: "Apprenez une technique en présentiel, en petit groupe, à Vendeville.", href: "/formations", link: "Choisir une formation" },
+              { title: "Installez-vous", text: "Recevez vos premières clientes dans un espace équipé, à l’heure ou à la journée.", href: "/espaces", link: "Choisir un espace" },
+              { title: "Développez votre clientèle", text: "Ajoutez des heures quand votre agenda se remplit, à l’unité ou en pack.", href: "/tarifs#acheter-un-pack", link: "Voir les packs d’heures" },
+            ].map(s => <li key={s.title} className="md:px-9 md:first:pl-0 md:last:pr-0"><h3 className="font-serif text-2xl">{s.title}</h3><p className="mt-2 leading-relaxed text-mbl-sand">{s.text}</p><Link href={s.href} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline decoration-mbl-gold underline-offset-4">{s.link}</Link></li>)}
+          </ol>
+          <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link href={questionHref({ category: "projet" })} className={lightButton} data-testid="button-installation-project">Parlons de votre projet</Link>
+            <Link href="/coworking-beaute-lille" className={ghostLightButton}>Comprendre le coworking beauté</Link>
           </div>
         </div>
       </section>
 
-      {/* ——— 4. Avantages du coworking beauté ——— */}
-      <section className="py-16" aria-labelledby="advantages" data-testid="section-features">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <p className={eyebrow}>Coworking beauté</p>
-          <h2 id="advantages" className={`mt-3 ${sectionTitle}`}>Les avantages du coworking beauté</h2>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map(({ title, desc, Icon }) => (
-              <li key={title} className={`${card} flex items-start gap-3 p-5`}>
-                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mbl-cream text-mbl-gold-dark"><Icon className="h-5 w-5" /></span>
-                <div><h3 className="font-semibold text-mbl-ink">{title}</h3><p className="mt-1 text-sm leading-relaxed text-mbl-body">{desc}</p></div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ——— 5. De la formation à l'installation professionnelle ——— */}
-      <section className="bg-mbl-brown py-16 text-mbl-ivory" data-testid="section-installation">
-        <div className="mx-auto grid max-w-7xl items-center gap-8 px-5 sm:px-8 lg:grid-cols-[1.2fr_1fr]">
+      <section className="py-14 sm:py-16" aria-labelledby="application" data-testid="section-app">
+        <div className={`${container} grid items-center gap-10 md:grid-cols-[1fr_auto] lg:px-24`}>
           <div>
-            <h2 className="font-serif text-3xl leading-tight sm:text-4xl">Formez-vous aujourd’hui. Lancez votre activité demain.</h2>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-mbl-sand">
-              Maison Beaux Lieux vous accompagne dans l’apprentissage de nouvelles compétences et le développement de votre activité. Après votre formation, profitez de nos espaces professionnels équipés pour accueillir votre propre clientèle, sans les contraintes d’un bail commercial classique.
-            </p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Link href="/coworking-beaute-lille" className={primaryButton}>Découvrir le coworking beauté</Link>
-              <Link href={questionHref({ category: "projet" })} className="inline-flex min-h-12 items-center justify-center rounded-lg border border-mbl-sand/60 px-6 text-sm font-semibold text-mbl-ivory hover:bg-white/10" data-testid="button-installation-project">Être accompagné dans mon projet</Link>
-            </div>
+            <h2 id="application" className={sectionTitle}>Votre espace, depuis votre téléphone</h2><GoldRule className="mt-3" />
+            <p className={`mt-5 max-w-xl ${paragraph}`}>L’application Maison Beaux Lieux s’ouvre dans votre navigateur, sans téléchargement. Vous y consultez les espaces et leurs disponibilités, vous demandez un créneau et vous retrouvez vos réservations et vos packs d’heures.</p>
+            <a href={APP_URL} className={`${primaryButton} mt-7`} data-testid="link-home-app">Ouvrir l’application</a>
           </div>
-          <ul className="grid gap-3 text-sm">
-            <li className="rounded-xl border border-white/15 bg-white/5 p-4"><strong className="block font-serif text-lg">Location ponctuelle</strong>À l’heure, à la demi-journée ou à la journée.</li>
-            <li className="rounded-xl border border-white/15 bg-white/5 p-4"><strong className="block font-serif text-lg">Forfaits d’heures</strong>Des heures prépayées dans l’espace de votre choix.</li>
-          </ul>
+          <img src="/images/application-accueil.webp" alt="Écran d’accueil de l’application Maison Beaux Lieux" width={390} height={780} loading="lazy" className="mx-auto h-auto w-[13.5rem] rounded-[1.6rem] border-[6px] border-mbl-brown" />
         </div>
       </section>
 
-      {/* ——— 6. Équipe et réassurance ——— */}
-      <section className="py-16" data-testid="section-founder">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.3fr_1fr]">
+      <ReviewExcerpt />
+
+      <section className="border-t border-mbl-line bg-mbl-cream py-14 sm:py-16" data-testid="section-founder">
+        <div className={`${container} grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16`}>
           <div>
-            <p className={eyebrow}>L’équipe</p>
-            <h2 className={`mt-3 ${sectionTitle}`}>Un lieu pensé pour les métiers de la beauté</h2>
+            <h2 className={sectionTitle}>Un lieu pensé pour les métiers de la beauté</h2><GoldRule className="mt-3" />
             <div className={`mt-5 space-y-3 ${paragraph}`}>
               <p>{c("accueil", "founder_para1", "Maison Beaux Lieux s'adresse à tous.tes les professionnel.les qui souhaitent exercer leur activité sereinement, en bénéficiant d'un cadre de qualité, d'outils adaptés et du soutien d'une communauté bienveillante.")}</p>
               <p>{c("accueil", "founder_para2", "Que vous soyez esthéticien.ne, formateur.trice ou praticien.ne du bien-être, vous trouverez ici un espace pensé pour vous — alliant formation professionnelle, location de cabines et co-working dédié aux métiers de la beauté.")}</p>
             </div>
-            <Link href="/a-propos" className={`${secondaryButton} mt-6`}>En savoir plus</Link>
+            <ul className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              {[["f1", "Locations flexibles", "À l'heure, la demi-journée ou la journée"], ["f2", "Cabines équipées", "Tout le matériel professionnel est déjà sur place"], ["f3", "Sans engagement", "Aucune contrainte de bail, totale liberté"], ["f4", "Espaces adaptés", "Conçus spécialement pour les métiers de la beauté"], ["f5", "Accueil cosy", "Des espaces d'accueil chaleureux pour vos clientes"], ["f6", "Tarifs abordables", "Des prix transparents et compétitifs"]].map(([k, title, desc]) =>
+                <li key={k} className="border-t border-mbl-beige pt-3 text-sm"><strong className="font-semibold text-mbl-ink">{c("accueil", `${k}_title`, title)}</strong><span className="block text-mbl-body">{c("accueil", `${k}_desc`, desc)}</span></li>)}
+            </ul>
+            <Link href="/a-propos" className={`${secondaryButton} mt-7`}>Découvrir la maison</Link>
           </div>
-          <aside className={`${card} p-6`} aria-label="Certification">
-            <div className="flex items-center gap-4">
-              <img src="/images/qualiopi.jpeg" alt="Logo Qualiopi, processus certifié" width={96} height={96} loading="lazy" className="h-20 w-auto rounded bg-white" />
-              <div>
-                <p className="flex items-center gap-1.5 font-semibold"><BadgeCheck className="h-4 w-4 text-mbl-gold-dark" aria-hidden /> Certification Qualiopi</p>
-                <p className="mt-1 text-sm text-mbl-body">Tech Formation Nord, organisme de formation : certification délivrée au titre de la catégorie « Actions de formation ».</p>
-              </div>
-            </div>
-            <a href="/qualiopi-certificat.pdf" target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-medium text-mbl-gold-dark underline">Consulter le certificat</a>
-            <p className="mt-3 text-xs text-mbl-muted">Une formation n’est jamais automatiquement éligible à un financement : l’équipe étudie chaque demande.</p>
+          <aside className={`${panel} self-start p-6 sm:p-7`} aria-label="Organisme de formation">
+            <h3 className="font-serif text-2xl text-mbl-ink">Tech Formation Nord, organisme de formation</h3>
+            <img src="/images/qualiopi.jpeg" alt="Logo Qualiopi, processus certifié" width={96} height={96} loading="lazy" className="mt-5 h-20 w-auto rounded bg-white" />
+            <p className="mt-4 text-sm leading-relaxed text-mbl-body">Tech Formation Nord est titulaire de la certification Qualiopi, délivrée au titre de la catégorie « Actions de formation ».</p>
+            <a href="/qualiopi-certificat.pdf" target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Consulter le certificat</a>
+            <p className="mt-3 border-t border-mbl-line pt-3 text-sm text-mbl-body">Une formation n’est jamais automatiquement finançable : l’équipe étudie chaque demande.</p>
+            <Link href={questionHref({ category: "financement" })} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Vérifier mes possibilités de financement</Link>
           </aside>
         </div>
       </section>
 
-      {/* ——— 7. Témoignages (masqués tant qu'aucun avis n'est publié) ——— */}
-      <ReviewExcerpt />
-
-      {/* ——— 8. Coordonnées, horaires et accès ——— */}
-      <section className="bg-mbl-cream py-16" data-testid="section-location">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <p className={eyebrow}>Nous trouver</p>
-          <h2 className={`mt-3 ${sectionTitle}`}>Coordonnées, horaires et accès</h2>
-          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <section className="py-14 sm:py-16" data-testid="section-location" aria-labelledby="access">
+        <div className={container}>
+          <CenteredTitle id="access" lead={c("contact", "location_note", "Facilement accessible depuis toute la métropole lilloise.")}>Nous rendre visite</CenteredTitle>
+          <div className="mt-9 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { label: "Adresse", text: `${address} (près de Lille)`, Icon: MapPin, href: "/contact" },
+              { label: "Adresse", text: `${address} (près de Lille)`, Icon: MapPin, href: map, event: "click_directions", external: true },
               { label: "Téléphone", text: phone, Icon: Phone, href: `tel:${phone.replace(/[^\d+]/g, "")}`, event: "click_phone" },
               { label: "E-mail", text: email, Icon: Mail, href: `mailto:${email}`, event: "click_email" },
               { label: "Horaires", text: hours.join(" · "), Icon: Clock3 },
-            ].map(({ label, text, Icon, href, event }) => {
-              const content = <>
-                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-mbl-gold-dark"><Icon className="h-5 w-5" /></span>
-                <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="mt-0.5 block break-words text-sm text-mbl-body">{text}</span></span>
-              </>;
-              const cls = `${card} flex min-w-0 items-center gap-3 p-4`;
-              return !href ? <div key={label} className={cls}>{content}</div>
-                : event ? <a key={label} href={href} className={`${cls} hover:border-mbl-gold`} data-audience-click={event} data-audience-placement="access">{content}</a>
-                : <Link key={label} href={href} className={`${cls} hover:border-mbl-gold`}>{content}</Link>;
+            ].map(({ label, text, Icon, href, event, external }) => {
+              const content = <><Icon className="mt-1 h-5 w-5 shrink-0 text-mbl-gold-dark" strokeWidth={1.5} aria-hidden /><span className="min-w-0"><span className="block font-serif text-xl font-semibold">{label}</span><span className="mt-0.5 block break-words text-sm text-mbl-body">{text}</span></span></>;
+              const cls = "flex min-w-0 items-start gap-3 border-t border-mbl-beige pt-4";
+              return href ? <a key={label} href={href} className={`${cls} hover:border-mbl-gold`} data-audience-click={event} data-audience-placement="access" {...(external && { target: "_blank", rel: "noopener noreferrer" })}>{content}</a> : <div key={label} className={cls}>{content}</div>;
             })}
           </div>
-          <p className="mt-5 text-sm text-mbl-body">{c("contact", "location_note", "Facilement accessible depuis toute la métropole lilloise.")}</p>
-          <div className="mt-6"><ContactLinks app /></div>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Link href="/contact" className={primaryButton} data-testid="button-cta-contact">Nous contacter</Link>
-            <Link href={questionHref({ category: "visite" })} className={secondaryButton}>Programmer une visite</Link>
-            <Link href="/mon-compte?vue=messages" className={secondaryButton} data-testid="button-cta-reserve">Suivre ma demande</Link>
+          <div className="mt-8 flex justify-center"><ContactLinks app /></div>
+          <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link href={questionHref({ category: "visite" })} className={primaryButton}><DoorOpen className="h-5 w-5" strokeWidth={1.5} aria-hidden /> Programmer une visite</Link>
+            <Link href="/contact" className={secondaryButton} data-testid="button-cta-contact">Nous contacter</Link>
+            <Link href={enrollmentHref()} className={secondaryButton}>Demander mon inscription</Link>
           </div>
         </div>
       </section>

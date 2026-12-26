@@ -54,7 +54,7 @@ export function AudiencePreferences() {
       const name = anchor.getAttribute("data-audience-click");
       const placement = anchor.getAttribute("data-audience-placement");
       if ((name === "click_phone" || name === "click_email" || name === "click_directions" || name === "click_whatsapp") &&
-          (placement === "footer" || placement === "access" || placement === "contact")) emitAudience(name, { placement });
+          (placement === "footer" || placement === "access" || placement === "contact" || placement === "mobile_bar")) emitAudience(name, { placement });
     };
     window.addEventListener(openEvent, listener);
     window.addEventListener("storage", onOtherTab);

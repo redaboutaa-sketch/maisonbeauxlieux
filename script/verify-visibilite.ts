@@ -15,6 +15,7 @@ const { landingPages, landingSpaces, landingForTraining, landingPage } = await i
 const V = await import("../shared/visibility");
 const { openingHours, pageSeo, PUBLIC_PAGES } = await import("../shared/seo");
 const { readExport, unzip } = await import("../server/visibility/search-console");
+const { measureRequest, measureRoutes } = await import("../shared/measurement");
 const { preparedArticles } = await import("./seed-articles");
 const app = express();
 app.use(express.json({ limit: "10mb" }));
@@ -62,8 +63,8 @@ try {
   assert.equal(V.whatsappHref("06 12 34 56 78"), "https://wa.me/33612345678"); assert.equal(V.whatsappHref(""), null); assert.equal(V.whatsappHref("03.20.16.09.15"), null);
   assert.equal(V.googleProfileHref("javascript:alert(1)"), null);
   const articles = await preparedArticles();
-  assert.equal(articles.length, 9);
-  ok("Textes : 10 pages distinctes, longueurs, liens, horaires, WhatsApp, 9 brouillons valides");
+  assert.equal(articles.length, 12);
+  ok("Textes : 10 pages distinctes, longueurs, liens, horaires, WhatsApp, 12 brouillons valides");
 
   // ——— Jeu de données ———
   const room = async (name: string, slug: string, usageTypes: string[], equipment: string[]) => (await db.insert(S.spaces).values({ name, slug, description: "Espace de test.", surface: 12, capacity: "5", hourlyPrice: "12", halfDayPrice: "39", dayPrice: "69", equipment, usageTypes }).returning())[0];
@@ -167,6 +168,24 @@ try {
   await call(`${A}/releves`, "POST", { name: "p.csv", data: Buffer.from("Pages,Clics,Impressions\nhttps://a.test/,1,2").toString("base64") }, 400);
   await call(`${A}/synchroniser`, "POST", {}, 409);
   await call(`${A}/performances?periode=12`, "GET", undefined, 400);
+  // ——— Suivi, liens, assistants IA ———
+  assert.equal(p7.movement, null); assert.ok(p7.silent.length > 0 && !p7.silent.some((p: any) => p.path === "/coworking-beaute-lille"));
+  assert.equal(V.assistantOf("https://chatgpt.com/c/1", null), "chatgpt"); assert.equal(V.assistantOf(undefined, "chatgpt.com"), "chatgpt");
+  assert.equal(V.assistantOf("https://www.google.com/", null), undefined); assert.equal(V.assistantOf("https://chatgpt.com.exemple.test/", null), undefined);
+  for (const agent of ["Mozilla/5.0", "Mozilla/5.0", "Googlebot"]) await fetch(origin + "/tarifs?x=1", { headers: { referer: "https://www.perplexity.ai/search", "user-agent": agent } });
+  await new Promise(r => setTimeout(r, 200));
+  await call(`${A}/citations`, "POST", { observedOn: "2027-01-10", assistant: "claude", question: "Où louer une cabine près de Lille ?", result: "cited", note: "" });
+  await call(`${A}/citations`, "POST", { observedOn: "2027-01-10", assistant: "inconnu", question: "Question de test", result: "cited", note: "" }, 400);
+  let follow = (await call(`${A}/suivi?periode=7`)).data;
+  assert.deepEqual([follow.visits.rows, follow.visits.pages], [[{ assistant: "perplexity", visits: 2 }], [{ path: "/tarifs", visits: 2 }]]);
+  assert.deepEqual([follow.citations.length, follow.citations[0].result, follow.articles.length], [1, "cited", 1]);
+  await call(`${A}/citations/${follow.citations[0].id}`, "DELETE");
+  assert.equal((await call(`${A}/suivi?periode=7`)).data.citations.length, 0);
+  const report = (await call(`${A}/liens`, "POST")).data; assert.ok(report.pages > 10 && report.links > 5);
+  await call(`${A}/suivi?periode=7`, "GET", undefined, 401, false); await call(`${A}/liens`, "POST", {}, 401, false);
+  const menu = (await call("/api/navigation")).data; assert.deepEqual([menu.spaces.length, menu.trainings.length], [2, 1]);
+  for (const route of Object.keys(measureRoutes)) assert.ok(measureRequest.safeParse({ name: "page_view", route, session: 1_800_000_000 }).success, `Mesure acceptée : ${route}`);
+  ok("Suivi : pages sans clic, liens, visites d’assistants sans robot, relevés manuels séparés, menu, mesure de toutes les pages");
   assert.throws(() => unzip(Buffer.from("PK\u0003\u0004pas un zip")));
   assert.throws(() => readExport("bombe.zip", zip({ "Pages.csv": "a".repeat(21 * 1024 * 1024) })));
   const list = (await call(`${A}/releves`)).data;

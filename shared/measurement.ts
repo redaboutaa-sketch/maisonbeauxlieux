@@ -21,6 +21,7 @@ export const measureNames = [
   "page_view", "view_formation", "view_espace", "view_calendar", "select_session",
   "start_training_application", "start_space_request", "submit_training_application", "submit_training_date_interest",
   "submit_space_request", "submit_contact", "send_first_message", "click_phone", "click_email", "click_directions", "click_whatsapp",
+  "download_program", "request_financing", "use_simulator",
 ] as const;
 export type MeasureName = typeof measureNames[number];
 export const conversionReceipts = z.enum(["submit_training_application", "submit_training_date_interest", "submit_space_request", "submit_contact", "send_first_message"]);
@@ -30,12 +31,12 @@ export const conversionTicket = z.object({
 }).strict();
 export const measureRequest = z.object({
   name: z.enum(measureNames),
-  route: z.enum(["home", "trainings", "training", "spaces", "space", "calendar", "pricing", "contact", "about", "offer", "reviews", "enrollment", "rental"]),
+  route: z.enum(Object.keys(measureRoutes) as [MeasureRoute, ...MeasureRoute[]]),
   session: z.number().int().min(1_700_000_000).max(4_500_000_000),
   trainingId: z.number().int().min(1).max(2147483647).optional(),
   spaceId: z.number().int().min(1).max(2147483647).optional(),
   sessionId: z.string().uuid().optional(),
-  placement: z.enum(["form", "calendar", "next_sessions", "footer", "access", "contact"]).optional(),
+  placement: z.enum(["form", "calendar", "next_sessions", "footer", "access", "contact", "simulator", "mobile_bar"]).optional(),
   ticket: z.string().max(640).regex(/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/).optional(),
 }).strict();
 export type MeasureFields = Pick<z.infer<typeof measureRequest>, "trainingId" | "spaceId" | "sessionId" | "placement">;

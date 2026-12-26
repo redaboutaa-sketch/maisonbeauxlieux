@@ -1,3 +1,6 @@
+import { placeAlt, placeImage } from "@shared/images";
+import { Banner } from "@/components/premium";
+import { PageBreadcrumbs } from "@/lib/page-seo";
 // Calendrier des formations : sessions publiées (source unique : agenda_sessions, mêmes disponibilités que l'inscription),
 // filtres formation / mois (plusieurs) / disponibilité, mois côte à côte sur ordinateur, empilés sur mobile.
 // Dates seules (aucun horaire affiché, décision du 13/12/2026) ; places calculées sur les inscriptions confirmées.
@@ -36,22 +39,22 @@ function seatsText(s: PublicSession) {
 function SessionTile({ s }: { s: PublicSession }) {
   const open = s.availability === "open";
   return <li id={`session-${s.id}`} className="scroll-mt-28" data-testid={`calendar-session-${s.id}`}>
-    <article className="flex h-full flex-col gap-3 rounded-2xl border border-[#e8dccd] bg-white/80 p-5 shadow-[0_1px_0_rgba(90,70,50,0.04)]">
-      <p className="flex items-center gap-2 text-sm font-medium text-[#7d6a5a]"><CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
+    <article className="flex h-full flex-col gap-3 rounded-2xl border border-mbl-line bg-white/80 p-5 shadow-[0_1px_0_rgba(90,70,50,0.04)]">
+      <p className="flex items-center gap-2 text-sm font-medium text-mbl-brown"><CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
         <time dateTime={s.firstDay} className="first-letter:uppercase">{period(s)}</time></p>
-      <h3 className="font-serif text-xl leading-snug text-[#2c2420]"><Link href={`/formations/${s.slug}`} className="hover:underline">{s.title}</Link></h3>
-      <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#5d4c3f]">
-        {s.price && <div><dt className="sr-only">Tarif</dt><dd className="text-base font-semibold text-[#2c2420]" data-testid="calendar-price">{s.priceFrom ? "À partir de " : ""}{euros(s.price)} <span className="text-xs font-normal text-[#8a7766]">TTC</span></dd></div>}
+      <h3 className="font-serif text-xl leading-snug text-mbl-ink"><Link href={`/formations/${s.slug}`} className="hover:underline">{s.title}</Link></h3>
+      <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-mbl-body">
+        {s.price && <div><dt className="sr-only">Tarif</dt><dd className="text-base font-semibold text-mbl-ink" data-testid="calendar-price">{s.priceFrom ? "À partir de " : ""}{euros(s.price)} <span className="text-xs font-normal text-mbl-body">TTC</span></dd></div>}
         {s.days ? <div className="flex items-center gap-1"><dt className="sr-only">Durée</dt><Clock className="h-3.5 w-3.5" aria-hidden /><dd>{s.days} jour{s.days > 1 ? "s" : ""}</dd></div> : null}
         <div className="flex items-center gap-1"><dt className="sr-only">Lieu</dt><MapPin className="h-3.5 w-3.5" aria-hidden /><dd>Vendeville</dd></div>
       </dl>
-      <p className={`flex items-center gap-1.5 text-sm font-medium ${open ? "text-[#5f7345]" : "text-[#8a7766]"}`} data-testid="calendar-seats"><Users className="h-4 w-4" aria-hidden />{seatsText(s)}</p>
+      <p className={`flex items-center gap-1.5 text-sm font-medium ${open ? "text-[#5f7345]" : "text-mbl-body"}`} data-testid="calendar-seats"><Users className="h-4 w-4" aria-hidden />{seatsText(s)}</p>
       <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
         {open ? <Link href={enrollmentHref(s.trainingId, s.id)} data-testid="calendar-enroll"
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-gradient-to-b from-[#b8945a] to-[#8f6d38] px-5 text-sm font-semibold text-white shadow-sm hover:from-[#a9864d] hover:to-[#7f602f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f6d38] sm:w-auto">
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-gradient-to-b from-[#b8945a] to-[#8f6d38] px-5 text-sm font-semibold text-white shadow-sm hover:from-[#a9864d] hover:to-[#7f602f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mbl-button sm:w-auto">
           Demander une inscription</Link>
-          : <span aria-disabled="true" data-testid="calendar-enroll-disabled" className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md border border-[#d9cbb9] px-5 text-sm text-[#a09080] sm:w-auto">Demander une inscription</span>}
-        <Link href={`/formations/${s.slug}`} className="text-sm font-medium text-[#7d6a5a] underline underline-offset-4">Voir la formation</Link>
+          : <span aria-disabled="true" data-testid="calendar-enroll-disabled" className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-md border border-mbl-beige px-5 text-sm text-[#a09080] sm:w-auto">Demander une inscription</span>}
+        <Link href={`/formations/${s.slug}`} className="text-sm font-medium text-mbl-brown underline underline-offset-4">Voir la formation</Link>
       </div>
     </article>
   </li>;
@@ -82,29 +85,27 @@ export default function Calendrier() {
     const next = months.includes(m) ? months.filter(x => x !== m) : [...months, m].sort();
     update("mois", next.join(","));
   };
-  const chip = (active: boolean) => `min-h-10 rounded-full border px-4 text-sm capitalize transition ${active ? "border-[#8f6d38] bg-[#8f6d38] text-white" : "border-[#d9cbb9] bg-white text-[#5d4c3f] hover:border-[#b8945a]"}`;
-  const selectClass = "block h-11 w-full rounded-md border border-[#d9cbb9] bg-white px-3 text-sm text-[#2c2420] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b8945a]";
-  return <div className="bg-[#faf6f1]">
-    <section className="mx-auto max-w-6xl px-5 pb-6 pt-12 sm:px-8 sm:pt-16">
-      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#9a7b4f]">Maison Beaux Lieux · Vendeville, près de Lille</p>
-      <h1 className="mt-3 font-serif text-4xl leading-tight text-[#2c2420] sm:text-5xl">Calendrier des formations</h1>
-      <p className="mt-4 max-w-2xl text-lg text-[#5d4c3f]">Découvrez nos prochaines sessions de formation esthétique en petits groupes et choisissez les dates qui vous conviennent.</p>
-    </section>
-    <section className="mx-auto max-w-6xl space-y-5 px-5 sm:px-8" aria-label="Filtres">
-      <div className="grid gap-4 rounded-2xl border border-[#e8dccd] bg-white/70 p-5 md:grid-cols-2">
-        <div className="space-y-1.5"><label htmlFor="filter-calendar-training" className="text-sm font-medium text-[#5d4c3f]">Formation</label>
+  const chip = (active: boolean) => `min-h-10 rounded-md border px-4 text-sm capitalize transition ${active ? "border-mbl-button bg-mbl-button text-white" : "border-mbl-beige bg-white text-mbl-body hover:border-mbl-gold"}`;
+  const selectClass = "block h-11 w-full rounded-md border border-mbl-beige bg-white px-3 text-sm text-mbl-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-mbl-gold";
+  return <div className="bg-mbl-ivory">
+    <Banner image={placeImage("signature")} alt={placeAlt("signature")} title="Calendrier des formations" above={<PageBreadcrumbs />}>
+      <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">Découvrez nos prochaines sessions de formation esthétique en petits groupes et choisissez les dates qui vous conviennent.</p>
+    </Banner>
+    <section className="mx-auto max-w-6xl space-y-5 px-5 pt-10 sm:px-8" aria-label="Filtres">
+      <div className="grid gap-4 rounded-2xl border border-mbl-line bg-white/70 p-5 md:grid-cols-2">
+        <div className="space-y-1.5"><label htmlFor="filter-calendar-training" className="text-sm font-medium text-mbl-body">Formation</label>
           <select id="filter-calendar-training" className={selectClass} value={training} onChange={e => update("formation", e.target.value)}>
             <option value="">Toutes les formations</option>{(trainingList.data ?? []).filter(t => t.isActive).map(t => <option key={t.slug} value={t.slug}>{t.title}</option>)}</select></div>
-        <div className="space-y-1.5"><label htmlFor="filter-calendar-open" className="text-sm font-medium text-[#5d4c3f]">Disponibilité</label>
+        <div className="space-y-1.5"><label htmlFor="filter-calendar-open" className="text-sm font-medium text-mbl-body">Disponibilité</label>
           <select id="filter-calendar-open" className={selectClass} value={available} onChange={e => update("disponibilite", e.target.value)}>
             <option value="">Toutes les sessions</option>{Object.entries(availabilityFilters).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-        <fieldset className="md:col-span-2"><legend className="mb-1.5 text-sm font-medium text-[#5d4c3f]">Mois (plusieurs choix possibles)</legend>
+        <fieldset className="md:col-span-2"><legend className="mb-1.5 text-sm font-medium text-mbl-body">Mois (plusieurs choix possibles)</legend>
           <div className="flex flex-wrap gap-2" data-testid="calendar-months">{availableMonths.map(m => <button key={m} type="button" aria-pressed={months.includes(m)} className={chip(months.includes(m))} onClick={() => toggleMonth(m)}>{monthName(m)}</button>)}
-            {!availableMonths.length && listing.isSuccess && <span className="text-sm text-[#8a7766]">Aucune session publiée pour le moment.</span>}</div></fieldset>
+            {!availableMonths.length && listing.isSuccess && <span className="text-sm text-mbl-body">Aucune session publiée pour le moment.</span>}</div></fieldset>
       </div>
-      <div className="flex flex-col gap-1 rounded-2xl bg-[#7d6a5a] px-6 py-5 text-[#faf6f1] sm:flex-row sm:items-center sm:justify-between" data-testid="calendar-capacity">
+      <div className="flex flex-col gap-1 rounded-2xl bg-mbl-brown px-6 py-5 text-mbl-ivory sm:flex-row sm:items-center sm:justify-between" data-testid="calendar-capacity">
         <p className="font-serif text-xl">6 places maximum par session</p>
-        <p className="text-sm text-[#efe4d6]">Des formations en petits groupes pour favoriser un accompagnement personnalisé.</p>
+        <p className="text-sm text-mbl-sand">Des formations en petits groupes pour favoriser un accompagnement personnalisé.</p>
       </div>
     </section>
     <section className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
@@ -114,18 +115,18 @@ export default function Calendrier() {
         {months.map(m => {
           const rows = shown.filter(s => monthOf(s) === m);
           return <section key={m} aria-labelledby={`month-${m}`} className="space-y-4" data-testid={`calendar-month-${m}`}>
-            <h2 id={`month-${m}`} className="border-b border-[#e3d4c1] pb-2 font-serif text-2xl capitalize text-[#2c2420]">{monthName(m)}
-              <span className="ml-2 align-middle text-sm font-normal normal-case text-[#8a7766]">{rows.length} session{rows.length > 1 ? "s" : ""}</span></h2>
-            {rows.length === 0 ? <p className="text-sm text-[#8a7766]">Aucune session ne correspond à ces filtres ce mois-ci.</p>
+            <h2 id={`month-${m}`} className="border-b border-mbl-line pb-2 font-serif text-2xl capitalize text-mbl-ink">{monthName(m)}
+              <span className="ml-2 align-middle text-sm font-normal normal-case text-mbl-body">{rows.length} session{rows.length > 1 ? "s" : ""}</span></h2>
+            {rows.length === 0 ? <p className="text-sm text-mbl-body">Aucune session ne correspond à ces filtres ce mois-ci.</p>
               : <ul className={`grid gap-4 ${months.length === 1 ? "md:grid-cols-2" : ""}`}>{rows.map(s => <SessionTile key={s.id} s={s} />)}</ul>}
           </section>;
         })}
       </div>
-      {listing.isSuccess && !all.length && <div className="mt-6 space-y-3 rounded-2xl border border-[#e8dccd] bg-white/70 p-6">
+      {listing.isSuccess && !all.length && <div className="mt-6 space-y-3 rounded-2xl border border-mbl-line bg-white/70 p-6">
         <p>Les prochaines dates seront annoncées prochainement.</p>
-        <Link href={enrollmentHref()} className="inline-flex min-h-11 items-center rounded-md border border-[#b8945a] px-5 text-sm font-semibold text-[#8f6d38]">Être informé des prochaines dates</Link>
+        <Link href={enrollmentHref()} className="inline-flex min-h-11 items-center rounded-md border border-mbl-gold px-5 text-sm font-semibold text-mbl-button">Être informé des prochaines dates</Link>
       </div>}
-      <p className="mt-10 max-w-3xl text-sm text-[#8a7766]">Une demande d’inscription ne réserve pas de place : l’équipe la confirme selon les places disponibles. Tarifs TTC par session, toutes journées comprises. Lieu : Maison Beaux Lieux, 21 bis rue de Faches, 59175 Vendeville.</p>
+      <p className="mt-10 max-w-3xl text-sm text-mbl-body">Une demande d’inscription ne réserve pas de place : l’équipe la confirme selon les places disponibles. Tarifs TTC par session, toutes journées comprises. Lieu : Maison Beaux Lieux, 21 bis rue de Faches, 59175 Vendeville.</p>
     </section>
   </div>;
 }

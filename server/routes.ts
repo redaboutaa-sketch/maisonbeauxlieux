@@ -19,6 +19,7 @@ import { registerPaymentRoutes, startPaymentReconciler } from "./payment/routes"
 import { registerSpacePhotoRoutes } from "./space-photos";
 import { registerSiteImageRoutes } from "./site-images";
 import { registerPublicVisibility } from "./visibility/public";
+import { registerPublicSite } from "./public-site";
 import { registerVisibilityAdmin } from "./visibility/admin";
 import { isHomeImageKey } from "@shared/home-images";
 import { isAppHost, nativeOrigins } from "./coworking/host";
@@ -378,6 +379,7 @@ export async function registerRoutes(
   if (process.env.NODE_ENV !== "test") startPaymentReconciler();
   registerSpacePhotoRoutes(app);
   registerSiteImageRoutes(app);
+  registerPublicSite(app);
   registerPublicVisibility(app);
   registerVisibilityAdmin(app);
   // Grille publique commune (site et application) : prix TTC, durées des formules, horaires, version servie.

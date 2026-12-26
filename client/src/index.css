@@ -1,3 +1,7 @@
+/* Polices hébergées sur le site (OFL) : aucun appel à un service externe. size-adjust compense le petit œil de Cormorant. */
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 300 700; font-display: swap; size-adjust: 114%; src: url("/fonts/cormorant-garamond-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 300 700; font-display: swap; size-adjust: 114%; src: url("/fonts/cormorant-garamond-latin-wght-italic.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("/fonts/manrope-latin-wght-normal.woff2") format("woff2"); }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,43 +12,43 @@
   --opaque-button-border-intensity: -8;
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
-  --background: 30 25% 95%;
-  --foreground: 20 10% 15%;
-  --border: 30 15% 85%;
-  --card: 30 20% 98%;
+  --background: 34 42% 94%;
+  --foreground: 21 30% 19%;
+  --border: 32 32% 84%;
+  --card: 36 60% 98%;
   --card-foreground: 20 10% 15%;
-  --card-border: 30 15% 90%;
+  --card-border: 32 32% 88%;
   --sidebar: 30 20% 97%;
   --sidebar-foreground: 20 10% 15%;
   --sidebar-border: 30 15% 88%;
-  --sidebar-primary: 16 45% 60%;
+  --sidebar-primary: 25 29% 44%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 30 30% 92%;
   --sidebar-accent-foreground: 20 10% 15%;
-  --sidebar-ring: 16 45% 50%;
+  --sidebar-ring: 25 29% 41%;
   --popover: 30 25% 99%;
   --popover-foreground: 20 10% 15%;
   --popover-border: 30 15% 93%;
-  --primary: 16 45% 55%;
+  --primary: 25 29% 41%;
   --primary-foreground: 0 0% 100%;
   --secondary: 20 10% 20%;
   --secondary-foreground: 30 25% 95%;
-  --muted: 30 15% 90%;
-  --muted-foreground: 20 8% 45%;
-  --accent: 38 35% 85%;
+  --muted: 34 30% 90%;
+  --muted-foreground: 25 13% 39%;
+  --accent: 33 33% 86%;
   --accent-foreground: 20 10% 15%;
   --destructive: 0 54% 55%;
   --destructive-foreground: 0 0% 100%;
-  --input: 30 15% 82%;
-  --ring: 16 45% 50%;
-  --chart-1: 16 45% 55%;
+  --input: 32 26% 76%;
+  --ring: 25 29% 41%;
+  --chart-1: 25 29% 41%;
   --chart-2: 38 35% 65%;
   --chart-3: 30 25% 50%;
   --chart-4: 340 30% 55%;
   --chart-5: 20 40% 45%;
-  --font-sans: 'Plus Jakarta Sans', 'Inter', sans-serif;
-  --font-serif: 'Playfair Display', serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-sans: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond', 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --radius: 0.75rem;
   --shadow-2xs: 0px 1px 2px 0px rgba(0,0,0,0.03);
   --shadow-xs: 0px 1px 3px 0px rgba(0,0,0,0.04);
@@ -146,6 +150,12 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
+  h1, h2, h3 { text-wrap: balance; }
+  body { font-variant-numeric: lining-nums; }
+  h1.font-serif, h2.font-serif, h3.font-serif { font-weight: 600; letter-spacing: -.005em; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
 }
 
 @layer utilities {
@@ -217,4 +227,10 @@
   .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
     inset: -1px;
   }
+}
+
+@layer components {
+  /* Photo fondue dans le crème, comme sur la maquette : à gauche sur grand écran, en haut sur mobile. */
+  .photo-fade { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%); mask-image: linear-gradient(to bottom, transparent 0, #000 22%); }
+  @media (min-width: 1024px) { .photo-fade { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%); mask-image: linear-gradient(to right, transparent 0, #000 30%); } }
 }
