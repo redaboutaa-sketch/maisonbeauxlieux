@@ -1,13 +1,13 @@
 // Recette navigateur du référencement : pages publiques et écran d'administration, 390 px et 1440 px. Lecture seule.
-// Usage : BASIC_AUTH_FILE=<fichier identifiant:motdepasse> node script/browser-visibilite.mjs <origine> <demo.json> <dossier captures>
+// Usage : BASIC_AUTH_FILE=<fichier d’accès> node script/browser-visibilite.mjs <origine> <demo.json> <dossier captures>
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 const require = createRequire(process.env.PLAYWRIGHT_MODULES ?? "/opt/qa/node_modules/");
 const { chromium } = require("playwright-core");
 const [base, demoFile, out] = process.argv.slice(2);
-const basic = process.env.BASIC_AUTH_FILE ? readFileSync(process.env.BASIC_AUTH_FILE, "utf8").trim().split("\n")[0] : "";
-const at = basic.indexOf(":");
-const httpCredentials = at > 0 ? { username: basic.slice(0, at), password: basic.slice(at + 1) } : undefined;
+// Fichier à libellés : « Utilisateur : … » puis « Mot de passe : … ».
+const labels = process.env.BASIC_AUTH_FILE ? Object.fromEntries(readFileSync(process.env.BASIC_AUTH_FILE, "utf8").trim().split("\n").map(l => { const i = l.indexOf(" : "); return [l.slice(0, i).trim(), l.slice(i + 3).trim()]; })) : null;
+const httpCredentials = labels ? { username: labels["Utilisateur"], password: labels["Mot de passe"] } : undefined;
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome" });
 let failed = 0;
 const check = (ok, label) => { if (!ok) failed++; console.log(`${ok ? "OK " : "KO "} ${label}`); };
@@ -17,18 +17,29 @@ const layout = page => page.evaluate(() => ({
   h1: [...document.querySelectorAll("h1")].map(e => e.textContent.trim()), overflow: document.documentElement.scrollWidth - innerWidth,
   broken: [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.src), noAlt: [...document.images].filter(i => !i.hasAttribute("alt")).length,
 }));
+// Une interface réseau qui change sur la machine de test (démarrage d'un conteneur) coupe Chromium : seul ce cas est rejoué.
+async function visit(page, url, errors) {
+  for (let attempt = 1; ; attempt++) {
+    errors.length = 0;
+    let response, failure;
+    try { response = await page.goto(url, { waitUntil: "load" }); await page.waitForTimeout(250); } catch (e) { failure = e; }
+    const interrupted = /ERR_NETWORK_CHANGED/.test(`${failure ?? ""} ${errors.join(" ")}`);
+    if (interrupted && attempt < 4) { console.log(`..  réseau interrompu, page rejouée : ${new URL(url).pathname}`); await page.waitForTimeout(1500); continue; }
+    if (failure) throw failure;
+    return response;
+  }
+}
 try {
   const ctx0 = await browser.newContext({ httpCredentials });
   const sitemap = await (await ctx0.request.get(`${base}/sitemap.xml`)).text();
   const paths = [...sitemap.matchAll(/<loc>https:\/\/[^/<]+([^<]*)<\/loc>/g)].map(m => m[1] || "/");
   await ctx0.close();
+  check(paths.length >= 30, `Sitemap lu : ${paths.length} pages`);
   await Promise.all(views.map(async ([name, viewport]) => {
     const ctx = await browser.newContext({ viewport, httpCredentials, locale: "fr-FR", timezoneId: "Europe/Paris" });
     const page = await ctx.newPage(); const errors = []; watch(page, errors);
     for (const path of paths) {
-      errors.length = 0;
-      const r = await page.goto(base + path, { waitUntil: "load" });
-      await page.waitForTimeout(250);
+      const r = await visit(page, base + path, errors);
       const l = await layout(page);
       const ok = r.status() === 200 && l.h1.length === 1 && l.overflow <= 1 && !l.broken.length && !l.noAlt && !errors.length;
       check(ok, `${name} ${path}${ok ? "" : ` ${JSON.stringify({ ...l, status: r.status(), errors: errors.slice(0, 2) })}`}`);
@@ -47,7 +58,7 @@ try {
   if (role) for (const [name, viewport] of views) {
     const page = await ctx.newPage(); const errors = []; watch(page, errors);
     await page.setViewportSize(viewport);
-    await page.goto(`${base}/admin?section=plus&sous=visibilite`, { waitUntil: "load" });
+    await visit(page, `${base}/admin?section=plus&sous=visibilite`, errors);
     await page.locator('[data-testid="admin-visibility"]').waitFor({ timeout: 15000 });
     for (const tab of ["performances", "pages", "formations", "articles", "redirections"]) {
       await page.locator(`[data-testid="visibility-${tab}"]`).click();

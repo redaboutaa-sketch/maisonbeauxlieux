@@ -169,7 +169,7 @@ export default function TrainingDetail() {
           </div>
         </div>
       </section>
-      <div className="mx-auto max-w-5xl px-6 pt-12"><ContactLinks /></div>
+      <div className="mx-auto max-w-5xl px-6 py-12"><ContactLinks /></div>
       <ReviewExcerpt kind="training" item={training.id} />
       <PageFaq />
     </div>

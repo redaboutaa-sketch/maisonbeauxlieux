@@ -48,7 +48,7 @@ export const landingPages: LandingPage[] = [
     sections: [
       { heading: "Soin du visage ou soin du corps : deux besoins différents", text: [
         "Pour un soin du visage, l’éclairage et la proximité du matériel comptent davantage que la surface. Pour un soin du corps, privilégiez un espace où vous pouvez tourner autour de la table et installer vos accessoires.",
-        "Comparez les fiches ci-dessous : elles indiquent la surface exacte, les équipements présents et les usages prévus." ] },
+        "Comparez les fiches ci-dessus : elles indiquent la surface exacte, les équipements présents et les usages prévus." ] },
       { heading: "Organiser une journée de soins", text: [
         "Prévoyez dans votre créneau le temps d’installation, l’accueil de chaque cliente et la remise en état de la cabine. À partir de plusieurs rendez-vous rapprochés, comparez le prix à l’heure avec celui de la demi-journée ou de la journée." ] },
     ],
@@ -111,7 +111,7 @@ export const landingPages: LandingPage[] = [
       { heading: "Location de fauteuil ou d’un espace : la différence", text: [
         "Dans un salon, la location de fauteuil donne accès à un poste au sein d’un établissement en activité. Chez Maison Beaux Lieux, la réservation porte sur l’espace pour la durée choisie. Vous organisez l’accueil, l’ambiance et vos rendez-vous." ] },
       { heading: "Pour quelles prestations ?", text: [
-        "Les usages publiés de l’espace sont affichés ci-dessous. Si vous prévoyez une technique avec des produits qui dégagent des vapeurs, comme certains lissages, signalez-le dans votre demande afin que l’équipe valide les conditions d’utilisation." ] },
+        "Les usages publiés de l’espace sont affichés ci-dessus. Si vous prévoyez une technique avec des produits qui dégagent des vapeurs, comme certains lissages, signalez-le dans votre demande afin que l’équipe valide les conditions d’utilisation." ] },
     ],
     faq: [
       { question: "Puis-je louer un seul fauteuil ?", answer: "L’offre publiée porte sur l’espace, avec ses équipements. Pour une organisation différente, décrivez votre besoin à l’équipe." },
