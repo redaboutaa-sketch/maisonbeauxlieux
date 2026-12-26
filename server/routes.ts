@@ -18,6 +18,8 @@ import { registerCoworkingRoutes } from "./coworking/routes";
 import { registerPaymentRoutes, startPaymentReconciler } from "./payment/routes";
 import { registerSpacePhotoRoutes } from "./space-photos";
 import { registerSiteImageRoutes } from "./site-images";
+import { registerPublicVisibility } from "./visibility/public";
+import { registerVisibilityAdmin } from "./visibility/admin";
 import { isHomeImageKey } from "@shared/home-images";
 import { isAppHost, nativeOrigins } from "./coworking/host";
 import { registerPlanningRoutes } from "./planning/routes";
@@ -376,6 +378,8 @@ export async function registerRoutes(
   if (process.env.NODE_ENV !== "test") startPaymentReconciler();
   registerSpacePhotoRoutes(app);
   registerSiteImageRoutes(app);
+  registerPublicVisibility(app);
+  registerVisibilityAdmin(app);
   // Grille publique commune (site et application) : prix TTC, durées des formules, horaires, version servie.
   app.get("/api/tarifs", async (_req, res) => {
     try {

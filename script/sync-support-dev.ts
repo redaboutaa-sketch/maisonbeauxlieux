@@ -10,6 +10,7 @@ import * as coworking from "../shared/coworking-db";
 import * as media from "../shared/media-db";
 import * as tarif from "../shared/tarif-db";
 import * as payment from "../shared/payment-db";
+import * as seo from "../shared/seo-db";
 
 if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production" || !process.env.DATABASE_URL) {
   throw new Error("La mise à jour du schéma est réservée à la base de développement.");
@@ -25,10 +26,11 @@ const modules = {
   media: { tables: media, file: "media/0000_space_photos.sql" },
   tarif: { tables: tarif, file: "tarif/0000_tarif_grids.sql" },
   payment: { tables: payment, file: "payment/0000_payment.sql" },
+  seo: { tables: seo, file: "seo/0000_visibilite.sql" },
 };
 const module = process.argv[2] ?? "support";
 const addColumn = /^ALTER TABLE "([a-z_]+)" ADD COLUMN "([a-z_]+)" [a-z ]+;?$/;
-if (module !== "agenda" && module !== "review" && module !== "support" && module !== "planning" && module !== "credit" && module !== "coworking" && module !== "media" && module !== "tarif" && module !== "payment") throw new Error("Module inconnu.");
+if (module !== "agenda" && module !== "review" && module !== "support" && module !== "planning" && module !== "credit" && module !== "coworking" && module !== "media" && module !== "tarif" && module !== "payment" && module !== "seo") throw new Error("Module inconnu.");
 try {
   const config = modules[module];
   const migration = await readFile(new URL(`../migrations/${config.file}`, import.meta.url), "utf8");

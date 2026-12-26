@@ -1,22 +1,26 @@
 import { z } from "zod";
+import { landingPage } from "./landing-pages";
 
 export const measureRoutes = {
   home: ["/", "Accueil"], trainings: ["/formations", "Formations"], training: ["/formations", "Fiche formation"],
   spaces: ["/espaces", "Espaces"], space: ["/espaces", "Fiche espace"], calendar: ["/calendrier", "Calendrier"],
   pricing: ["/tarifs", "Tarifs"], contact: ["/contact", "Contact"], about: ["/a-propos", "À propos"],
   offer: ["/offre-lancement", "Offre de lancement"], reviews: ["/temoignages", "Témoignages"],
+  landing: ["/coworking-beaute-lille", "Location par activité"], advice: ["/conseils", "Conseils"],
   enrollment: ["/inscription-formation", "Demande de formation"], rental: ["/reservation-espace", "Demande de location"],
 } as const;
 export type MeasureRoute = keyof typeof measureRoutes;
 export function measureRoute(path: string): MeasureRoute | undefined {
   if (/^\/formations\/[a-z0-9-]+$/.test(path)) return "training";
   if (/^\/espaces\/[a-z0-9-]+$/.test(path)) return "space";
+  if (landingPage(path)) return "landing";
+  if (/^\/conseils\/[a-z0-9-]+$/.test(path)) return "advice";
   return (Object.keys(measureRoutes) as MeasureRoute[]).find(key => measureRoutes[key][0] === path);
 }
 export const measureNames = [
   "page_view", "view_formation", "view_espace", "view_calendar", "select_session",
   "start_training_application", "start_space_request", "submit_training_application", "submit_training_date_interest",
-  "submit_space_request", "submit_contact", "send_first_message", "click_phone", "click_email", "click_directions",
+  "submit_space_request", "submit_contact", "send_first_message", "click_phone", "click_email", "click_directions", "click_whatsapp",
 ] as const;
 export type MeasureName = typeof measureNames[number];
 export const conversionReceipts = z.enum(["submit_training_application", "submit_training_date_interest", "submit_space_request", "submit_contact", "send_first_message"]);

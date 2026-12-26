@@ -20,6 +20,9 @@ import { priceLabels, taxNotice } from "@shared/tarif";
 
 import { useAudienceView } from "@/lib/audience";
 import { PackShop } from "@/components/packs";
+import { LandingLinks } from "@/components/landing-links";
+import { ContactLinks } from "@/components/contact-links";
+import { landingPages, landingSpaces } from "@shared/landing-pages";
 
 export default function SpaceDetail() {
   const payments = usePaymentConfig();
@@ -150,7 +153,7 @@ export default function SpaceDetail() {
                   <p className="mt-4 text-xs text-[#888]">{taxNotice(tarifs.data?.tax)}, sans supplément le week-end. {requestPaymentText(payments.data?.settlement?.rental).short}</p>
                   <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-space">
                     <Link href={rentalHref(space.id)}>
-                      Demander un créneau
+                      Réserver mon espace
                       <ArrowRight className="ml-2 h-3.5 w-3.5" />
                     </Link>
                   </Button>
@@ -165,6 +168,7 @@ export default function SpaceDetail() {
           <div className="mt-14" id="packs"><PackShop spaceId={space.id} /></div>
         </div>
       </section>
+      <div className="mx-auto max-w-5xl space-y-8 px-6 pb-14"><LandingLinks title="Cet espace convient aussi à votre recherche" paths={landingPages.filter(p => (p.usage || p.equipment) && landingSpaces(p, [space]).length).map(p => p.path)} /><ContactLinks app /></div>
       <ReviewExcerpt kind="rental" item={space.id} />
       <PageFaq />
     </div>

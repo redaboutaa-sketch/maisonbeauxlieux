@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import type { SiteContent, Space, Training } from "@shared/schema";
 import { pageSeo, normalizePath, type SeoData } from "@shared/seo";
+import { landingPage } from "@shared/landing-pages";
+import type { PublicArticle, PublicSeo, PublicTrainingDetails } from "@shared/visibility";
 import { calendarFilterKeys, type PublicSession } from "@shared/agenda";
 
 export function useSeoData(): { path: string; data: SeoData } {
@@ -18,7 +20,12 @@ export function useSeoData(): { path: string; data: SeoData } {
   const { data: trainings } = useQuery<Training[]>({ queryKey: ["/api/trainings"], enabled: path === "/formations" });
   const { data: sessions } = useQuery<PublicSession[]>({ queryKey: [`/api/agenda/training/${training?.id}`], enabled: !!training?.id, staleTime: 0 });
   const { data: tarifs } = useQuery<PublicTarifs>({ queryKey: ["/api/tarifs"], enabled: path === "/espaces" || path === "/tarifs" || !!spaceSlug });
-  return { path, data: { content, space, tarifs, training, trainings, sessions } };
+  const articleSlug = /^\/conseils\/([^/]+)$/.exec(path)?.[1];
+  const { data: seo } = useQuery<PublicSeo>({ queryKey: ["/api/seo"], staleTime: 5 * 60 * 1000 });
+  const { data: article } = useQuery<PublicArticle>({ queryKey: ["/api/seo/articles", articleSlug], enabled: !!articleSlug });
+  const { data: details } = useQuery<PublicTrainingDetails | null>({ queryKey: ["/api/seo/formations", String(training?.id)], enabled: !!training?.id });
+  const { data: spaces } = useQuery<Space[]>({ queryKey: ["/api/spaces"], enabled: !!landingPage(path) });
+  return { path, data: { content, space, tarifs, training, trainings, sessions, seo, article, details, spaces } };
 }
 
 export function PageSeo() {

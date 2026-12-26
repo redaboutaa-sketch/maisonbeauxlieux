@@ -4,10 +4,14 @@ import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
 import { SiInstagram, SiTiktok, SiSnapchat, SiFacebook } from "react-icons/si";
 import logoMbl from "@assets/image_1776263779059.png";
 import { useSiteContent } from "@/lib/site-content";
+import { useQuery } from "@tanstack/react-query";
+import { APP_URL, type PublicSeo } from "@shared/visibility";
+import { landingPages } from "@shared/landing-pages";
 import { openAudiencePreferences } from "@/components/audience-preferences";
 
 export function Footer() {
   const { c } = useSiteContent();
+  const { data: seo } = useQuery<PublicSeo>({ queryKey: ["/api/seo"], staleTime: 5 * 60 * 1000 });
 
   return (
     <footer className="bg-[#2c2c2c] text-white" data-testid="footer">
@@ -52,6 +56,7 @@ export function Footer() {
                 { href: "/contact", label: "Contact" },
                 { href: "/calendrier", label: "Calendrier des formations" },
                 { href: "/temoignages", label: "Témoignages" },
+                ...(seo?.articles.length ? [{ href: "/conseils", label: "Conseils et actualités" }] : []),
                 { href: "/mon-compte?vue=messages", label: "Suivre ma demande" },
                 { href: "/contact#message", label: "Une question ?" },
                 { href: "/confidentialite", label: "Confidentialité" },
@@ -100,7 +105,15 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-16 border-t border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <nav aria-label="Location par activité" className="mt-12 border-t border-white/10 pt-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">Louer selon votre activité, près de Lille</p>
+          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-3">
+            {landingPages.map(p => <li key={p.path}><Link href={p.path} className="text-sm text-white/70 hover:text-white">{p.label}</Link></li>)}
+            <li><a href={APP_URL} className="text-sm text-white/70 underline hover:text-white" data-testid="link-footer-app">Application de réservation</a></li>
+          </ul>
+        </nav>
+
+        <div className="mt-10 border-t border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-white/40" data-testid="text-copyright">
             &copy; {new Date().getFullYear()} Maison Beaux Lieux. Tous droits réservés.
           </p>

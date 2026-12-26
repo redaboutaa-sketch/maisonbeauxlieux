@@ -49,7 +49,7 @@ function TrainingCard({ training, next }: { training: Training; next?: PublicSes
       </dl>
       <div className="mt-5 grid gap-2 sm:grid-cols-2">
         <Link href={`/formations/${training.slug}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-mbl-gold px-4 text-sm font-semibold text-mbl-gold-dark hover:bg-mbl-cream" data-testid={`button-training-detail-${training.id}`}>Voir le programme</Link>
-        <Link href={enrollmentHref(training.id, next?.id)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-mbl-gold px-4 text-sm font-semibold text-white hover:bg-mbl-gold-dark" data-testid={`button-training-reserve-${training.id}`}>Demander mon inscription</Link>
+        <Link href={enrollmentHref(training.id, next?.id)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-mbl-gold px-4 text-sm font-semibold text-white hover:bg-mbl-gold-dark" data-testid={`button-training-reserve-${training.id}`}>M’inscrire à la formation</Link>
       </div>
       <Link href={questionHref({ training: training.slug, category: "financement" })} className="mt-3 text-center text-xs font-medium text-mbl-gold-dark underline">Étudier mon financement</Link>
     </article>
@@ -305,6 +305,7 @@ export default function Formations() {
           <Link href={questionHref({ category: "financement" })} className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mbl-ivory px-6 text-sm font-semibold text-mbl-ink hover:bg-white" data-testid="button-formations-contact">Étudier mon financement <ArrowRight className="h-4 w-4" aria-hidden /></Link>
         </div>
       </section>
+      <section className="bg-mbl-cream px-5 py-14 sm:px-8"><div className="mx-auto max-w-3xl text-center"><h2 className="font-serif text-2xl text-mbl-ink sm:text-3xl">Formez-vous aujourd’hui. Lancez votre activité demain.</h2><p className="mt-4 text-mbl-body">Après votre formation, louez un espace équipé pour recevoir vos premières clientes, sans ouvrir votre propre local.</p><Link href="/coworking-beaute-lille" className="mt-6 inline-flex min-h-12 items-center rounded-lg border border-mbl-gold px-6 text-sm font-semibold text-mbl-gold-dark hover:bg-white">Découvrir le coworking beauté</Link></div></section>
       <PageFaq />
     </div>
   );

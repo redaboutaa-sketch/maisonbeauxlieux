@@ -229,3 +229,4 @@ export * from "./coworking-db";
 export * from "./media-db";
 export * from "./tarif-db";
 export * from "./payment-db";
+export * from "./seo-db";

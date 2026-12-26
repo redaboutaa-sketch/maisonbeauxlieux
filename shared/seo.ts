@@ -3,6 +3,8 @@ import { trainingPriceLabel, trainingPriceOptions } from "./training-pricing";
 import type { SiteContent, Space, Training } from "./schema";
 import { optimizedImageSource } from "./images";
 import { shortSpaceName } from "./agenda";
+import { landingPage, landingSpaces } from "./landing-pages";
+import { servedTowns, socialProfiles, trainingSearchNames, type PublicArticle, type PublicSeo, type PublicTrainingDetails } from "./visibility";
 import { durationText, type PublicTarifs, type TarifFormat } from "./tarif";
 
 export const SITE_URL = "https://maisonbeauxlieux.com";
@@ -15,13 +17,13 @@ export const PUBLIC_PAGES = {
   },
   "/espaces": {
     title: "Location de cabine esthétique près de Lille | Maison Beaux Lieux",
-    description: "Louez une cabine esthétique ou un espace de soins et de modelage équipé à Vendeville, près de Lille : six espaces, tarifs à l’heure HT et TTC, demande de créneau ou de visite.",
+    description: "Cabines et espaces beauté équipés à louer à Vendeville, près de Lille : soins, modelage, onglerie, coiffure, Head Spa. Prix à l’heure, à la journée et visite.",
     label: "Espaces",
     image: "/images/hero-spaces.png",
   },
   "/formations": {
-    title: "Formation esthétique près de Lille : cils, onglerie, head spa | Maison Beaux Lieux",
-    description: "Découvrez les formations esthétiques de Maison Beaux Lieux à Vendeville, près de Lille : programmes, publics concernés, durées, tarifs et sessions disponibles.",
+    title: "Formation esthétique près de Lille : cils, ongles, Head Spa | Maison Beaux Lieux",
+    description: "Formations esthétiques en petits groupes à Vendeville, près de Lille : cils, onglerie, Head Spa, soins, capillaire. Programmes, tarifs, dates 2027 et inscription.",
     label: "Formations",
     image: "/images/hero-formations.png",
   },
@@ -92,6 +94,12 @@ export interface SeoData {
   training?: Training | null;
   trainings?: Training[];
   sessions?: import("./agenda").PublicSession[];
+  /** Espaces publiés : seulement pour les pages de location par activité. */
+  spaces?: Space[];
+  /** Réglages de référencement saisis dans l’administration et articles publiés. */
+  seo?: PublicSeo | null;
+  article?: PublicArticle | null;
+  details?: PublicTrainingDetails | null;
 }
 
 const eur = (v: string) => `${Number(v).toLocaleString("fr-FR")} €`;
@@ -172,18 +180,34 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
     return [
       { question: `À quels usages convient ${shortSpaceName(s.name)} ?`, answer: `Les usages indiqués pour cet espace sont : ${s.usageTypes.join(", ")}. Sa surface est de ${s.surface} m².` },
       { question: "Quel matériel est indiqué pour cet espace ?", answer: `Les équipements publiés sont : ${s.equipment.join(", ")}. Consultez l’équipe si votre activité nécessite d’autres équipements.` },
-      { question: "Comment connaître le tarif et réserver ?", answer: `${spacePriceSentence(s, data.tarifs)} Les packs d’heures sont présentés sur cette fiche et sur la page Tarifs. Utilisez « Demander ce créneau » pour soumettre vos horaires à l’équipe. Aucun paiement n’est demandé en ligne.` },
+      { question: "Comment connaître le tarif et réserver ?", answer: `${spacePriceSentence(s, data.tarifs)} Les packs d’heures sont présentés sur cette fiche et sur la page Tarifs. Utilisez « Demander ce créneau » pour soumettre vos horaires à l’équipe. Aucun paiement n’est demandé à l’envoi : le règlement intervient après la confirmation.` },
     ];
   }
+  const landing = landingPage(path);
+  if (landing) return landing.faq;
   if (data.training) {
     const t = data.training;
     const duration = t.duration && t.duration !== "À définir" ? ` La durée publiée est de ${t.duration}.` : "";
     return [
       { question: `À qui s’adresse la formation ${t.title} ?`, answer: `Le public indiqué est : ${t.audience}.${duration} Contactez l’équipe pour confirmer les prérequis avant de vous inscrire.` },
       { question: "Quel est le tarif de cette formation ?", answer: `Le tarif en fonds propres publié est de ${trainingPriceLabel(t)}${t.priceOptions?.length ? " (deux forfaits possibles)" : ""}.${t.kitIncluded ? " Le kit de démarrage est offert." : ""} Consultez les sessions disponibles et demandez confirmation des conditions d’inscription et d’un éventuel financement.` },
+      ...(data.details?.faq ?? []),
     ];
   }
   return [];
+}
+
+/** Horaires publiés (« Lun - Sam : 8h - 20h ») → Schema.org ; un texte non reconnu n’est pas interprété. */
+export function openingHours(texts: string[]) {
+  const names = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  return texts.flatMap(text => {
+    const m = /^\s*(lun|mar|mer|jeu|ven|sam|dim)[a-zé.]*(?:\s*(?:-|–|au)\s*(lun|mar|mer|jeu|ven|sam|dim)[a-zé.]*)?\s*:?\s*(\d{1,2})\s*h\s*(\d{2})?\s*(?:-|–|à)\s*(\d{1,2})\s*h\s*(\d{2})?\s*$/i.exec(text);
+    if (!m) return [];
+    const first = names.indexOf(m[1].toLowerCase()), last = m[2] ? names.indexOf(m[2].toLowerCase()) : first;
+    if (last < first) return [];
+    return [{ "@type": "OpeningHoursSpecification", dayOfWeek: days.slice(first, last + 1), opens: `${m[3].padStart(2, "0")}:${m[4] ?? "00"}`, closes: `${m[5].padStart(2, "0")}:${m[6] ?? "00"}` }];
+  });
 }
 
 export function pageSeo(pathname: string, data: SeoData = {}) {
@@ -191,17 +215,31 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
   const fixed = PUBLIC_PAGES[path as keyof typeof PUBLIC_PAGES];
   const space = path.startsWith("/espaces/") ? data.space : undefined;
   const training = path.startsWith("/formations/") ? data.training : undefined;
-  const indexable = !!(fixed || space?.isActive || training?.isActive);
-  const title = fixed?.title
+  const landing = landingPage(path);
+  const landingRooms = landing && data.spaces ? landingSpaces(landing, data.spaces) : undefined;
+  const article = /^\/conseils\/[^/]+$/.test(path) ? data.article : undefined;
+  const blog = path === "/conseils";
+  /** La page existe (réponse 200) ; « indexable » peut être retiré dans l’administration, ou faute de contenu réel à présenter. */
+  const exists = !!(fixed || space?.isActive || training?.isActive || landing || article || blog);
+  const override = data.seo?.pages.find(p => p.path === path);
+  const indexable = exists && override?.indexable !== false && !(landing && landingRooms?.length === 0) && !(blog && data.seo && !data.seo.articles.length);
+  const searchName = training ? trainingSearchNames[training.slug] ?? training.title : "";
+  const brand = (text: string) => text.length > 52 ? text : `${text} | Maison Beaux Lieux`;
+  const facts = training ? [training.duration && training.duration !== "À définir" ? training.duration : "", trainingPriceLabel(training)].filter(Boolean).join(", ") : "";
+  const title = override?.title || fixed?.title || landing?.title
+    || (blog ? "Conseils aux professionnels de la beauté | Maison Beaux Lieux" : undefined)
+    || (article ? article.seoTitle || brand(article.title) : undefined)
     || (space?.isActive ? `Location ${shortSpaceName(space.name)} à Vendeville | Maison Beaux Lieux` : undefined)
-    || (training?.isActive ? `Formation ${training.title} près de Lille | Maison Beaux Lieux` : undefined)
+    || (training?.isActive ? brand(`Formation ${searchName} près de Lille`) : undefined)
     || `${PRIVATE_PAGES[path] || "Page non trouvée"} | Maison Beaux Lieux`;
-  const description = fixed?.description
+  const description = override?.description || fixed?.description || landing?.description
+    || (blog ? "Conseils pratiques pour se former, s’installer et développer son activité dans les métiers de la beauté, par Maison Beaux Lieux à Vendeville, près de Lille." : undefined)
+    || article?.excerpt
     || (space?.isActive ? `Louez ${shortSpaceName(space.name)} à Vendeville, près de Lille : ${space.surface} m². Consultez les équipements et tarifs et ${ONLINE_PAYMENTS_ENABLED ? "réservez votre espace beauté" : "contactez-nous pour les disponibilités"}.` : undefined)
-    || (training?.isActive ? `Formation ${training.title} à Vendeville, près de Lille. Découvrez le programme, le public concerné, la durée, le tarif et les sessions disponibles.` : undefined)
+    || (training?.isActive ? `Formation ${searchName} à Vendeville, près de Lille (${facts}). Programme, public, prochaines dates et demande d’inscription.` : undefined)
     || "Maison Beaux Lieux, coworking beauté et formations à Vendeville, près de Lille.";
   const canonical = `${SITE_URL}${path}`;
-  const image = absoluteUrl(space ? spaceImage(space) : training?.imageUrl || fixed?.image || "/images/hero-main.png");
+  const image = absoluteUrl(space ? spaceImage(space) : training?.imageUrl || article?.imageUrl || landingRooms?.find(s => s.imageUrl)?.imageUrl || fixed?.image || "/images/hero-main.png");
   const faq = pageFaq(path, data);
   const orgId = `${SITE_URL}/#organization`;
   const graph: Record<string, unknown>[] = [];
@@ -209,16 +247,21 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
   if (path !== "/") {
     if (space) breadcrumbs.push({ name: "Espaces", url: `${SITE_URL}/espaces` });
     if (training) breadcrumbs.push({ name: "Formations", url: `${SITE_URL}/formations` });
-    breadcrumbs.push({ name: fixed?.label || (space && shortSpaceName(space.name)) || training?.title || PRIVATE_PAGES[path] || "Page non trouvée", url: canonical });
+    if (landing) breadcrumbs.push({ name: "Espaces", url: `${SITE_URL}/espaces` });
+    if (article) breadcrumbs.push({ name: "Conseils", url: `${SITE_URL}/conseils` });
+    breadcrumbs.push({ name: fixed?.label || landing?.label || (blog && "Conseils") || article?.title || (space && shortSpaceName(space.name)) || training?.title || PRIVATE_PAGES[path] || "Page non trouvée", url: canonical });
   }
-  if (indexable) {
+  if (exists) {
     const address = contentValue(data, "contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
     const parsedAddress = address.match(/^(.+?),\s*(\d{5})\s+(.+)$/);
+    const hours = openingHours([contentValue(data, "contact", "hours_weekday", ""), contentValue(data, "contact", "hours_weekend", "")]);
     graph.push({
       "@type": ["Organization", "LocalBusiness"], "@id": orgId,
       name: "Maison Beaux Lieux", url: `${SITE_URL}/`,
       description: "Coworking beauté et formations esthétiques à Vendeville, près de Lille.",
-      logo: `${SITE_URL}/favicon.png`,
+      logo: `${SITE_URL}/favicon.png`, image: `${SITE_URL}/images/section-accueil.webp`,
+      sameAs: socialProfiles, areaServed: servedTowns.map(name => ({ "@type": "City", name })),
+      ...(hours.length && { openingHoursSpecification: hours }),
       telephone: contentValue(data, "contact", "phone", "03.20.16.09.15"),
       email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com"),
       address: parsedAddress ? { "@type": "PostalAddress", streetAddress: parsedAddress[1], postalCode: parsedAddress[2], addressLocality: parsedAddress[3], addressCountry: "FR" } : address,
@@ -242,6 +285,14 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
         "@type": "Offer", name, price, priceCurrency: "EUR", url: canonical,
         priceSpecification: { "@type": "PriceSpecification", price, priceCurrency: "EUR", valueAddedTaxIncluded: !ht },
       })),
+    });
+    if (landing && landingRooms?.length) graph.push({
+      "@type": "ItemList", "@id": `${canonical}#espaces`, name: landing.h1,
+      itemListElement: landingRooms.map((s, i) => ({ "@type": "ListItem", position: i + 1, name: shortSpaceName(s.name), url: `${SITE_URL}/espaces/${s.slug}` })),
+    });
+    if (article) graph.push({
+      "@type": "Article", "@id": `${canonical}#article`, headline: article.title, description, url: canonical, image, inLanguage: "fr-FR",
+      ...(article.publishedAt && { datePublished: article.publishedAt }), dateModified: article.updatedAt, author: { "@id": orgId }, publisher: { "@id": orgId },
     });
     const instances = training ? data.sessions?.slice(0, TRAINING_SESSION_DISPLAY_LIMIT)
       .filter(s => s.trainingId === training.id && s.availability !== "cancelled" && s.slots.length > 0 && s.location)
@@ -276,7 +327,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       mainEntity: faq.map(item => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })),
     });
   }
-  return { path, title, description, canonical, image, indexable, breadcrumbs, faq, schema: { "@context": "https://schema.org", "@graph": graph } };
+  return { path, title, description, canonical, image, exists, indexable, breadcrumbs, faq, schema: { "@context": "https://schema.org", "@graph": graph } };
 }
 
 export function safeJson(value: unknown) {
