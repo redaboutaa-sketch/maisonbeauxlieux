@@ -3,26 +3,13 @@ import { lazy, Suspense } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { PageSeo } from "@/lib/page-seo";
+import { pageModule } from "@/lib/page-module";
 import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
 import { Navbar } from "@/components/navbar";
 import { MobileActions } from "@/components/mobile-actions";
 import { Footer } from "@/components/footer";
 import { AudiencePreferences } from "@/components/audience-preferences";
-import Home from "@/pages/home";
-import Espaces from "@/pages/espaces";
-import SpaceDetail from "@/pages/space-detail";
-import Formations from "@/pages/formations";
-import TrainingDetail from "@/pages/training-detail";
-import Tarifs from "@/pages/tarifs";
-import APropos from "@/pages/a-propos";
-import Contact from "@/pages/contact";
-import Confidentialite from "@/pages/confidentialite";
-import Calendrier from "@/pages/calendrier";
-import Temoignages from "@/pages/temoignages";
-import Landing from "@/pages/landing";
-import Conseils, { Conseil } from "@/pages/conseils";
 import { landingPage, landingPages } from "@shared/landing-pages";
 const Connexion = lazy(() => import("@/pages/connexion"));
 const InscriptionFormation = lazy(() => import("@/pages/inscription-formation"));
@@ -35,10 +22,27 @@ const Paiement = lazy(() => import("@/pages/paiement"));
 const PaiementSucces = lazy(() => import("@/pages/paiement-succes"));
 const PaiementRetour = lazy(() => import("@/pages/paiement-retour"));
 const ReinitialiserMotDePasse = lazy(() => import("@/pages/reinitialiser-mot-de-passe"));
-import OffreLancement from "@/pages/offre-lancement";
 import NotFound from "@/pages/not-found";
 import OnlineBookingUnavailable from "@/pages/online-booking-unavailable";
 import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
+
+const at = (exact: string) => (path: string) => path === exact;
+const under = (prefix: string) => (path: string) => path.startsWith(prefix);
+const Home = pageModule(at("/"), () => import("@/pages/home"));
+const Espaces = pageModule(at("/espaces"), () => import("@/pages/espaces"));
+const SpaceDetail = pageModule(under("/espaces/"), () => import("@/pages/space-detail"));
+const Formations = pageModule(at("/formations"), () => import("@/pages/formations"));
+const TrainingDetail = pageModule(under("/formations/"), () => import("@/pages/training-detail"));
+const Tarifs = pageModule(at("/tarifs"), () => import("@/pages/tarifs"));
+const APropos = pageModule(at("/a-propos"), () => import("@/pages/a-propos"));
+const Contact = pageModule(at("/contact"), () => import("@/pages/contact"));
+const Confidentialite = pageModule(at("/confidentialite"), () => import("@/pages/confidentialite"));
+const Calendrier = pageModule(at("/calendrier"), () => import("@/pages/calendrier"));
+const Temoignages = pageModule(at("/temoignages"), () => import("@/pages/temoignages"));
+const OffreLancement = pageModule(at("/offre-lancement"), () => import("@/pages/offre-lancement"));
+const Landing = pageModule(path => !!landingPage(path), () => import("@/pages/landing"));
+const Conseils = pageModule(at("/conseils"), () => import("@/pages/conseils"));
+const Conseil = pageModule(under("/conseils/"), () => import("@/pages/conseils").then(m => ({ default: m.Conseil })));
 
 const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement", "/calendrier"];
 
@@ -101,12 +105,10 @@ function App({ client = queryClient, ssrPath }: { client?: QueryClient; ssrPath?
   return (
     <QueryClientProvider client={client}>
       <LocationRouter ssrPath={ssrPath}>
-        <TooltipProvider>
           <AuthProvider>
             <AppContent />
             <Toaster />
           </AuthProvider>
-        </TooltipProvider>
       </LocationRouter>
     </QueryClientProvider>
   );

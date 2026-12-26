@@ -19,7 +19,7 @@ export function Footer() {
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <Link href="/">
-              <img src={logoMbl} alt="Maison Beaux Lieux" className="h-24 w-auto object-contain rounded-xl" />
+              <img src={logoMbl} alt="Maison Beaux Lieux" loading="lazy" width={168} height={96} className="h-24 w-auto object-contain rounded-xl" />
             </Link>
             <p className="mt-4 text-sm text-mbl-sand leading-relaxed">
               Votre espace beauté professionnel à Vendeville, près de Lille. Location d'espaces et formations esthétiques.

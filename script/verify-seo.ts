@@ -122,6 +122,7 @@ check((await request("/llms.txt")).status === 200 && (await request("/mcp-contex
 
 // Exercise the production renderer with non-persistent changes. No DB writes.
 const renderer = await import(pathToFileURL(path.resolve("dist/ssr/entry-server.js")).href);
+await renderer.ready;
 const baseQueries = [{ queryKey: ["/api/auth/me"], data: null }, { queryKey: ["/api/content"], data: content }];
 if (spaces.length) {
   const changed = { ...spaces[0], halfDayPrice: "9876.54", name: "Vérification espace non persistée" };

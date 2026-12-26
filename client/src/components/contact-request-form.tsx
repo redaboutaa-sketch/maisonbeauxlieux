@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
-import { categories, categoryKeys, contactRequest, type SupportCategory } from "@shared/support";
+import { contactRequest } from "@shared/contact-request";
+import { categories, categoryKeys, type SupportCategory } from "@shared/support";
 import { supportApi, supportError } from "@/lib/support-api";
 import { emitAudience } from "@/lib/audience";
 

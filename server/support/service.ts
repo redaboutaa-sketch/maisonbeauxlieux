@@ -7,7 +7,8 @@ import {
   supportMail, supportMessages, supportNotifications, supportThreads, planningRoles,
 } from "@shared/schema";
 import { shortSpaceName } from "@shared/agenda";
-import { categories, contactRequest, type RequestKind, type SupportCategory, type SupportContext, type SupportStatus } from "@shared/support";
+import { contactRequest } from "@shared/contact-request";
+import { categories, type RequestKind, type SupportCategory, type SupportContext, type SupportStatus } from "@shared/support";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Thread = typeof supportThreads.$inferSelect;

@@ -18,6 +18,7 @@ import { trainingAliases } from "@shared/visibility";
 import { publicArticle, publicSeo, publicTrainingDetails, redirectTarget } from "./visibility/public";
 
 export type RenderModule = {
+  ready?: Promise<unknown>;
   renderPage: (url: string, queries: { queryKey: string[]; data: unknown }[]) => { html: string; state: unknown };
 };
 
@@ -218,11 +219,16 @@ export async function respondWithPage(req: Request, res: Response, template: str
     <meta name="twitter:image" content="${escapeHtml(seo.image)}" />
     <script id="page-schema" type="application/ld+json">${safeJson(seo.schema)}</script>`;
   const renderer = privatePage ? null : await loadRenderer();
+  await renderer?.ready;
   const rendered = renderer?.renderPage(req.originalUrl, queries);
+  // Photo principale annoncée dès l'en-tête : le navigateur la demande sans attendre l'analyse de la page.
+  const main = /<img\b[^>]*\sfetchpriority="high"[^>]*>/i.exec(rendered?.html ?? "")?.[0];
+  const attribute = (name: string) => new RegExp(`\\s${name}="([^"]+)"`, "i").exec(main ?? "")?.[1];
+  const hero = main && attribute("srcset") ? `\n    <link rel="preload" as="image" imagesrcset="${attribute("srcset")}" imagesizes="${attribute("sizes") ?? "100vw"}" fetchpriority="high" />` : "";
   const html = template
-    .replace("<!--page-head-->", head)
-    .replace("<!--page-body-->", rendered?.html || "")
-    .replace("<!--page-state-->", rendered ? `<script id="page-state" type="application/json">${safeJson(rendered.state)}</script>` : "");
+    .replace("<!--page-head-->", () => head + hero)
+    .replace("<!--page-body-->", () => rendered?.html || "")
+    .replace("<!--page-state-->", () => rendered ? `<script id="page-state" type="application/json">${safeJson(rendered.state)}</script>` : "");
   // Public SSR can contain a signed-in navigation bar: never cache across users.
   res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
   if (status === 200 && !privatePage) countAssistantVisit(req, path);
