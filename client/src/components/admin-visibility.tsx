@@ -9,10 +9,11 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { FollowUpView } from "@/components/admin-visibility-follow-up";
 import { ArticleText } from "@/lib/article-text";
 
 const root = "/api/admin/visibilite";
-const tabs = { performances: "Performances", pages: "Pages", formations: "Fiches formation", articles: "Articles", redirections: "Redirections" } as const;
+const tabs = { performances: "Performances", suivi: "Suivi et assistants IA", pages: "Pages", formations: "Fiches formation", articles: "Articles", redirections: "Redirections" } as const;
 type Tab = keyof typeof tabs;
 const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
@@ -168,7 +169,7 @@ function ArticleForm({ article, close }: { article?: Article; close: () => void 
     <Field label="Texte" hint="## Titre, ### Sous-titre, « - » pour une liste, **gras**, [texte](/page) pour un lien."><Textarea rows={18} value={v.body} onChange={e => setV({ ...v, body: e.target.value })} /></Field>
     <button type="button" className="text-sm underline" onClick={() => setPreview(!preview)}>{preview ? "Masquer l’aperçu" : "Afficher l’aperçu"}</button>{preview && <div className="rounded-md border p-4"><ArticleText text={v.body} /></div>}
     <Field label="Titre SEO" hint="Vide : titre de l’article."><Input value={v.seoTitle} maxLength={120} onChange={e => setV({ ...v, seoTitle: e.target.value })} /></Field>
-    <Field label="Image du site" hint="Exemple : /images/section-studio.png"><Input value={v.imageUrl} onChange={e => setV({ ...v, imageUrl: e.target.value })} /></Field><Field label="Texte alternatif de l’image"><Input value={v.imageAlt} maxLength={300} onChange={e => setV({ ...v, imageAlt: e.target.value })} /></Field>
+    <Field label="Image du site" hint="Exemple : /images/lieu-prestige.webp"><Input value={v.imageUrl} onChange={e => setV({ ...v, imageUrl: e.target.value })} /></Field><Field label="Texte alternatif de l’image"><Input value={v.imageAlt} maxLength={300} onChange={e => setV({ ...v, imageAlt: e.target.value })} /></Field>
     <div className="flex flex-wrap gap-2"><Button disabled={save.isPending}>Enregistrer</Button>{v.status === "draft" ? <Button type="button" variant="outline" disabled={save.isPending} onClick={() => send("published")}>Publier</Button> : <Button type="button" variant="outline" disabled={save.isPending} onClick={() => send("draft")}>Repasser en brouillon</Button>}{article?.status === "draft" && <Button type="button" variant="outline" onClick={() => { if (window.confirm("Supprimer définitivement ce brouillon ?")) save.mutate({ method: "DELETE", url: `articles/${article.id}` }); }}>Supprimer</Button>}<Button type="button" variant="outline" onClick={close}>Fermer</Button></div>
   </form>;
 }
@@ -193,7 +194,7 @@ function Redirections() {
 
 export function AdminVisibility() {
   const [tab, setTab] = useState<Tab>("performances");
-  const View = { performances: Performances, pages: Pages, formations: Trainings, articles: Articles, redirections: Redirections }[tab];
+  const View = { performances: Performances, suivi: FollowUpView, pages: Pages, formations: Trainings, articles: Articles, redirections: Redirections }[tab];
   return <div className="space-y-6" data-testid="admin-visibility"><h1 className="font-serif text-2xl font-bold">Visibilité et référencement</h1>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Rubriques">{(Object.keys(tabs) as Tab[]).map(k => <Button key={k} size="sm" variant={k === tab ? "default" : "outline"} aria-pressed={k === tab} onClick={() => setTab(k)} data-testid={`visibility-${k}`}>{tabs[k]}</Button>)}</div><View /></div>;
 }

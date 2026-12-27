@@ -30,6 +30,8 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    // Les schémas de validation (zod) sont de simples définitions : ceux qu'une page n'utilise pas sont retirés de son script.
+    rollupOptions: { treeshake: { manualPureFunctions: ["z"] } },
   },
   server: {
     fs: {

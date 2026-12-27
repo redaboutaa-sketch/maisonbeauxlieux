@@ -636,7 +636,7 @@ export function AdminContentTab() {
           </CardHeader>
           <CardContent className="space-y-4">
             <FieldEditor section="accueil" fieldKey="hero_heading" label="Titre principal (H1)" multiline rows={2}
-              fallback="Formez-vous. Lancez-vous. Développez votre activité." />
+              fallback="Votre talent mérite un lieu d’exception." />
             <FieldEditor section="accueil" fieldKey="hero_lead" label="Sous-titre" multiline rows={3} fallback="Votre centre de formation esthétique et vos espaces professionnels dédiés aux métiers de la beauté et du bien-être, à Vendeville, près de Lille." />
           </CardContent>
         </Card>

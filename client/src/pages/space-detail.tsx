@@ -6,14 +6,13 @@ import { rentalHref, shortSpaceName } from "@shared/agenda";
 import { questionHref } from "@shared/support";
 import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Maximize, CheckCircle2, ArrowLeft } from "lucide-react";
-import type { Space } from "@shared/schema";
+import type { Space, Training } from "@shared/schema";
 import { spaceImage, spaceImageAlt } from "@shared/seo";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
-import { OptimizedImage } from "@/components/optimized-image";
+import { Banner, CenteredTitle, container, GoldRule, primaryButton, secondaryButton } from "@/components/premium";
+import { Simulator } from "@/components/simulator";
+import { APP_URL } from "@shared/visibility";
 import { euros, formatLabel, pricedFormats, useTarifs } from "@/lib/tarifs";
 import { priceLabels, taxNotice } from "@shared/tarif";
 
@@ -22,7 +21,7 @@ import { useAudienceView } from "@/lib/audience";
 import { PackShop } from "@/components/packs";
 import { LandingLinks } from "@/components/landing-links";
 import { ContactLinks } from "@/components/contact-links";
-import { landingPages, landingSpaces } from "@shared/landing-pages";
+import { landingForTraining, landingPages, landingSpaces } from "@shared/landing-pages";
 
 export default function SpaceDetail() {
   const payments = usePaymentConfig();
@@ -32,6 +31,7 @@ export default function SpaceDetail() {
     enabled: !!params?.slug,
   });
   const tarifs = useTarifs();
+  const trainings = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
 
   useAudienceView("view_espace", space?.id, { spaceId: space?.id });
   useAudienceView("page_view", space?.id, { spaceId: space?.id });
@@ -68,107 +68,72 @@ export default function SpaceDetail() {
     );
   }
 
-  const imgSrc = spaceImage(space);
+  const name = shortSpaceName(space.name);
+  const uses = landingPages.filter(p => (p.usage || p.equipment) && landingSpaces(p, [space]).length);
+  const related = (trainings.data ?? []).filter(t => t.isActive && uses.some(p => p.path === landingForTraining(t.slug)));
+  const heading = "font-serif text-[1.75rem] leading-tight text-mbl-ink";
 
   return (
-    <div>
-      <section className="relative h-[50vh] min-h-[350px] overflow-hidden">
-        <div className="absolute inset-0">
-          <OptimizedImage
-            src={imgSrc}
-            alt={spaceImageAlt(space, `Illustration de ${shortSpaceName(space.name)} — espace beauté professionnel à louer à Vendeville`)}
-            className="h-full w-full object-cover"
-            fetchPriority="high"
-          />
-          <div className="absolute inset-0 bg-black/40" />
+    <div className="bg-mbl-ivory">
+      <Banner image={spaceImage(space)} alt={spaceImageAlt(space, `${name}, espace beauté professionnel à louer à Vendeville`)} titleTestId="text-space-detail-name" title={name} above={<PageBreadcrumbs />}>
+        <p className="mt-5 font-serif text-xl font-medium text-mbl-body">{space.surface} m² · {space.usageTypes.join(", ")}</p>
+        <p className="mt-3 max-w-xl leading-relaxed text-mbl-body">Location d’un espace professionnel beauté à Vendeville, près de Lille.</p>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <Link href={rentalHref(space.id)} className={primaryButton} data-testid="button-reserve-space-top">Demander un créneau</Link>
+          <a href="#simulateur" className={secondaryButton}>Estimer mon coût</a>
         </div>
-        <div className="relative flex h-full items-end pb-12">
-          <div className="mx-auto max-w-5xl w-full px-6">
-            <Link href="/espaces">
-              <Button variant="ghost" size="sm" className="mb-4 text-white/80 hover:text-white hover:bg-white/10 uppercase tracking-widest text-[10px]" data-testid="button-back-spaces">
-                <ArrowLeft className="mr-1 h-3 w-3" />
-                Nos espaces
-              </Button>
-            </Link>
-            <h1 className="font-serif text-3xl font-bold text-white sm:text-4xl lg:text-5xl" data-testid="text-space-detail-name">
-              {shortSpaceName(space.name)}
-            </h1>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Badge className="bg-white/20 text-white border-white/30 text-xs uppercase tracking-wider">
-                <Maximize className="mr-1 h-3 w-3" />
-                {space.surface} m²
-              </Badge>
+      </Banner>
+
+      <section className="border-t border-mbl-line bg-white py-14 sm:py-16">
+        <div className={`${container} grid gap-12 lg:grid-cols-[1.45fr_1fr] lg:gap-16`}>
+          <div className="space-y-11">
+            <p className="text-lg leading-relaxed text-mbl-body" data-testid="text-space-detail-description">{space.description}</p>
+            <div>
+              <h2 className={heading}>Équipements</h2><GoldRule className="mt-3" />
+              <ul className="mt-5 grid gap-x-8 sm:grid-cols-2">{space.equipment.map(e => <li key={e} className="border-b border-mbl-line py-2.5 text-mbl-body">{e}</li>)}</ul>
+            </div>
+            <div>
+              <h2 className={heading}>Activités prévues</h2><GoldRule className="mt-3" />
+              <p className="mt-5 text-mbl-body">{space.usageTypes.join(", ")}.</p>
+              <p className="mt-2 text-sm text-mbl-body">Votre pratique n’est pas citée ? <Link href={questionHref({ space: space.slug })} className="font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Posez la question</Link> avant de réserver.</p>
+            </div>
+            <div>
+              <h2 className={heading}>Conditions de réservation</h2><GoldRule className="mt-3" />
+              <ul className="mt-5 space-y-2.5 text-mbl-body">
+                {tarifs.data?.hours && <li><strong className="font-semibold text-mbl-ink">Horaires :</strong> {tarifs.data.hours}.</li>}
+                <li><strong className="font-semibold text-mbl-ink">Disponibilités :</strong> elles s’affichent pour chaque jour dans <a href={APP_URL} className="font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">l’application</a>, et l’équipe confirme chaque créneau.</li>
+                <li><strong className="font-semibold text-mbl-ink">Règlement :</strong> {requestPaymentText(payments.data?.settlement?.rental).short}</li>
+                <li><strong className="font-semibold text-mbl-ink">Durée :</strong> l’installation et le nettoyage sont compris dans le créneau réservé.</li>
+              </ul>
             </div>
           </div>
+          <aside className="self-start rounded-xl border border-mbl-line bg-mbl-cream p-6 sm:p-8 lg:sticky lg:top-24">
+            <h2 className={heading}>Tarifs</h2>
+            <div className="mt-4 divide-y divide-mbl-beige" data-testid="table-space-pricing">
+              {priceRows.map(({ label, amount, hint }) => <div key={label} className="flex items-center justify-between gap-3 py-3">
+                <span className="text-sm text-mbl-body">{label}</span>
+                <span className="text-right"><span className="block font-serif text-xl font-semibold text-mbl-ink">{amount}</span>{hint && <span className="block text-xs text-mbl-body">{hint}</span>}</span>
+              </div>)}
+            </div>
+            {published?.seats && <p className="mt-4 text-sm text-mbl-body" data-testid="text-per-seat">Tarif horaire d’un <strong>poste individuel</strong>, et non de la privatisation de toute la salle.{published.seats.booking ? ` ${published.seats.count} postes : choisissez le nombre de postes lors de la demande.` : " La réservation de plusieurs postes simultanés n’est pas encore ouverte : l’équipe confirme les conditions."}</p>}
+            <p className="mt-4 text-xs leading-relaxed text-mbl-body">{taxNotice(tarifs.data?.tax)}, sans supplément le week-end.</p>
+            <Link href={rentalHref(space.id)} className={`${primaryButton} mt-6 w-full`} data-testid="button-reserve-space">Demander un créneau</Link>
+            <Link href={questionHref({ space: space.slug, category: "visite" })} className={`${secondaryButton} mt-3 w-full`} data-testid="button-visit-space">Programmer une visite</Link>
+          </aside>
         </div>
       </section>
 
-      <section className="py-20 bg-white">
-        <div className="mx-auto max-w-5xl px-6">
-          <PageBreadcrumbs />
-          <p className="mb-8 text-sm text-[#666]">Location d’un espace professionnel beauté à Vendeville, près de Lille. Les équipements, usages et tarifs ci-dessous correspondent à cet espace.</p>
-          <div className="grid gap-12 lg:grid-cols-5">
-            <div className="lg:col-span-3">
-              <p className="text-[#666] leading-[1.9] text-base" data-testid="text-space-detail-description">
-                {space.description}
-              </p>
-
-              <div className="mt-12">
-                <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">Équipements</h2>
-                <div className="mx-auto mt-2 h-px w-12 bg-primary mb-6" style={{ marginLeft: 0 }} />
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {space.equipment.map((eq, i) => (
-                    <li key={i} className="flex items-center gap-3 text-sm text-[#666]">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
-                      {eq}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="mt-12">
-                <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">Usages</h2>
-                <div className="mt-2 h-px w-12 bg-primary mb-6" />
-                <div className="flex flex-wrap gap-2">
-                  {space.usageTypes.map((usage, i) => (
-                    <Badge key={i} variant="outline" className="text-xs uppercase tracking-wider border-[#ddd] text-[#666]">{usage}</Badge>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2">
-              <Card className="sticky top-28 border border-[#eee] shadow-none">
-                <CardContent className="p-8">
-                  <h2 className="font-serif text-lg font-bold text-[#2c2c2c]">Tarifs</h2>
-                  <div className="mt-6 space-y-2" data-testid="table-space-pricing">
-                    {priceRows.map(({ label, amount, hint }, i) => (
-                      <div key={label} className={`flex items-center justify-between gap-3 py-3 ${i === priceRows.length - 1 ? "" : "border-b border-[#eee]"}`}>
-                        <span className="text-sm text-[#888]">{label}</span>
-                        <span className="text-right"><span className="block text-base font-bold text-[#2c2c2c]">{amount}</span>{hint && <span className="block text-xs text-[#888]">{hint}</span>}</span>
-                      </div>
-                    ))}
-                  </div>
-                  {published?.seats && <p className="mt-4 text-xs text-[#555]" data-testid="text-per-seat">Tarif horaire d’un <strong>poste individuel</strong>, et non de la privatisation de toute la salle.{published.seats.booking ? ` ${published.seats.count} postes : choisissez le nombre de postes lors de la demande.` : " La réservation de plusieurs postes simultanés n’est pas encore ouverte : l’équipe confirme les conditions."}</p>}
-                  <p className="mt-4 text-xs text-[#888]">{taxNotice(tarifs.data?.tax)}, sans supplément le week-end. {requestPaymentText(payments.data?.settlement?.rental).short}</p>
-                  <Button asChild className="mt-8 h-auto w-full whitespace-normal py-3 text-center text-xs uppercase tracking-widest" size="lg" data-testid="button-reserve-space">
-                    <Link href={rentalHref(space.id)}>
-                      Réserver mon espace
-                      <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" className="mt-3 h-auto w-full whitespace-normal border-mbl-gold py-3 text-center text-xs uppercase tracking-widest text-mbl-gold-dark" size="lg" data-testid="button-visit-space">
-                    <Link href={questionHref({ space: space.slug, category: "visite" })}>Programmer une visite</Link>
-                  </Button>
-                  <Link href={questionHref({ space: space.slug })} className="mt-4 block text-center text-sm font-medium underline">Poser une question</Link>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-          <div className="mt-14" id="packs"><PackShop spaceId={space.id} /></div>
-        </div>
-      </section>
-      <div className="mx-auto max-w-5xl space-y-8 px-6 pb-14"><LandingLinks title="Cet espace convient aussi à votre recherche" paths={landingPages.filter(p => (p.usage || p.equipment) && landingSpaces(p, [space]).length).map(p => p.path)} /><ContactLinks app /></div>
+      <section id="simulateur" className="scroll-mt-16 border-y border-mbl-line bg-mbl-sand/60 py-14 sm:py-16" aria-labelledby="simulator"><div className={container}>
+        <CenteredTitle id="simulator">Estimez votre coût dans cet espace</CenteredTitle>
+        <div className="mt-9"><Simulator spaceId={space.id} /></div>
+      </div></section>
+      <div className={`${container} scroll-mt-16 py-14`} id="packs"><PackShop spaceId={space.id} /></div>
+      {related.length > 0 && <section className="border-t border-mbl-line bg-mbl-cream py-14" aria-labelledby="related"><div className={container}>
+        <h2 id="related" className={heading}>Se former avant de s’installer ici</h2>
+        <p className="mt-3 text-mbl-body">Ces formations préparent à des pratiques possibles dans cet espace.</p>
+        <ul className="mt-5 flex flex-wrap gap-3">{related.map(t => <li key={t.id}><Link href={`/formations/${t.slug}`} className="inline-flex min-h-11 items-center rounded-md border border-mbl-beige bg-white px-4 text-sm font-semibold text-mbl-ink hover:border-mbl-gold">Formation {t.title}</Link></li>)}</ul>
+      </div></section>}
+      <div className={`${container} space-y-8 py-14`}><LandingLinks title="Cet espace convient aussi à votre recherche" paths={uses.map(p => p.path)} /><ContactLinks app /></div>
       <ReviewExcerpt kind="rental" item={space.id} />
       <PageFaq />
     </div>

@@ -5,7 +5,7 @@ import path from "node:path";
 import { PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, pageSeo } from "../shared/seo";
 import { landingPages, landingSpaces } from "../shared/landing-pages";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
-import type { PublicSeo } from "../shared/visibility";
+import { trainingSearchNames, type PublicSeo } from "../shared/visibility";
 import { ONLINE_PAYMENTS_ENABLED } from "../shared/payment-policy";
 import type { SiteContent, Space, Training } from "../shared/schema";
 
@@ -58,6 +58,9 @@ for (const route of routes) {
   check(/<meta name="robots" content="index, follow"/.test(html), `${route} : indexable`);
   check(/<html lang="fr"/.test(html), `${route} : langue française`);
   check(res.headers.get("cache-control")?.includes("no-store"), `${route} : données SSR sans cache périmé`);
+  check(!/\/images\/(?:hero-|section-)/.test(root), `${route} : aucun ancien visuel d’illustration`);
+  check(!/fonts\.googleapis|fonts\.gstatic/.test(html), `${route} : polices hébergées sur le site`);
+  check([...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`)].every(p => root.includes(`href="${p}"`)), `${route} : toutes les fiches reliées par le menu`);
   const scripts = Array.from(html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g));
   check(scripts.length === 1, `${route} : un seul graphe JSON-LD`);
   const schema = JSON.parse(scripts[0][1]);
@@ -115,6 +118,10 @@ if (!ONLINE_PAYMENTS_ENABLED) {
   }
 }
 check((await request("/api/contact", { method: "POST", headers: { "Content-Type": "application/json", "X-Site-Request": "1" }, body: "{}" })).status === 400, "Formulaire contact invalide rejeté sans création de message");
+for (const space of spaces) {
+  const res = await request(`/api/simulateur?espace=${space.id}&duree=120&venues=3`);
+  check(res.status === 200 && (await res.json()).options.length > 0, `${space.slug} : simulateur calculé par le serveur`);
+}
 const robots = await (await request("/robots.txt")).text();
 check(robots.includes("User-agent: Googlebot") && robots.includes("User-agent: Bingbot") && robots.includes("User-agent: OAI-SearchBot"), "Robots : accès de recherche explicite");
 check(robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`), "Robots : sitemap déclaré");
@@ -122,6 +129,7 @@ check((await request("/llms.txt")).status === 200 && (await request("/mcp-contex
 
 // Exercise the production renderer with non-persistent changes. No DB writes.
 const renderer = await import(pathToFileURL(path.resolve("dist/ssr/entry-server.js")).href);
+await renderer.ready;
 const baseQueries = [{ queryKey: ["/api/auth/me"], data: null }, { queryKey: ["/api/content"], data: content }];
 if (spaces.length) {
   const changed = { ...spaces[0], halfDayPrice: "9876.54", name: "Vérification espace non persistée" };
@@ -133,7 +141,10 @@ if (trainings.length) {
   const changed = { ...trainings[0], price: "8765.43", priceOptions: [], title: "Vérification formation non persistée" };
   const output = renderer.renderPage(`/formations/${changed.slug}`, [...baseQueries, { queryKey: ["/api/trainings", changed.slug], data: changed }, { queryKey: ["/api/trainings", changed.slug, "sessions"], data: [] }]);
   check(decode(output.html).includes(Number(changed.price).toLocaleString("fr-FR")), "Production SSR : prix de formation mis à jour");
-  check(pageSeo(`/formations/${changed.slug}`, { content, training: changed }).title.includes(changed.title), "Métadonnées formation synchronisées");
+  // Sans nom de recherche choisi, le titre suit le catalogue ; avec un nom de recherche, celui-ci fait foi (modifiable dans l'administration).
+  check(pageSeo("/formations/essai-non-publie", { content, training: { ...changed, slug: "essai-non-publie" } }).title.includes(changed.title), "Métadonnées formation synchronisées");
+  const named = trainings.find(t => trainingSearchNames[t.slug]);
+  if (named) check(pageSeo(`/formations/${named.slug}`, { content, training: named }).title.toLowerCase().includes(trainingSearchNames[named.slug].split(/[ :]/)[0].toLowerCase()), "Métadonnées formation : nom de recherche utilisé");
   const variants = { ...changed, priceOptions: [{ label: "Forfait 1", price: "690.00" }, { label: "Forfait 2", price: "850.00" }] };
   const variantOutput = renderer.renderPage(`/formations/${changed.slug}`, [...baseQueries, { queryKey: ["/api/trainings", changed.slug], data: variants }, { queryKey: ["/api/trainings", changed.slug, "sessions"], data: [] }]);
   check(decode(variantOutput.html).includes("850") && decode(variantOutput.html).includes("Deux forfaits possibles"), "Production SSR : les deux forfaits sont affichés");

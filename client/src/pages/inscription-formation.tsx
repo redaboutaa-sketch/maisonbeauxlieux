@@ -79,11 +79,11 @@ export default function InscriptionFormation() {
           {quote.data && <QuoteDisplay data={quote.data} />}
           <PrivacyNotice />
           <ErrorText error={quote.error || request.error} />
-          {(quote.isError || request.isError) && <Button type="button" variant="outline" onClick={() => { request.reset(); quote.mutate(); }}>Actualiser le récapitulatif</Button>}
+          {(quote.isError || request.isError) && <Button className="min-h-11" type="button" variant="outline" onClick={() => { request.reset(); quote.mutate(); }}>Actualiser le récapitulatif</Button>}
         </>}
         <div className="flex flex-wrap gap-2">
-          {step > 0 && <Button type="button" variant="outline" onClick={() => go(step - 1)}>Précédent</Button>}
-          <Button type="submit" disabled={request.isPending || (step === 2 && (!quote.data || quote.isPending)) || (step === 0 && (!training || !selectedVariant || (sessionId !== "interest" && !eligible.some(s => s.id === sessionId))))}>
+          {step > 0 && <Button className="min-h-11" type="button" variant="outline" onClick={() => go(step - 1)}>Précédent</Button>}
+          <Button className="min-h-11" type="submit" disabled={request.isPending || (step === 2 && (!quote.data || quote.isPending)) || (step === 0 && (!training || !selectedVariant || (sessionId !== "interest" && !eligible.some(s => s.id === sessionId))))}>
             {step < 2 ? "Continuer" : request.isPending ? "Enregistrement…" : sessionId === "interest" ? "M’informer des prochaines dates" : "Envoyer ma demande"}
           </Button>
         </div>

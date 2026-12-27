@@ -3,7 +3,8 @@ import type { Express, Request, RequestHandler } from "express";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { supportAgents, supportMail, supportMailEvents, users } from "@shared/schema";
-import { categoryKeys, claimRequest, contactRequest, referenceSchema, replyRequest, statusKeys } from "@shared/support";
+import { contactRequest } from "@shared/contact-request";
+import { categoryKeys, claimRequest, referenceSchema, replyRequest, statusKeys } from "@shared/support";
 import { db } from "../db";
 import {
   SupportError, claimThread, createContact, editThread, getActor, getThread, listThreads, markRead,

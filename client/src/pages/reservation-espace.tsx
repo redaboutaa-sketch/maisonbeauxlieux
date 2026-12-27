@@ -23,7 +23,9 @@ export default function ReservationEspace() {
   const [offer] = useState(p.get("offre") === "lancement" && !launchOfferHidden(c(LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, "visible")) ? "lancement" : undefined);
   const spaces = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
   const [slot, setSlot] = useState<Slot>({ start: "", end: "" });
-  const [formula, setFormula] = useState("");
+  // Choix faits dans le simulateur (?formule=…&duree=…) : conservés, modifiables, et toujours recalculés par le serveur.
+  const [formula, setFormula] = useState(Object.hasOwn(formulas, p.get("formule") ?? "") ? p.get("formule")! : "");
+  const wanted = /^\d{2,3}$/.test(p.get("duree") ?? "") ? Number(p.get("duree")) : 0;
   const [guests, setGuests] = useState("");
   const [use, setUse] = useState("");
   const [needs, setNeeds] = useState("");
@@ -61,7 +63,12 @@ export default function ReservationEspace() {
         <h2 className="font-serif text-xl font-bold">{["Espace et créneau souhaité", "Votre activité et vos coordonnées", "Vérifier la demande"][step]}</h2>
         {step === 0 && <>
           <Choice id="rental-space" label="Espace *" value={spaceId} change={setSpace} items={(spaces.data ?? []).map(s => [String(s.id), shortSpaceName(s.name)])} placeholder="Choisir un espace" required />
-          <Dates slot={slot} setSlot={setSlot} prefix="rental" />
+          <Dates slot={slot} prefix="rental" setSlot={next => {
+            // Première saisie du début : la fin est proposée d'après la durée choisie, sans changer de jour.
+            const planned = formula === "hour" ? wanted : tarifs.data?.spaces.find(s => s.id === Number(spaceId))?.formats.find(f => f.formula === formula)?.max ?? 0;
+            const end = planned && next.start && !slot.end && !next.end ? new Date(Date.parse(`${next.start}:00Z`) + planned * 60_000).toISOString().slice(0, 16) : "";
+            setSlot(end && end.slice(0, 10) === next.start.slice(0, 10) ? { ...next, end } : next);
+          }} />
           <Choice id="rental-formula" label="Formule souhaitée *" value={formula} change={setFormula} items={Object.entries(formulas)} placeholder="Choisir" required />
           <Field id="rental-guests" label="Nombre total de personnes présentes, vous compris *" value={guests} change={setGuests} type="number" min={1} max={200} required />
           <p className="text-xs text-muted-foreground">Comptez toutes les personnes : vous, vos assistant·e·s et vos client·e·s ou apprenant·e·s (ex. 1 formatrice + 4 apprenantes = 5).</p>
@@ -85,8 +92,8 @@ export default function ReservationEspace() {
           {(quote.isError || request.isError) && <Button variant="outline" type="button" onClick={() => { request.reset(); quote.mutate(); }}>Actualiser le récapitulatif</Button>}
         </>}
         <div className="flex flex-wrap gap-2">
-          {step > 0 && <Button type="button" variant="outline" onClick={() => { request.reset(); setStep(step - 1); }}>Précédent</Button>}
-          <Button type="submit" disabled={request.isPending || packRequest.isPending || (withPack && step === 0 && minutes > 0 && !packUsable(minutes, pack)) || (step === 2 && (!quote.data || quote.isPending))}>{step < 2 ? "Continuer" : request.isPending ? "Enregistrement…" : "Envoyer ma demande"}</Button>
+          {step > 0 && <Button className="min-h-11" type="button" variant="outline" onClick={() => { request.reset(); setStep(step - 1); }}>Précédent</Button>}
+          <Button className="min-h-11" type="submit" disabled={request.isPending || packRequest.isPending || (withPack && step === 0 && minutes > 0 && !packUsable(minutes, pack)) || (step === 2 && (!quote.data || quote.isPending))}>{step < 2 ? "Continuer" : request.isPending ? "Enregistrement…" : "Envoyer ma demande"}</Button>
         </div>
       </form>}
     <Link href="/espaces" className="inline-block text-sm font-medium underline">Voir les espaces coworking</Link>

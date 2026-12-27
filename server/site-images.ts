@@ -8,6 +8,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { mediaSiteImages, siteContent } from "@shared/schema";
 import { HOME_IMAGES, HOME_IMAGE_ALT_SECTION, isHomeImageKey, type HomeImageKey } from "@shared/home-images";
+import { sendMedia } from "./image-variants";
 import { db } from "./db";
 import { alt, decode, handle, PhotoError, requireDirection, types, upload, type PhotoType } from "./space-photos";
 
@@ -65,8 +66,7 @@ export function registerSiteImageRoutes(app: Express) {
       const [image] = await db.select({ bytes: mediaSiteImages.bytes, contentType: mediaSiteImages.contentType, sha256: mediaSiteImages.sha256 })
         .from(mediaSiteImages).where(eq(mediaSiteImages.id, match[1]));
       if (!image || types[image.contentType] !== match[2]) return res.status(404).end();
-      res.set({ "Content-Type": image.contentType, "Cache-Control": "public, max-age=31536000, immutable", ETag: `"${image.sha256.slice(0, 32)}"`,
-        "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" }).send(image.bytes);
+      await sendMedia(req, res, image);
     } catch { res.status(503).end(); }
   });
 }

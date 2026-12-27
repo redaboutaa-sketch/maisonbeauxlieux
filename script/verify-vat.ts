@@ -202,6 +202,15 @@ try {
   assert.deepEqual(priceLabels(sigFormats[0]), { amount: "20 € HT", unit: "/ heure", ttcHint: "soit 24 € TTC" });
   const [stored] = await db.select({ hourly: S.spaces.hourlyPrice }).from(S.spaces).where(eq(S.spaces.id, signature.id));
   assert.equal(stored.hourly, "20.00", "Valeur du catalogue jamais modifiée");
+  // Simulateur public : mêmes montants que le devis du serveur, au centime.
+  const simulation = async (duree: number, venues = 1) => visitor(`/api/simulateur?espace=${signature.id}&duree=${duree}&venues=${venues}`);
+  const option = (r: any, key: string) => r.options.find((o: any) => o.key === key);
+  assert.deepEqual((({ ht, vat, ttc }) => [ht, vat, ttc])(option(await simulation(60), "hour")), ["20.00", "4.00", q.price]);
+  assert.equal(option(await simulation(90), "hour").ttc, q90.price); assert.equal(option(await simulation(240), "half_day").ttc, half.price);
+  assert.deepEqual([option(await simulation(240), "half_day").ht, option(await simulation(240), "half_day").vat], [null, null], "Formule publiée TTC : aucune décomposition inventée");
+  const several = await simulation(120, 5);
+  assert.equal(option(several, "hour").ttc, "240.00"); assert.equal(several.best, several.options[0].key); assert.ok(several.options.every((o: any) => Number(o.ttc) >= Number(several.options[0].ttc)));
+  await visitor("/api/simulateur?espace=1&duree=10", "GET", undefined, 400); await visitor("/api/simulateur?espace=999999&duree=60", "GET", undefined, 404);
   ok("TVA 20 % confirmée : 1 h Signature = 20,00 € HT + 4,00 € TVA = 24,00 € TTC (1 h 30 : 30 + 6 = 36 €) ; demi-journée 69 € et journée 119 € inchangées (TTC) ; catalogue et grille publique « 20 € HT / heure, soit 24 € TTC » ; valeur du catalogue intacte");
 
   // ——— 4. Stripe : montant TTC validé transmis une fois ; demande antérieure conservée à son montant ———

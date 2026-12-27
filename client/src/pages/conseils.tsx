@@ -5,7 +5,7 @@ import { enrollmentHref, rentalHref } from "@shared/agenda";
 import { OptimizedImage } from "@/components/optimized-image";
 import { ArticleText } from "@/lib/article-text";
 import { PageBreadcrumbs } from "@/lib/page-seo";
-import { primaryButton, secondaryButton } from "@/pages/home";
+import { primaryButton, secondaryButton } from "@/components/premium";
 import NotFound from "@/pages/not-found";
 
 const day = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }).format(new Date(iso));

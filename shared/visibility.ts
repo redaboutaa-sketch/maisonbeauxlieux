@@ -75,4 +75,26 @@ export type Performance = {
   months: { month: string; goal: number | null; clicks: number | null; days: number; daysInMonth: number }[];
   requests: { training: number; rental: number; visit: number; funding: number; start: string; end: string } | null;
   apiConfigured: boolean;
+  /** Écarts de clics par page entre deux relevés de même durée ; null tant que le second n'existe pas. */
+  movement: { rising: PageMove[]; falling: PageMove[] } | null;
+  /** Pages publiées et indexables sans aucun clic dans le relevé ; null sans détail par page. */
+  silent: { path: string; impressions: number }[] | null;
 };
+export type PageMove = { path: string; now: number; before: number };
+export const assistants = { chatgpt: "ChatGPT", perplexity: "Perplexity", claude: "Claude", gemini: "Gemini", copilot: "Copilot", mistral: "Le Chat (Mistral)" } as const;
+export type Assistant = keyof typeof assistants;
+const assistantHosts: [RegExp, Assistant][] = [[/(^|\.)(chatgpt\.com|chat\.openai\.com)$/, "chatgpt"], [/(^|\.)perplexity\.ai$/, "perplexity"], [/(^|\.)claude\.ai$/, "claude"], [/^gemini\.google\.com$/, "gemini"], [/^copilot\.microsoft\.com$/, "copilot"], [/^chat\.mistral\.ai$/, "mistral"]];
+/** Assistant d'origine d'une visite, d'après le site de provenance ou l'étiquette ajoutée par ChatGPT ; undefined si non identifiable. */
+export function assistantOf(referer: string | undefined, source: string | null): Assistant | undefined {
+  const hosts = [source ?? ""];
+  try { hosts.push(new URL(referer ?? "").hostname); } catch { /* provenance absente */ }
+  return hosts.flatMap(h => assistantHosts.find(([pattern]) => pattern.test(h.toLowerCase()))?.[1] ?? [])[0];
+}
+export const citationInput = z.object({ observedOn: z.string().date(), assistant: z.enum(Object.keys(assistants) as [Assistant, ...Assistant[]]), question: line(300).pipe(z.string().min(5)), result: z.enum(["cited", "mentioned", "absent"]), note: prose(600) }).strict();
+export type FollowUp = {
+  metadata: { path: string; issues: string[] }[];
+  articles: { path: string; title: string; clicks: number | null; impressions: number | null }[]; drafts: number;
+  visits: { start: string; end: string; rows: { assistant: string; visits: number }[]; pages: { path: string; visits: number }[] };
+  citations: { id: string; observedOn: string; assistant: string; question: string; result: "cited" | "mentioned" | "absent"; note: string }[];
+};
+export type LinkReport = { pages: number; links: number; broken: { path: string; status: number; from: string[] }[]; redirected: { path: string; to: string; from: string[] }[] };

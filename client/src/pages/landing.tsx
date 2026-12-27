@@ -1,7 +1,7 @@
 // Page de location par activité : textes propres à chaque besoin (shared/landing-pages.ts), espaces, photos et prix servis par la base.
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, CheckCircle2, MapPin } from "lucide-react";
+import { CheckCircle2, MapPin } from "lucide-react";
 import type { Space, Training } from "@shared/schema";
 import { rentalHref, shortSpaceName } from "@shared/agenda";
 import { questionHref } from "@shared/support";
@@ -15,7 +15,8 @@ import { PageBreadcrumbs, PageFaq, useSeoData } from "@/lib/page-seo";
 import { useSiteContent } from "@/lib/site-content";
 import { euros, formatLabel, pricedFormats, useTarifs } from "@/lib/tarifs";
 import NotFound from "@/pages/not-found";
-import { primaryButton, secondaryButton } from "@/pages/home";
+import { placeAlt, placeImage } from "@shared/images";
+import { Banner, primaryButton, secondaryButton } from "@/components/premium";
 
 export default function Landing() {
   const [location] = useLocation();
@@ -29,19 +30,18 @@ export default function Landing() {
   const rooms = landingSpaces(page, spaces.data ?? []);
   const linked = page.trainings.flatMap(slug => trainings.data?.find(t => t.slug === slug && t.isActive) ?? []);
   const intro = seo?.pages.find(p => p.path === page.path)?.intro || page.intro;
+  const photo = rooms.find(r => r.imageUrl);
   const single = rooms.length === 1 ? rooms[0] : undefined;
 
   return <div className="bg-mbl-ivory text-mbl-ink">
-    <section className="mx-auto max-w-7xl px-5 pb-12 pt-28 sm:px-8 sm:pt-32">
-      <PageBreadcrumbs />
-      <h1 className="max-w-4xl text-balance font-serif text-4xl leading-tight sm:text-5xl" data-testid="text-landing-title">{page.h1}</h1>
-      <p className="mt-5 max-w-3xl whitespace-pre-line text-lg leading-relaxed text-mbl-body">{intro}</p>
+    <Banner image={photo ? spaceImage(photo) : placeImage("accueil")} alt={photo ? spaceImageAlt(photo, `${shortSpaceName(photo.name)}, Maison Beaux Lieux à Vendeville`) : placeAlt("accueil")} titleTestId="text-landing-title" title={page.h1} above={<PageBreadcrumbs />}>
+      <p className="mt-5 max-w-xl whitespace-pre-line leading-relaxed text-mbl-body">{intro}</p>
       <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-        <Link href={rentalHref(single?.id)} className={primaryButton} data-testid="button-landing-reserve">Réserver mon espace <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+        <Link href={rentalHref(single?.id)} className={primaryButton} data-testid="button-landing-reserve">Réserver mon espace</Link>
         <Link href={questionHref({ space: single?.slug, category: "visite" })} className={secondaryButton} data-testid="button-landing-visit">Programmer une visite</Link>
       </div>
-      <p className="mt-4 text-sm text-mbl-muted">Votre demande est confirmée par l’équipe. Aucun paiement à l’envoi.</p>
-    </section>
+      <p className="mt-4 text-sm text-mbl-body">Votre demande est confirmée par l’équipe. Aucun paiement à l’envoi.</p>
+    </Banner>
 
     <section className="bg-mbl-cream py-14" aria-labelledby="landing-spaces">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
@@ -52,7 +52,7 @@ export default function Landing() {
             const published = tarifs.data?.spaces.find(s => s.id === room.id);
             const name = shortSpaceName(room.name);
             return <li key={room.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-mbl-line bg-white" data-testid={`landing-space-${room.slug}`}>
-              <div className="aspect-[4/3] bg-mbl-sand"><OptimizedImage src={spaceImage(room)} alt={spaceImageAlt(room, `${name}, à louer à Vendeville près de Lille`)} loading="lazy" className="h-full w-full object-cover" sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw" /></div>
+              <div className="aspect-[4/3] overflow-hidden bg-mbl-sand"><OptimizedImage src={spaceImage(room)} alt={spaceImageAlt(room, `${name}, à louer à Vendeville près de Lille`)} loading="lazy" className="h-full w-full scale-[1.05] object-cover" sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw" /></div>
               <div className="flex flex-1 flex-col p-5">
                 <h3 className="font-serif text-2xl"><Link href={`/espaces/${room.slug}`} className="hover:text-mbl-gold-dark">{name}</Link></h3>
                 <p className="mt-1 text-sm text-mbl-muted">{room.surface} m²</p>

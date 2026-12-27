@@ -11,11 +11,14 @@ import type { SeoData } from "../shared/seo";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
 import { llmsTxt } from "./llms";
 import { sendHtml } from "./compress";
+import { siteMenu } from "./public-site";
+import { countAssistantVisit } from "./visibility/assistants";
 import { landingPage, landingPages, landingSpaces } from "@shared/landing-pages";
 import { trainingAliases } from "@shared/visibility";
 import { publicArticle, publicSeo, publicTrainingDetails, redirectTarget } from "./visibility/public";
 
 export type RenderModule = {
+  ready?: Promise<unknown>;
   renderPage: (url: string, queries: { queryKey: string[]; data: unknown }[]) => { html: string; state: unknown };
 };
 
@@ -118,8 +121,9 @@ export async function respondWithPage(req: Request, res: Response, template: str
     if (path === "/offre-lancement" && launchOfferHidden(contentValue(data, LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, ""))) return res.redirect(302, "/tarifs");
     data.seo = await publicSeo();
     queries.push({ queryKey: ["/api/seo"], data: data.seo });
+    queries.push({ queryKey: ["/api/navigation"], data: await siteMenu() });
     queries.push({ queryKey: ["/api/content"], data: data.content });
-    if (path === "/espaces" || path === "/tarifs" || path === "/" || landing) {
+    if (path === "/espaces" || path === "/tarifs" || path === "/" || landing || spaceSlug || trainingSlug) {
       data.spaces = await storage.getSpaces();
       queries.push({ queryKey: ["/api/spaces"], data: data.spaces });
     }
@@ -133,7 +137,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
       data.tarifs = await publicTarifs().catch(() => null);
       if (data.tarifs) queries.push({ queryKey: ["/api/tarifs"], data: data.tarifs });
     }
-    if (path === "/formations" || path === "/tarifs" || path === "/calendrier" || landing) {
+    if (path === "/formations" || path === "/" || path === "/tarifs" || path === "/calendrier" || landing || spaceSlug) {
       data.trainings = await storage.getTrainings();
       queries.push({ queryKey: ["/api/trainings"], data: data.trainings });
     }
@@ -215,13 +219,19 @@ export async function respondWithPage(req: Request, res: Response, template: str
     <meta name="twitter:image" content="${escapeHtml(seo.image)}" />
     <script id="page-schema" type="application/ld+json">${safeJson(seo.schema)}</script>`;
   const renderer = privatePage ? null : await loadRenderer();
+  await renderer?.ready;
   const rendered = renderer?.renderPage(req.originalUrl, queries);
+  // Photo principale annoncée dès l'en-tête : le navigateur la demande sans attendre l'analyse de la page.
+  const main = /<img\b[^>]*\sfetchpriority="high"[^>]*>/i.exec(rendered?.html ?? "")?.[0];
+  const attribute = (name: string) => new RegExp(`\\s${name}="([^"]+)"`, "i").exec(main ?? "")?.[1];
+  const hero = main && attribute("srcset") ? `\n    <link rel="preload" as="image" imagesrcset="${attribute("srcset")}" imagesizes="${attribute("sizes") ?? "100vw"}" fetchpriority="high" />` : "";
   const html = template
-    .replace("<!--page-head-->", head)
-    .replace("<!--page-body-->", rendered?.html || "")
-    .replace("<!--page-state-->", rendered ? `<script id="page-state" type="application/json">${safeJson(rendered.state)}</script>` : "");
+    .replace("<!--page-head-->", () => head + hero)
+    .replace("<!--page-body-->", () => rendered?.html || "")
+    .replace("<!--page-state-->", () => rendered ? `<script id="page-state" type="application/json">${safeJson(rendered.state)}</script>` : "");
   // Public SSR can contain a signed-in navigation bar: never cache across users.
   res.status(status).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
+  if (status === 200 && !privatePage) countAssistantVisit(req, path);
   if (filteredPage) res.set("X-Robots-Tag", "noindex, follow");
   else if (!seo.indexable) res.set("X-Robots-Tag", "noindex, nofollow");
   return sendHtml(req, res, html);

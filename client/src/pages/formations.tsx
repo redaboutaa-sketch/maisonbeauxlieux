@@ -5,7 +5,7 @@ import { enrollmentHref } from "@shared/agenda";
 import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, Clock, Info, CalendarDays } from "lucide-react";
+import { ArrowRight, Clock, CalendarDays } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Training, TrainingSession } from "@shared/schema";
@@ -13,7 +13,9 @@ import type { PublicSession } from "@shared/agenda";
 import { questionHref } from "@shared/support";
 import { isTrainingCategory, trainingCategories, trainingCategory, type TrainingCategory } from "@shared/training-categories";
 import { useLocation, useSearch } from "wouter";
-import { PageFaq } from "@/lib/page-seo";
+import { placeAlt, trainingPhoto } from "@shared/images";
+import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
+import { Banner, container, primaryButton, secondaryButton } from "@/components/premium";
 import { OptimizedImage } from "@/components/optimized-image";
 import { TrainingPrice } from "@/components/training-price";
 
@@ -33,25 +35,29 @@ const dayLabel = (s: PublicSession) => {
 function TrainingCard({ training, next }: { training: Training; next?: PublicSession }) {
   const category = trainingCategory(training.slug);
   const status = next ? seatStatus(next) : null;
+  const photo = trainingPhoto(training);
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-mbl-line bg-white/90 p-6 shadow-sm shadow-stone-900/5 transition-colors hover:border-mbl-gold/60" data-testid={`card-training-${training.id}`}>
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-mbl-line bg-white" data-testid={`card-training-${training.id}`}>
+      <OptimizedImage src={photo.src} alt={photo.alt} loading="lazy" sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw" className="aspect-[1.7/1] w-full object-cover" />
+      <div className="flex flex-1 flex-col p-6">
       <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] text-mbl-gold-dark">
         {category && <span>{trainingCategories[category]}</span>}
         {training.duration && training.duration !== "À définir" && <span className="inline-flex items-center gap-1 text-mbl-muted"><Clock className="h-3 w-3" aria-hidden />{training.duration}</span>}
       </div>
-      <h2 className="mt-3 font-serif text-xl leading-snug text-mbl-ink" data-testid={`text-training-title-${training.id}`}>{training.title}</h2>
+      <h2 className="mt-3 font-serif text-[1.7rem] leading-tight text-mbl-ink" data-testid={`text-training-title-${training.id}`}>{training.title}</h2>
       <p className="mt-2 text-sm text-mbl-muted"><span className="font-medium text-mbl-body">Public et prérequis :</span> {training.audience}</p>
       <p className="mt-3 line-clamp-3 flex-1 text-sm leading-relaxed text-mbl-body">{training.description}</p>
       <dl className="mt-5 grid gap-2 rounded-xl bg-mbl-ivory p-4 text-sm">
         <div className="flex items-baseline justify-between gap-3"><dt className="text-mbl-muted">Tarif</dt><dd className="font-semibold text-mbl-ink" data-testid={`text-training-price-fp-${training.id}`}><TrainingPrice training={training} /></dd></div>
         <div className="flex items-baseline justify-between gap-3"><dt className="text-mbl-muted">Prochaine session</dt><dd className="text-right font-medium text-mbl-ink" data-testid={`text-training-next-${training.id}`}>{next ? dayLabel(next) : "Dates à venir"}</dd></div>
-        {status && <div className="flex justify-end"><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.tone}`}>{status.label}</span></div>}
+        {status && <div className="flex items-baseline justify-between gap-3"><dt className="text-mbl-muted">Places</dt><dd className={`rounded px-2.5 py-0.5 text-xs font-semibold ${status.tone}`}>{status.label}</dd></div>}
       </dl>
       <div className="mt-5 grid gap-2 sm:grid-cols-2">
-        <Link href={`/formations/${training.slug}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-mbl-gold px-4 text-sm font-semibold text-mbl-gold-dark hover:bg-mbl-cream" data-testid={`button-training-detail-${training.id}`}>Voir le programme</Link>
-        <Link href={enrollmentHref(training.id, next?.id)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg bg-mbl-gold px-4 text-sm font-semibold text-white hover:bg-mbl-gold-dark" data-testid={`button-training-reserve-${training.id}`}>M’inscrire à la formation</Link>
+        <Link href={`/formations/${training.slug}`} className={`${secondaryButton} !px-3 !text-base`} data-testid={`button-training-detail-${training.id}`}>Voir le programme</Link>
+        <Link href={enrollmentHref(training.id, next?.id)} className={`${primaryButton} !px-3 !text-base`} data-testid={`button-training-reserve-${training.id}`}>Demander mon inscription</Link>
       </div>
       <Link href={questionHref({ training: training.slug, category: "financement" })} className="mt-3 text-center text-xs font-medium text-mbl-gold-dark underline">Étudier mon financement</Link>
+      </div>
     </article>
   );
 }
@@ -72,7 +78,7 @@ export default function Formations() {
   const others = active.some(t => !trainingCategory(t.slug));
   const shown = active.filter(t => !category || (category === "autres" ? !trainingCategory(t.slug) : trainingCategory(t.slug) === category));
   const pick = (value: string | null) => navigate(value ? `/formations?categorie=${value}` : "/formations", { replace: true });
-  const chip = (on: boolean) => `inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors ${on ? "border-mbl-gold bg-mbl-gold text-white" : "border-mbl-line bg-white text-mbl-body hover:border-mbl-gold"}`;
+  const chip = (on: boolean) => `inline-flex min-h-10 items-center rounded-md border px-4 text-sm font-medium transition-colors ${on ? "border-mbl-button bg-mbl-button text-white" : "border-mbl-line bg-white text-mbl-body hover:border-mbl-gold"}`;
   const { data: sessions } = useQuery<TrainingSession[]>({
     queryKey: ["/api/training-sessions"],
     enabled: ONLINE_PAYMENTS_ENABLED,
@@ -94,55 +100,17 @@ export default function Formations() {
 
   return (
     <div>
-      <section className="bg-mbl-ivory px-5 pb-10 pt-28 sm:px-8 sm:pt-32">
-        <div className="mx-auto max-w-7xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[.22em] text-mbl-gold-dark">Maison Beaux Lieux · Vendeville, près de Lille</p>
-          <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-tight text-mbl-ink sm:text-5xl" data-testid="text-formations-title">Formations esthétiques près de Lille</h1>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-mbl-body">À Vendeville, découvrez les programmes, publics, durées, tarifs et prochaines sessions de nos formations professionnelles en esthétique, en petits groupes de 6 personnes maximum.</p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Link href="/calendrier" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-mbl-gold px-6 text-sm font-semibold text-white hover:bg-mbl-gold-dark"><CalendarDays className="h-4 w-4" aria-hidden /> Calendrier des formations</Link>
-            <Link href={questionHref({ category: "financement" })} className="inline-flex min-h-12 items-center justify-center rounded-lg border border-mbl-gold px-6 text-sm font-semibold text-mbl-gold-dark hover:bg-mbl-cream">Étudier mon financement</Link>
-          </div>
-        </div>
-      </section>
-      <section className="py-12 bg-[#f9f6f2] border-b border-[#ece8e2]">
-        <div className="mx-auto max-w-5xl px-6">
-          <div className="flex flex-col sm:flex-row gap-6 sm:gap-12 items-start sm:items-center">
-            <div className="flex items-start gap-4">
-              <div className="shrink-0 flex h-10 w-10 items-center justify-center bg-white border border-[#ece8e2]">
-                <span className="font-serif text-primary font-bold text-sm">FP</span>
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-[#2c2c2c]">Fonds propres</p>
-                <p className="mt-1 text-xs text-[#888] leading-relaxed max-w-xs">
-                  Tarif pour un financement personnel ou par votre structure.
-                </p>
-              </div>
-            </div>
-            <div className="hidden sm:block w-px h-10 bg-[#ddd]" />
-            <div className="flex items-start gap-4">
-              <div className="shrink-0 flex h-10 w-10 items-center justify-center bg-primary/5 border border-primary/20">
-                <span className="font-serif text-primary font-bold text-[9px] text-center leading-tight">DEVIS</span>
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-primary">Projet de financement</p>
-                <p className="mt-1 text-xs text-[#888] leading-relaxed max-w-xs">
-                  Demandez un devis et une confirmation de l’éligibilité de la formation au dispositif envisagé.
-                </p>
-              </div>
-            </div>
-            <div className="hidden sm:block w-px h-10 bg-[#ddd]" />
-            <div className="flex items-start gap-3">
-              <Info className="h-4 w-4 text-[#bbb] mt-0.5 shrink-0" />
-              <p className="text-xs text-[#aaa] leading-relaxed max-w-xs">
-                Un financement n’est pas automatique. Contactez-nous avant votre inscription pour examiner votre situation.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <Banner image="/images/lieu-signature.webp" alt={placeAlt("signature")} titleTestId="text-formations-title" title="Formations esthétiques près de Lille" above={<PageBreadcrumbs />}>
+        <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">À Vendeville, découvrez les programmes, publics, durées, tarifs et prochaines sessions de nos formations professionnelles en esthétique, en petits groupes de 6 personnes maximum.</p>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/calendrier" className={primaryButton}>Calendrier des formations</Link><Link href={questionHref({ category: "financement" })} className={secondaryButton}>Étudier mon financement</Link></div>
+      </Banner>
+      <section className="border-y border-mbl-line bg-mbl-cream py-6"><div className={`${container} grid gap-4 text-sm leading-relaxed text-mbl-body md:grid-cols-3 md:gap-8`}>
+        <p><strong className="block text-mbl-ink">Fonds propres</strong>Les tarifs affichés valent pour un financement personnel ou par votre structure.</p>
+        <p><strong className="block text-mbl-ink">Projet de financement</strong>Demandez un devis et une confirmation de l’éligibilité de la formation au dispositif envisagé.</p>
+        <p><strong className="block text-mbl-ink">Rien d’automatique</strong>Contactez-nous avant votre inscription pour examiner votre situation.</p>
+      </div></section>
 
-      <section className="bg-mbl-ivory pb-20 pt-4">
+      <section className="bg-mbl-ivory pb-20 pt-10">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="mb-10" role="group" aria-label="Filtrer par catégorie" data-testid="training-filters">
             <p className="mb-3 text-sm text-mbl-muted">{isLoading ? "" : `${shown.length} formation${shown.length > 1 ? "s" : ""}${category ? ` · ${category === "autres" ? "Autres formations" : trainingCategories[category]}` : " disponibles"}`}</p>
@@ -156,7 +124,7 @@ export default function Formations() {
           {isLoading ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="border border-[#ece8e2] p-7 space-y-4">
+                <div key={i} className="border border-mbl-line p-7 space-y-4">
                   <Skeleton className="h-6 w-3/4" />
                   <Skeleton className="h-4 w-1/2" />
                   <Skeleton className="h-12 w-full" />
@@ -179,17 +147,17 @@ export default function Formations() {
 
       <div className="mx-auto max-w-5xl px-6 py-12"><UpcomingSessions /></div>
       {ONLINE_PAYMENTS_ENABLED && upcomingSessions.length > 0 && (
-        <section className="py-20 bg-[#f9f6f2]" data-testid="section-calendar">
+        <section className="py-20 bg-mbl-cream" data-testid="section-calendar">
           <div className="mx-auto max-w-5xl px-6 sm:px-8">
             <div className="text-center mb-12">
               <div className="inline-flex items-center gap-3 mb-3">
                 <CalendarDays className="h-5 w-5 text-primary" />
-                <h2 className="font-serif text-sm font-medium uppercase tracking-[0.3em] text-primary">
+                <h2 className="font-serif text-[2rem] leading-tight text-mbl-ink">
                   Calendrier des sessions
                 </h2>
               </div>
               <div className="mx-auto mt-3 h-px w-16 bg-primary" />
-              <p className="mt-5 text-sm text-[#888] max-w-xl mx-auto">
+              <p className="mt-5 text-sm text-mbl-body max-w-xl mx-auto">
                 Retrouvez ci-dessous toutes les sessions de formation à venir. Inscrivez-vous dès maintenant pour réserver votre place.
               </p>
             </div>
@@ -206,18 +174,18 @@ export default function Formations() {
                 return (
                   <div
                     key={session.id}
-                    className="border border-[#ece8e2] bg-white p-4 space-y-2"
+                    className="border border-mbl-line bg-white p-4 space-y-2"
                     data-testid={`row-session-${session.id}`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <span className="font-semibold text-sm text-[#2c2c2c] uppercase tracking-wide leading-snug">
+                      <span className="font-semibold text-sm text-mbl-ink uppercase tracking-wide leading-snug">
                         {getTrainingTitle(session.trainingId)}
                       </span>
                       <span className={`shrink-0 inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${seatClass}`}>
                         {seats > 0 ? `${seats} places` : "Complet"}
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-[#666]">
+                    <div className="flex items-center gap-3 text-xs text-mbl-body">
                       {getTrainingDuration(session.trainingId) && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
@@ -225,10 +193,10 @@ export default function Formations() {
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 text-sm font-medium text-[#2c2c2c]">
+                    <div className="flex items-center gap-2 text-sm font-medium text-mbl-ink">
                       <CalendarDays className="h-3.5 w-3.5 text-primary shrink-0" />
                       <span>{format(new Date(session.startDate), "dd/MM/yyyy", { locale: fr })}</span>
-                      <span className="text-[#aaa]">→</span>
+                      <span className="text-mbl-body">→</span>
                       <span>{format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}</span>
                     </div>
                   </div>
@@ -237,10 +205,10 @@ export default function Formations() {
             </div>
 
             {/* Desktop table */}
-            <div className="hidden sm:block overflow-hidden border border-[#ece8e2] bg-white">
+            <div className="hidden sm:block overflow-hidden border border-mbl-line bg-white">
               <table className="w-full" data-testid="table-calendar-desktop">
                 <thead>
-                  <tr className="bg-[#2c2c2c] text-white">
+                  <tr className="bg-mbl-ink text-white">
                     <th className="py-4 px-5 text-left text-[10px] font-semibold uppercase tracking-[0.2em]">Intitulé formation</th>
                     <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Durée</th>
                     <th className="py-4 px-5 text-center text-[10px] font-semibold uppercase tracking-[0.2em]">Date de début</th>
@@ -252,21 +220,21 @@ export default function Formations() {
                   {upcomingSessions.map((session, i) => (
                     <tr
                       key={session.id}
-                      className={`border-b border-[#ece8e2] last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-[#faf8f5]"}`}
+                      className={`border-b border-mbl-line last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-[#faf8f5]"}`}
                       data-testid={`row-session-${session.id}-desktop`}
                     >
                       <td className="py-4 px-5">
-                        <span className="font-semibold text-sm text-[#2c2c2c] uppercase tracking-wide">
+                        <span className="font-semibold text-sm text-mbl-ink uppercase tracking-wide">
                           {getTrainingTitle(session.trainingId)}
                         </span>
                       </td>
-                      <td className="py-4 px-5 text-center text-sm text-[#666]">
+                      <td className="py-4 px-5 text-center text-sm text-mbl-body">
                         {getTrainingDuration(session.trainingId)}
                       </td>
-                      <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
+                      <td className="py-4 px-5 text-center text-sm font-medium text-mbl-ink">
                         {format(new Date(session.startDate), "dd/MM/yyyy", { locale: fr })}
                       </td>
-                      <td className="py-4 px-5 text-center text-sm font-medium text-[#2c2c2c]">
+                      <td className="py-4 px-5 text-center text-sm font-medium text-mbl-ink">
                         {format(new Date(session.endDate), "dd/MM/yyyy", { locale: fr })}
                       </td>
                       <td className="py-4 px-5 text-center">
@@ -288,7 +256,7 @@ export default function Formations() {
 
             <div className="mt-8 text-center">
               <Link href={bookingHref()}>
-                <Button className="uppercase tracking-widest text-xs px-8" data-testid="button-calendar-reserve">
+                <Button className="font-serif text-base font-semibold px-8" data-testid="button-calendar-reserve">
                   {bookingLabel("S'inscrire à une session", "Se renseigner sur les sessions")}
                   <ArrowRight className="ml-2 h-3.5 w-3.5" />
                 </Button>

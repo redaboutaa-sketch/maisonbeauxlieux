@@ -13,14 +13,15 @@ import { indicatorTotals } from "../indicators";
 import { PhotoError, requireDirection } from "../space-photos";
 import { validLocal } from "../agenda/rooms";
 import { publicSeo } from "./public";
+import { registerFollowUp } from "./follow-up";
 import { apiConfigured, fetchPeriods, ImportError, readExport, type Row } from "./search-console";
 
 const day = 86400_000;
 const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * day).toISOString().slice(0, 10);
 const span = (start: string, end: string) => Math.round((Date.parse(end) - Date.parse(start)) / day) + 1;
-class Refused extends PhotoError {}
+export class Refused extends PhotoError {}
 
-function handle(run: (req: Request, actor: number) => Promise<unknown>) {
+export function handle(run: (req: Request, actor: number) => Promise<unknown>) {
   return async (req: Request, res: Response) => {
     res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
     try { res.json(await run(req, await requireDirection(req)) ?? { ok: true }); }
@@ -42,7 +43,7 @@ async function trainingId(req: Request) {
 }
 
 /** Adresses publiques réelles, avec leurs textes effectifs (ce que Google reçoit). */
-async function livePages() {
+export async function livePages() {
   const [spaces, trainingList, content, seo, rows] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo(), db.select().from(seoPages)]);
   const paths = [...Object.keys(PUBLIC_PAGES), ...landingPages.map(p => p.path), "/conseils", ...spaces.map(s => `/espaces/${s.slug}`), ...trainingList.map(t => `/formations/${t.slug}`), ...seo.articles.map(a => `/conseils/${a.slug}`)];
   return paths.map(path => {
@@ -99,7 +100,12 @@ export async function performance(period: 7 | 28 | 90): Promise<Performance> {
   const count = (kind: string) => counted.created.find(r => r.kind === kind)?.count ?? 0;
   const [extra] = (await db.execute<{ visit: number; funding: number }>(sql`SELECT count(*) FILTER (WHERE category='visite')::int AS visit, count(*) FILTER (WHERE category='financement')::int AS funding
     FROM support_threads WHERE created_at >= ${validLocal(`${scope.start}T00:00`).toISOString()}::timestamptz`)).rows;
-  return { period, start, end, current: now.length ? totals(now, now.length) : null, previous: then.length ? totals(then, then.length) : null, daily: now,
+  const relative = pages.map(p => ({ path: pathOf(p.key), clicks: p.clicks, impressions: p.impressions }));
+  const priorPages = pick(old, "page").map(p => ({ path: pathOf(p.key), clicks: p.clicks }));
+  const moves = Array.from(new Set([...relative, ...priorPages].map(p => p.path))).map(path => ({ path, now: relative.find(p => p.path === path)?.clicks ?? 0, before: priorPages.find(p => p.path === path)?.clicks ?? 0 })).sort((a, b) => (b.now - b.before) - (a.now - a.before));
+  const movement = pages.length && priorPages.length ? { rising: moves.filter(m => m.now > m.before).slice(0, 10), falling: moves.filter(m => m.now < m.before).reverse().slice(0, 10) } : null;
+  const silent = pages.length ? (await livePages()).filter(p => p.indexable && !relative.some(r => r.path === p.path && r.clicks > 0)).map(p => ({ path: p.path, impressions: relative.find(r => r.path === p.path)?.impressions ?? 0 })).sort((a, b) => b.impressions - a.impressions) : null;
+  return { period, start, end, movement, silent, current: now.length ? totals(now, now.length) : null, previous: then.length ? totals(then, then.length) : null, daily: now,
     breakdown: chosen ? { start: chosen.startDate, end: chosen.endDate, source: chosen.source, exact: chosen.endDate === end && chosen.days === period } : null,
     previousBreakdown: prior ? { start: prior.startDate, end: prior.endDate } : null,
     queries: pick(detail, "query").slice(0, 50), pages: pages.slice(0, 50), previousPages: pick(old, "page"), devices: pick(detail, "device"), poles: pages.length ? poles : [], months,
@@ -202,6 +208,7 @@ export function registerVisibilityAdmin(app: Express) {
     await save("import", start, end, rows, actor, input.name);
     return { start, end, rows: rows.length };
   }));
+  registerFollowUp(app, root);
   app.post(`${root}/synchroniser`, handle(async (_req, actor) => {
     if (!apiConfigured()) throw new Refused(409, "La connexion Search Console n’est pas configurée. Importez un export en attendant.");
     const end = shift(new Date().toISOString().slice(0, 10), -3);

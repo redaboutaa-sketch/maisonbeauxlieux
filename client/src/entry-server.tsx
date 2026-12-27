@@ -1,6 +1,10 @@
 import { renderToString } from "react-dom/server";
 import { QueryClient, dehydrate } from "@tanstack/react-query";
 import App from "./App";
+import { preloadAllPages } from "./lib/page-module";
+
+// Toutes les pages publiques sont prêtes avant la première réponse : le rendu serveur reste complet.
+export const ready = preloadAllPages();
 
 export interface InitialQuery {
   queryKey: string[];

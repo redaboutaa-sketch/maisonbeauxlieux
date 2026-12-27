@@ -46,10 +46,10 @@ export function PackShop({ spaceId, compact = false }: { spaceId?: number; compa
   if (!space && !spaces.length) return null;
   const sid = space?.id ?? null;
   return <section className="space-y-4" data-testid="pack-shop" aria-labelledby="pack-shop-title">
-    {!compact && <h3 id="pack-shop-title" className="font-serif text-xl font-bold text-[#2c2c2c]">Acheter un pack d’heures</h3>}
+    {!compact && <h3 id="pack-shop-title" className="font-serif text-xl font-bold text-mbl-ink">Acheter un pack d’heures</h3>}
     {!spaceId && <div className="flex flex-wrap gap-2" role="group" aria-label="Espace du pack">
       {spaces.map(s => <button key={s.id} type="button" aria-pressed={s.id === sid} onClick={() => { setChosenSpace(s.id); setPicked(null); setAccepted(false); }}
-        className={`rounded-full border px-3 py-1.5 text-sm ${s.id === sid ? "border-primary bg-primary text-primary-foreground" : "bg-background"}`}>{shortSpaceName(s.name)}</button>)}
+        className={`min-h-11 rounded-md border px-3 py-1.5 text-sm ${s.id === sid ? "border-primary bg-primary text-primary-foreground" : "bg-background"}`}>{shortSpaceName(s.name)}</button>)}
     </div>}
     {!space ? <p className="text-sm text-muted-foreground">Choisissez un espace : les heures d’un pack s’utilisent dans l’espace choisi.</p>
       : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{space.forfaits.map(f => {
@@ -60,7 +60,7 @@ export function PackShop({ spaceId, compact = false }: { spaceId?: number; compa
           <p className="text-xl font-semibold">{euros(f.price)} <span className="text-sm font-normal text-muted-foreground">TTC</span></p>
           <p className="text-sm text-muted-foreground">soit {euros((Number(f.price) / f.hours).toFixed(2))} de l’heure · {shortSpaceName(space.name)}</p>
           <p className="text-sm">{o?.validity ? `Validité : ${o.validity}` : "Validité communiquée par l’équipe"}</p>
-          {o?.enabled ? <Button className="mt-auto" variant={picked === f.hours ? "default" : "outline"} onClick={() => { setPicked(f.hours); setAccepted(false); buy.reset(); }} data-testid={`button-pack-${f.hours}`}>Acheter ce pack</Button>
+          {o?.enabled ? <Button className="mt-auto min-h-11" variant={picked === f.hours ? "default" : "outline"} onClick={() => { setPicked(f.hours); setAccepted(false); buy.reset(); }} data-testid={`button-pack-${f.hours}`}>Acheter ce pack</Button>
             : <p className="mt-auto text-xs text-muted-foreground">{packs?.reason ?? "Vente en ligne de ce pack indisponible pour le moment : l’équipe vous renseigne."}</p>}
         </article>;
       })}</div>}

@@ -6,8 +6,9 @@ export default {
   theme: {
     extend: {
       borderRadius: {
-        lg: ".5625rem", /* 9px */
-        md: ".375rem", /* 6px */
+        "3xl": ".75rem", "2xl": ".625rem", xl: ".5rem", /* angles discrets de la maquette */
+        lg: ".4375rem",
+        md: ".3125rem",
         sm: ".1875rem", /* 3px */
       },
       colors: {
@@ -75,19 +76,23 @@ export default {
           foreground: "hsl(var(--sidebar-accent-foreground) / <alpha-value>)",
           border: "var(--sidebar-accent-border)"
         },
-        // Design system Maison Beaux Lieux (refonte premium du 16/12/2026) : palette unique ivoire / crème / taupe / doré / brun doux.
+        // Charte premium 2027 (maquette du 26/12/2026) : crème #F6F1E9, beige #D8C6B4, taupe #A08772, brun #36302B, doré #B99B65.
+        // gold-dark, body et muted sont assombris pour rester lisibles (contraste AA) quand ils portent du texte.
         mbl: {
-          ivory: "#fbf8f3",
-          cream: "#f5efe6",
-          sand: "#e8dccd",
-          line: "#e3d6c5",
-          taupe: "#7d6a5a",
-          gold: "#a9864e",
-          "gold-dark": "#8a6a36",
-          brown: "#3e2d25",
-          ink: "#2c2420",
-          body: "#5d4c3f",
-          muted: "#8a7766",
+          ivory: "#faf5ee",
+          cream: "#f6f1e9",
+          sand: "#e9ddd0",
+          beige: "#d8c6b4",
+          line: "#e4d8ca",
+          taupe: "#6f5c4b",
+          gold: "#b99b65",
+          "gold-dark": "#80603a",
+          button: "#87634a",
+          "button-dark": "#6d4e39",
+          brown: "#36302b",
+          ink: "#3f2c22",
+          body: "#574a40",
+          muted: "#74655a",
         },
         status: {
           online: "rgb(34 197 94)",

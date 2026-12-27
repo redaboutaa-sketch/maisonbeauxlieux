@@ -35,3 +35,10 @@ Retour arrière : image précédente. Les tables `seo_*` peuvent rester en place
 ## Contrôle
 
 `npm run visibilite:check` (base jetable, aucun appel à Google).
+
+## Suivi et assistants IA
+
+Tables additives `geo_visits` (compteurs par jour, assistant et page, sans donnée personnelle) et `geo_citations` (relevés manuels) :
+`migrations/geo/0000_assistants.sql`, à appliquer avant l'image, comme `migrations/seo/`. Retour arrière : image précédente, tables conservées.
+
+Comparer deux versions sur la même base : `node script/compare-seo.mjs <avant> <après> <sortie.md>`.
