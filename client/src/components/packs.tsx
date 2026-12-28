@@ -17,7 +17,7 @@ export type MyPack = {
   payment: { reference: string; paidAt: string | null; amountCents: number; refund: string; refundedCents: number } | null;
   uses: { threadId: string; minutes: number; startsAt: string; status: string; space: string | null }[];
 };
-type CatalogSpace = { id: number; name: string; slug?: string; forfaits: { hours: number; price: string }[] };
+type CatalogSpace = { id: number; name: string; slug?: string; forfaits: { hours: number; price: string }[]; seats?: { perSeat: true } | null };
 export const hoursText = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
 const euros = (v: string | number) => Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: Number(v) % 1 ? 2 : 0 });
 const day = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
@@ -58,7 +58,7 @@ export function PackShop({ spaceId, compact = false }: { spaceId?: number; compa
           <p className="text-xs font-semibold uppercase tracking-[0.15em] text-primary">{o?.name ?? `Pack ${f.hours} h`}</p>
           <p className="font-serif text-2xl font-bold">{f.hours} heures</p>
           <p className="text-xl font-semibold">{euros(f.price)} <span className="text-sm font-normal text-muted-foreground">TTC</span></p>
-          <p className="text-sm text-muted-foreground">soit {euros((Number(f.price) / f.hours).toFixed(2))} de l’heure · {shortSpaceName(space.name)}</p>
+          <p className="text-sm text-muted-foreground">soit {euros((Number(f.price) / f.hours).toFixed(2))} de l’heure · {shortSpaceName(space.name)}{space.seats ? ", salle entière" : ""}</p>
           <p className="text-sm">{o?.validity ? `Validité : ${o.validity}` : "Validité communiquée par l’équipe"}</p>
           {o?.enabled ? <Button className="mt-auto min-h-11" variant={picked === f.hours ? "default" : "outline"} onClick={() => { setPicked(f.hours); setAccepted(false); buy.reset(); }} data-testid={`button-pack-${f.hours}`}>Acheter ce pack</Button>
             : <p className="mt-auto text-xs text-muted-foreground">{packs?.reason ?? "Vente en ligne de ce pack indisponible pour le moment : l’équipe vous renseigne."}</p>}
@@ -67,7 +67,7 @@ export function PackShop({ spaceId, compact = false }: { spaceId?: number; compa
     {space && picked && offer(picked)?.enabled && <div className="space-y-3 rounded-xl border border-primary/40 bg-card p-4" data-testid="pack-confirm">
       {config.data?.test && <p className="text-sm font-medium">Mode test · aucun paiement réel.</p>}
       <p className="text-sm"><strong>{offer(picked)?.name} · {picked} h</strong> pour l’{shortSpaceName(space.name)} : {euros(space.forfaits.find(f => f.hours === picked)!.price)} TTC.
-        Heures utilisables dans cet espace, sans remise supplémentaire, pendant {offer(picked)?.validity ?? "la durée indiquée"}. Les heures sont créditées sur votre compte après confirmation du paiement.</p>
+        Heures utilisables dans cet espace{space.seats ? " (salle entière réservée)" : ""}, sans remise supplémentaire, pendant {offer(picked)?.validity ?? "la durée indiquée"}. Les heures sont créditées sur votre compte après confirmation du paiement.</p>
       {!user ? <Button asChild><Link href="/connexion">Se connecter pour acheter</Link></Button> : <>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={accepted} onChange={e => setAccepted(e.target.checked)} data-testid="pack-accept" />
           J’accepte ces conditions du pack (espace, validité, utilisation sur demande de créneau confirmée par l’équipe).</label>

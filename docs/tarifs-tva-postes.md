@@ -58,6 +58,15 @@ Une seconde décision de la direction, **Réservation par poste** (`seat_booking
 - une location antérieure, sans nombre de postes, occupe toute la salle ;
 - les disponibilités, le planning (« 2/3 postes », sans faux conflit) et la confirmation appliquent la même règle.
 
+### Décision du 28/12/2026
+
+- À l'heure : un ou plusieurs postes. Demi-journée, journée et packs d'heures : **salle entière**, au prix du forfait, jamais multiplié par le nombre de postes.
+- `rentalExtent` (`server/agenda/rooms.ts`) décide de l'étendue d'une demande ; `confirmedExtent` l'enregistre au dossier à la confirmation. Sans nombre de postes au dossier, la location occupe toute la salle.
+- `peakSeats` compte les postes au moment le plus chargé : des clientes qui se succèdent peuvent utiliser le même poste. Remplace la somme de tous les chevauchements décrite ci-dessus.
+- Un pack n'a pas de prix de poste : le devis indique « Salle entière », sans montant. Confirmée sans pack, la demande exige un montant validé par l'équipe.
+- Formations, blocages et fermetures occupent toujours toute la salle.
+- Libellés : `priceScope` et `seatNotice` (`shared/tarif.ts`), communs au site et à l'application.
+
 ## Correction des espaces
 
 `script/apply-space-corrections.ts` :

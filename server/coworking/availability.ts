@@ -3,7 +3,7 @@ import { agendaDossiers, agendaOccupations, spaces } from "@shared/schema";
 import { durationFits, margins as marginsOf, parisLocal, parseParis, scheduleGaps, type Slot } from "@shared/agenda";
 import type { AvailabilityQuery, SpaceAvailability } from "@shared/coworking";
 import { assessRental } from "../agenda/dossiers";
-import { checkSchedule, clientWindow, historicalOccupations, minutesOf, roomConfiguration, seatCapacity, slotsOverlap, type Executor } from "../agenda/rooms";
+import { checkSchedule, clientWindow, historicalOccupations, minutesOf, peakSeats, roomConfiguration, seatCapacity, slotsOverlap, type Executor } from "../agenda/rooms";
 import { SupportError } from "../support/service";
 
 const hm = (total: number) => `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
@@ -62,9 +62,10 @@ async function spaceDay(store: Executor, spaceId: number, query: AvailabilityQue
       } catch { continue; } // heure inexistante ou ambiguë (changement d'heure)
       try { if (checkSchedule(policy, slot, now) !== "available") continue; } catch { continue; }
       const overlapping = active.filter(o => slotsOverlap(slot, { start: o.startsAt.toISOString(), end: o.endsAt.toISOString() }, own, o));
-      // Postes individuels (réservation par poste ouverte) : un créneau reste proposé tant qu'un poste au moins est libre.
+      // Postes individuels (réservation par poste ouverte) : à l'heure, un poste libre suffit ; demi-journée et journée réservent toute la salle.
       if (capacity == null ? overlapping.length > 0 : overlapping.some(o => o.type !== "rental")
-        || overlapping.reduce((sum, o) => sum + Math.min(o.seats ?? capacity, capacity), 0) + 1 > capacity) continue;
+        || peakSeats(slot, own, overlapping.map(o => ({ start: o.startsAt.toISOString(), end: o.endsAt.toISOString(), before: o.before, after: o.after, seats: Math.min(o.seats ?? capacity, capacity) })))
+          + (query.formula === "hour" ? 1 : capacity) > capacity) continue;
       if (legacy.some(o => slotsOverlap(slot, o, own, own))) continue;
       if (!starts.includes(hm(t))) { starts.push(hm(t)); first ??= slot; }
     }

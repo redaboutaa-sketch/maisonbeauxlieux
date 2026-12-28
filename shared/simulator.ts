@@ -22,7 +22,7 @@ export type SimulationOption = {
 export type Simulation = {
   spaceId: number; slug: string; name: string; minutes: number; visits: number; totalHours: number;
   options: SimulationOption[]; best: string | null; saving: string | null;
-  /** Unité de la demi-journée et de la journée non confirmée (postes individuels) : aucune comparaison ni recommandation. */
+  /** Postes individuels : l'heure couvre un poste, les autres formules la salle entière. Prix non comparables, aucune recommandation. */
   perSeat: boolean;
 };
 
@@ -47,13 +47,13 @@ export function simulate(tarifs: PublicTarifs, input: SimulationInput): Simulati
       options.push({ key: "hour", formula: "hour", label: perSeat ? "À l’heure, par poste" : "À l’heure", detail: each, ht: tax && fromCents(tax.htCents * visits), vat: tax && fromCents(tax.vatCents * visits), vatRateBp: rate, ttc: fromCents(ttc), hourly: hourly(ttc), packHours: null, unusedHours: 0 });
     } else if (minutes <= f.max) {
       const ttc = toCents(f.price) * visits, name = f.formula === "half_day" ? "Demi-journée" : "Journée";
-      options.push({ key: f.formula, formula: f.formula, label: name, detail: `${visits > 1 ? `${visits} × ` : ""}${durationText(f.max)} sur place au maximum`, ht: null, vat: null, vatRateBp: null, ttc: fromCents(ttc), hourly: hourly(ttc), packHours: null, unusedHours: (f.max - minutes) * visits / 60 });
+      options.push({ key: f.formula, formula: f.formula, label: perSeat ? `${name}, salle entière` : name, detail: `${visits > 1 ? `${visits} × ` : ""}${durationText(f.max)} sur place au maximum`, ht: null, vat: null, vatRateBp: null, ttc: fromCents(ttc), hourly: hourly(ttc), packHours: null, unusedHours: (f.max - minutes) * visits / 60 });
     }
   }
   const pack = [...space.packs].sort((a, b) => a.hours - b.hours).find(p => p.hours * 60 >= total);
   if (pack) {
     const ttc = toCents(pack.price);
-    options.push({ key: `pack-${pack.hours}`, formula: "pack", label: `Pack ${pack.hours} h`, detail: `${pack.hours} h prépayées dans cet espace`, ht: null, vat: null, vatRateBp: null, ttc: fromCents(ttc), hourly: hourly(ttc), packHours: pack.hours, unusedHours: pack.hours - total / 60 });
+    options.push({ key: `pack-${pack.hours}`, formula: "pack", label: `Pack ${pack.hours} h${perSeat ? ", salle entière" : ""}`, detail: `${pack.hours} h prépayées dans cet espace`, ht: null, vat: null, vatRateBp: null, ttc: fromCents(ttc), hourly: hourly(ttc), packHours: pack.hours, unusedHours: pack.hours - total / 60 });
   }
   options.sort((a, b) => toCents(a.ttc) - toCents(b.ttc));
   const best = !perSeat && options.length ? options[0] : null;

@@ -68,14 +68,15 @@ export function DayList({ slots }: { slots: Slot[] }) {
   const f = (d: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
   return <p className="text-sm">{days.length > 1 ? `Du ${f(days[0])} au ${f(days[days.length - 1])} (${days.length} jours)` : days[0] ? f(days[0]) : "Dates à annoncer"}</p>;
 }
-export function QuoteDisplay({ data }: { data: Omit<AgendaQuote, "fingerprint"> }) {
+export function QuoteDisplay({ data, pack }: { data: Omit<AgendaQuote, "fingerprint">; pack?: boolean }) {
   return <dl className="grid gap-3 rounded-lg border bg-muted/40 p-4 text-sm sm:grid-cols-2">
     <div><dt className="font-medium">Sélection</dt><dd>{data.title}{data.variant && ` · ${data.variant}`}</dd></div>
     <div><dt className="font-medium">Durée</dt><dd>{data.duration}</dd></div>
     <div><dt className="font-medium">{data.location ? "Dates" : "Dates (heure de Paris)"}</dt><dd>{data.dateSlots.length ? (data.location ? <DayList slots={data.dateSlots} /> : <SlotList slots={data.dateSlots} />) : "Prochaines dates à annoncer"}</dd></div>
     {data.location && <div><dt className="font-medium">Lieu</dt><dd>{data.location}</dd></div>}
     {amountLines(data)?.map(line => <div key={line.key} data-testid={`quote-${line.key}`}><dt className="font-medium">{line.label}</dt><dd>{line.value}</dd></div>)
-      ?? <div><dt className="font-medium">Tarif affiché</dt><dd>{priceEUR(data.price)}</dd></div>}
+      ?? <>{data.wholeRoom && <div data-testid="quote-seats"><dt className="font-medium">Réservation</dt><dd>Salle entière</dd></div>}
+        <div><dt className="font-medium">{pack ? "Règlement" : "Tarif affiché"}</dt><dd>{pack ? "Avec votre pack d’heures" : priceEUR(data.price)}</dd></div></>}
     {data.availability === "unknown" && <div><dt className="font-medium">Disponibilité</dt><dd>Disponibilité à confirmer</dd></div>}
     {data.availability === "waitlist" && <div><dt className="font-medium">Disponibilité</dt><dd>Session complète : demande en liste d’attente</dd></div>}
   </dl>;

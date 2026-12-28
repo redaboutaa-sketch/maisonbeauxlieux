@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { priceLabels } from "@shared/tarif";
+import { priceLabels, seatNotice } from "@shared/tarif";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -83,7 +83,7 @@ function BookingPanel({ space }: { space: Space }) {
     </div>
     <div className={`cta-bar${start ? " sticky" : ""}`}>
       {start && minutes && <p className="notice neutral" style={{ margin: "0 0 10px" }} aria-live="polite">
-        Créneau choisi : {dayLong(date)}, de {hmToLabel(start)} à {hmToLabel(addMinutes(start, minutes))}{result?.price ? ` · ${euro(result.price)} TTC` : ""}{space.seats ? " (1 poste)" : ""}
+        Créneau choisi : {dayLong(date)}, de {hmToLabel(start)} à {hmToLabel(addMinutes(start, minutes))}{result?.price ? ` · ${euro(result.price)} TTC` : ""}{space.seats ? (format?.formula === "hour" ? " (1 poste)" : " (salle entière)") : ""}
       </p>}
       <button type="button" className="btn btn-primary btn-block" disabled={!start} onClick={submit}>{start ? "Demander ce créneau" : "Choisissez une heure de début"}</button>
       <p className="help" style={{ textAlign: "center", marginTop: 6 }}>{requestPaymentText(payments.data?.settlement?.rental).short}</p>
@@ -101,11 +101,11 @@ function Details({ space }: { space: Space }) {
     {space.openings.length > 0 && <div><h2 style={{ fontSize: "1.05rem", fontWeight: 700 }}>Horaires</h2><p className="muted" style={{ margin: "4px 0 0" }}>{openingText(space)}.</p></div>}
     <div><h2 style={{ fontSize: "1.05rem", fontWeight: 700 }}>Tarifs</h2>
       <div className="summary" style={{ marginTop: 8 }}><dl>
-        {space.formats.map(f => { const l = priceLabels(f, Boolean(space.seats)); return <div className="line" key={f.formula} data-testid={`price-${f.formula}`}><dt>{formulaNames[f.formula]}{f.min === f.max ? ` (${durationLabel(f.min)})` : ""}</dt>
+        {space.formats.map(f => { const l = priceLabels(f, Boolean(space.seats)); return <div className="line" key={f.formula} data-testid={`price-${f.formula}`}><dt>{formulaNames[f.formula]}{f.min === f.max ? ` (${durationLabel(f.min)})` : ""}{space.seats && f.formula !== "hour" ? ", salle entière" : ""}</dt>
           <dd>{f.price != null ? <>{l.amount}{f.formula === "hour" ? ` ${l.unit}` : ""}{l.ttcHint && <span className="small muted" style={{ display: "block" }}>{l.ttcHint}</span>}</> : "À confirmer"}</dd></div>; })}
-        {space.forfaits.map(f => <div className="line" key={f.hours}><dt>Pack {f.hours} h</dt><dd>{euro(f.price)} TTC</dd></div>)}
+        {space.forfaits.map(f => <div className="line" key={f.hours}><dt>Pack {f.hours} h{space.seats ? ", salle entière" : ""}</dt><dd>{euro(f.price)} TTC</dd></div>)}
       </dl></div>
-      {space.seats && <p className="help" style={{ marginTop: 8 }} data-testid="per-seat">Tarif horaire d’un <strong>poste individuel</strong>, et non de la privatisation de toute la salle.{space.seats.booking ? ` ${space.seats.count} postes : choisissez le nombre de postes lors de la demande.` : " La réservation de plusieurs postes simultanés n’est pas encore ouverte : l’équipe confirme les conditions."}</p>}
+      {space.seats && <p className="help" style={{ marginTop: 8 }} data-testid="per-seat">{seatNotice(space.seats)}</p>}
       <p className="help" style={{ marginTop: 8 }}>{space.formats.some(f => f.taxes === "HT") ? "Tarif horaire hors taxes (TVA en sus, montant TTC indiqué) ; demi-journées, journées et packs TTC" : "Montants TTC"}, sans supplément le week-end.{space.forfaits.length > 0 ? " Packs d’heures : achat en ligne dans l’onglet Forfaits (validité indiquée avant le paiement), heures utilisables dans cet espace." : ""}</p>
     </div>
     <Link href="/compte/assistance" className="btn btn-ghost btn-block">Une question ? Contacter l’équipe</Link>

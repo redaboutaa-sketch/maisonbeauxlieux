@@ -20,7 +20,7 @@ import { agendaId, appointmentInput, dateKey, formulas, keys, money, parisLocal,
 import { retroActions, retroMotives, retroSettlementModes, type RetroAction } from "@shared/retro";
 import { db } from "../db";
 import { notifyClient, queueSupportMail, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
-import { agreementInput, assessRental, checkVersion, recordDecision, replayed, slotRules, versionOf } from "../agenda/dossiers";
+import { agreementInput, assessRental, checkVersion, confirmedExtent, recordDecision, rentalFields, replayed, slotRules, versionOf } from "../agenda/dossiers";
 import { findConflicts, lockRooms, roomConfiguration, validSlot } from "../agenda/rooms";
 import { normalizedPrice } from "../agenda/sessions";
 import { adjustForfaitUse, releaseForfaitUse, useForfait } from "./credit";
@@ -105,7 +105,7 @@ export async function retroPreview(actor: Actor, threadId: string, input: { spac
   let price: string | null = null;
   let blocker: string | null = null;
   try {
-    price = (await assessRental(db, { spaceId, slot, formula: d.form.formula as keyof typeof formulas, guests: Number(d.form.guests), offer: d.form.offer === "lancement" ? "lancement" : undefined, ...(typeof d.form.seats === "number" && { seats: d.form.seats }) },
+    price = (await assessRental(db, rentalFields(d, slot, { spaceId }),
       slot, false, threadId, { retro: "any" }, true)).price;
   } catch (error) { if (error instanceof SupportError) blocker = error.message; else throw error; }
   return {
@@ -158,8 +158,7 @@ export async function regularize(actor: Actor, threadId: string, input: RetroInp
       await tx.insert(agendaOccupations).values({ id: randomUUID(), type: "rental", threadId, spaceId, startsAt: new Date(slot.start), endsAt: new Date(slot.end),
         before: policy?.before ?? 0, after: policy?.after ?? 0 });
     };
-    const fields = (spaceId: number, slot: Slot) => ({ spaceId, slot, formula: row.form.formula as keyof typeof formulas, guests: Number(row.form.guests),
-      offer: row.form.offer === "lancement" ? "lancement" as const : undefined, ...(typeof row.form.seats === "number" && { seats: row.form.seats }) });
+    const fields = (spaceId: number, slot: Slot) => rentalFields(row, slot, { spaceId, pack: input.settlement?.mode === "forfait" });
     const event = async (values: Omit<typeof agendaEvents.$inferInsert, "threadId" | "actorId">) => {
       const [created] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: row.spaceId, ...values,
         data: { ...(values.data ?? {}), internalReason: motive, retro: { ...trace } } }).returning();
@@ -205,7 +204,7 @@ export async function regularize(actor: Actor, threadId: string, input: RetroInp
       }
       await occupy(spaceId, slot);
       const final = input.completed ? "completed" : "confirmed";
-      Object.assign(changes, { status: final, current: slot, spaceId, proposal: null, proposalQuote: null, form: { ...row.form, retro: 1 }, ...(input.completed ? { completedAt: now } : {}) });
+      Object.assign(changes, { status: final, current: slot, spaceId, proposal: null, proposalQuote: null, form: { ...confirmedExtent(row.form, quote, settlement.mode === "forfait"), retro: 1 }, ...(input.completed ? { completedAt: now } : {}) });
       if (spaceId !== row.spaceId) {
         const [room] = await tx.select({ name: spaces.name }).from(spaces).where(eq(spaces.id, spaceId));
         await tx.update(supportThreads).set({ spaceId, contextLabel: room?.name ?? t.contextLabel }).where(eq(supportThreads.id, threadId));
@@ -262,7 +261,7 @@ export async function regularize(actor: Actor, threadId: string, input: RetroInp
       if (!credit && quote.price != null && quote.price !== price) warnings.push(`Le tarif catalogue du créneau corrigé est ${quote.price} € ; le montant validé reste ${price ?? "—"} €.`);
       await tx.update(agendaOccupations).set({ releasedAt: now }).where(and(eq(agendaOccupations.threadId, threadId), isNull(agendaOccupations.releasedAt)));
       await occupy(spaceId, slot);
-      Object.assign(changes, { current: slot, spaceId, validatedPrice: price, ...(price !== row.validatedPrice ? { validatedReason: input.priceReason ?? null } : {}) });
+      Object.assign(changes, { form: confirmedExtent(row.form, quote), current: slot, spaceId, validatedPrice: price, ...(price !== row.validatedPrice ? { validatedReason: input.priceReason ?? null } : {}) });
       if (spaceId !== row.spaceId) {
         const [room] = await tx.select({ name: spaces.name }).from(spaces).where(eq(spaces.id, spaceId));
         await tx.update(supportThreads).set({ spaceId, contextLabel: room?.name ?? t.contextLabel }).where(eq(supportThreads.id, threadId));
