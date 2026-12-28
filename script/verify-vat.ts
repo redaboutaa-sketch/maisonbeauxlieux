@@ -62,7 +62,7 @@ Object.assign(process.env, {
 const { registerRoutes } = await import("../server/routes");
 const { db } = await import("../server/db");
 const S = await import("../shared/schema");
-const { parisLocal } = await import("../shared/agenda");
+const { parisLocal, parseParis } = await import("../shared/agenda");
 const P = await import("../server/payment/service");
 const { drainSupportMail } = await import("../server/support/mail");
 const app = express();
@@ -325,6 +325,79 @@ try {
   const avail = await visitor(`/api/coworking/availability?date=${d4}&formula=hour&minutes=60&space=${elegance.id}`);
   assert.ok(!avail.results[0].starts.includes("10:30"), "Créneau complet (3 postes sur 3) retiré des disponibilités");
   assert.ok(avail.results[0].starts.includes("14:00"));
+
+  // ——— 6 bis. Décision du 28/12/2026 : à l'heure, un poste ; demi-journée, journée et packs, salle entière ———
+  const starts = async (day: string, query: string) => { await resetLimits(); return (await visitor(`/api/coworking/availability?date=${day}&space=${elegance.id}&${query}`)).results[0].starts as string[]; };
+  const book = async (client: typeof clientA, day: string, start: string, end: string, extra = {}) => { const r = await request(client, elegance.id, at(day, start, end), extra); await decide(r.threadId, { status: "confirmed" }); return r; };
+  // Trois clientes qui se succèdent sur deux postes : le troisième poste reste libre toute la journée.
+  const d6 = nextDay();
+  await book(clientA, d6, "10:00", "11:00", { seats: 2 }); await book(clientB, d6, "11:30", "12:30", { seats: 2 }); await book(clientA, d6, "14:00", "15:00", { seats: 2 });
+  assert.equal((await quote(elegance.id, at(d6, "10:00", "15:00"), "hour", { seats: 1 })).price, "108.00", "Un poste libre en continu : 5 h acceptées");
+  await quote(elegance.id, at(d6, "10:00", "15:00"), "hour", { seats: 2 }, 409);
+  assert.ok((await starts(d6, "formula=hour&minutes=300")).includes("10:00"));
+  await book(clientB, d6, "10:00", "15:00", { seats: 1 });
+  await quote(elegance.id, at(d6, "10:15", "11:15"), "hour", {}, 409);
+  assert.ok((await planner(`/api/team/planning/board?from=${d6}&days=1&space=${elegance.id}`)).entries.every((e: any) => !e.conflict), "Planning : aucun faux conflit");
+  // Demi-journée et journée : prix du forfait, jamais multiplié, et salle entière.
+  const d7 = nextDay();
+  const halfDay = await quote(elegance.id, at(d7, "09:00", "13:00"), "half_day", { seats: 2 });
+  assert.deepEqual([halfDay.price, halfDay.seats, halfDay.wholeRoom], ["59.00", undefined, true]);
+  assert.equal((await quote(elegance.id, at(d7, "09:00", "16:00"), "full_day")).price, "99.00");
+  assert.deepEqual(amountLines(halfDay)!.map(l => l.value), ["Salle entière", "59,00 €"]);
+  await book(clientA, d7, "15:00", "16:00", { seats: 1 });
+  await quote(elegance.id, at(d7, "12:00", "16:00"), "half_day", {}, 409);
+  assert.ok(!(await starts(d7, "formula=half_day")).includes("12:00")); assert.ok((await starts(d7, "formula=half_day")).includes("09:00"));
+  const room = await request(clientB, elegance.id, at(d7, "09:00", "13:00"), {}, "half_day");
+  await decide(room.threadId, { status: "confirmed" });
+  assert.equal((await dossier(room.threadId)).form.seats, undefined);
+  await quote(elegance.id, at(d7, "10:00", "11:00"), "hour", { seats: 1 }, 409);
+  assert.ok(!(await starts(d7, "formula=hour&minutes=60")).includes("10:00"));
+  // Pack d'heures : salle entière, aucun prix de poste ; le récapitulatif d'une application déjà installée reste accepté.
+  const [me] = await db.select().from(S.users).where(eq(S.users.email, "client-a@example.invalid"));
+  const [tenHours] = await db.insert(S.bookings).values({ userId: me.id, spaceId: elegance.id, bookingType: "forfait_10h", status: "confirmed", paymentStatus: "paid", amount: "180", date: null }).returning();
+  const d8 = nextDay();
+  const packQuote = await quote(elegance.id, at(d8, "10:00", "12:00"), "hour", { pack: true });
+  assert.deepEqual([packQuote.price, packQuote.wholeRoom, packQuote.tax, packQuote.seats], [null, true, undefined, undefined]);
+  const send = async (slot: { start: string; end: string }, fingerprint: string, status = 200) => { await resetLimits(); return clientA("/api/coworking/requests", "POST", { key: randomUUID(), spaceId: elegance.id, slot, formula: "hour", guests: 1, use: "Pose de gel", forfait: tenHours.id, quote: fingerprint, seats: 1 }, status); };
+  const packed = await send(at(d8, "10:00", "12:00"), packQuote.fingerprint);
+  const older = await send(at(d8, "14:00", "15:00"), (await quote(elegance.id, at(d8, "14:00", "15:00"), "hour", { seats: 1 })).fingerprint);
+  assert.equal((await dossier(older.threadId)).snapshot.wholeRoom, true);
+  await send(at(d8, "16:00", "17:00"), packQuote.fingerprint, 409);
+  await decide(packed.threadId, { status: "confirmed", forfait: tenHours.id });
+  await quote(elegance.id, at(d8, "10:30", "11:30"), "hour", { seats: 1 }, 409);
+  assert.equal((await dossier(packed.threadId)).form.seats, undefined);
+  // Demande d'un poste réglée finalement par pack : salle entière, donc refusée si un autre poste est déjà pris.
+  const d9 = nextDay();
+  await book(clientB, d9, "10:00", "11:00", { seats: 1 });
+  const switched = await request(clientA, elegance.id, at(d9, "10:00", "11:00"), { seats: 1 });
+  await decide(switched.threadId, { status: "confirmed", forfait: tenHours.id }, 409);
+  await decide(switched.threadId, { status: "confirmed" });
+  assert.equal((await dossier(switched.threadId)).form.seats, 1);
+  const alone = await request(clientA, elegance.id, at(d9, "14:00", "15:00"), { seats: 1 });
+  await decide(alone.threadId, { status: "confirmed", forfait: tenHours.id });
+  assert.deepEqual([(await dossier(alone.threadId)).form.seats, (await dossier(alone.threadId)).form.forfaitWish], [undefined, 1]);
+  await quote(elegance.id, at(d9, "14:00", "15:00"), "hour", { seats: 1 }, 409);
+  // Déplacement et demande saisie par l'équipe : le nombre de postes suit la réservation.
+  const d10 = nextDay();
+  const double = await book(clientB, d10, "10:00", "11:00", { seats: 2 });
+  await resetLimits();
+  await planner(`/api/team/planning/dossiers/${double.threadId}/move`, "POST", { spaceId: elegance.id, slot: at(d10, "15:00", "16:00"), mode: "now", key: randomUUID(), clientMessage: "Créneau déplacé (recette)", agreement: { channel: "phone", date: dayIn(0), note: "Accord de recette" } });
+  const moved = await dossier(double.threadId);
+  assert.deepEqual([moved.form.seats, moved.validatedPrice], [2, "43.20"]);
+  await quote(elegance.id, at(d10, "15:00", "16:00"), "hour", { seats: 2 }, 409);
+  await quote(elegance.id, at(d10, "15:00", "16:00"), "hour", { seats: 1 });
+  const phoned = await planner("/api/team/planning/requests", "POST", { key: randomUUID(), kind: "rental", channel: "phone", firstName: "Nora", lastName: "Fixture", email: "nora@example.invalid", note: "Demande par téléphone", spaceId: elegance.id, slot: at(d10, "17:00", "18:00"), formula: "hour", guests: 1, seats: 3, use: "Onglerie" });
+  assert.deepEqual([(await dossier(phoned.threadId)).form.seats, (await dossier(phoned.threadId)).snapshot.price], [3, "64.80"]);
+  // Formation et blocage : toujours la salle entière.
+  const d11 = nextDay();
+  await db.insert(S.agendaOccupations).values({ id: randomUUID(), spaceId: elegance.id, type: "block", startsAt: new Date(parseParis(`${d11}T10:00`)), endsAt: new Date(parseParis(`${d11}T12:00`)), note: "Recette" });
+  await quote(elegance.id, at(d11, "10:00", "11:00"), "hour", { seats: 1 }, 409);
+  // Demandes simultanées pour le dernier poste : une seule confirmée.
+  await book(clientA, d11, "15:00", "16:00", { seats: 2 });
+  const race = [await request(clientA, elegance.id, at(d11, "15:00", "16:00")), await request(clientB, elegance.id, at(d11, "15:00", "16:00"))];
+  const outcomes = await Promise.allSettled(race.map(r => decide(r.threadId, { status: "confirmed" })));
+  assert.equal(outcomes.filter(o => o.status === "fulfilled").length, 1, "Dernier poste : une seule confirmation");
+  ok("Salle entière : demi-journée 59 € et journée 99 € jamais multipliées, pack sans prix de poste ; un poste réservé bloque les formules salle entière et inversement ; clientes successives sur un même poste ; ancienne application acceptée ; déplacement, saisie par l’équipe, formation/blocage et demandes simultanées sans surréservation");
   await setting("seat_booking", false);
   const d5 = nextDay();
   const r3 = await request(clientA, elegance.id, at(d5, "10:00", "11:00"));

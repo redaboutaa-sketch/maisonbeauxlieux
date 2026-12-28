@@ -36,10 +36,12 @@ export const rentalForm = person.extend({
   spaceId: agendaId, slot: slotInput, formula: z.enum(keys(formulas)),
   offer: z.literal("lancement").optional(), use: z.string().trim().min(3).max(240),
   guests: z.number().int().min(1).max(200), needs: note, quote: z.string().length(64),
-  /** Nombre de postes réservés (espaces à postes individuels, réservation par poste ouverte). Absent : 1 poste, ou la salle entière. */
+  /** Nombre de postes réservés à l'heure (espaces à postes individuels, réservation par poste ouverte). Absent : 1 poste. Sans effet pour les autres formules. */
   seats: z.number().int().min(1).max(20).optional(),
+  /** Réglée avec un pack d'heures : les packs portent sur la salle entière (décision du 28/12/2026). */
+  pack: z.boolean().optional(),
 }).strict();
-export const rentalQuoteInput = rentalForm.pick({ spaceId: true, slot: true, formula: true, offer: true, guests: true, seats: true });
+export const rentalQuoteInput = rentalForm.pick({ spaceId: true, slot: true, formula: true, offer: true, guests: true, seats: true, pack: true });
 export const sessionInput = z.object({
   trainingId: agendaId, variant: variant.nullable(), spaceId: agendaId.nullable(),
   capacity: z.number().int().min(1).max(200), slots: z.array(slotInput).min(1).max(40),
@@ -157,6 +159,8 @@ export type AgendaQuote = {
   tax?: TaxBreakdown;
   /** Postes réservés (réservation par poste ouverte) : le montant couvre ce nombre de postes. */
   seats?: number;
+  /** Espace à postes individuels, formule ou pack portant sur toute la salle. */
+  wholeRoom?: boolean;
 };
 export type DossierEvent = { id: number; field: string; from: string | null; to: string | null; reason: string | null; at: string };
 export type DossierDetail = {

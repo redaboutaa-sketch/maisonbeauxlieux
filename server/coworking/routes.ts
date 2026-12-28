@@ -144,7 +144,7 @@ export function registerCoworkingRoutes(app: Express) {
     }
     // Identité reprise du compte (jamais saisie librement) ; mêmes contrôles que le formulaire du site (rentalForm + submitAgenda).
     const form = rentalForm.parse({ key: input.key, firstName: user.firstName.padEnd(2, "."), lastName: user.lastName.padEnd(2, "."), email: user.email, phone,
-      spaceId: input.spaceId, slot: input.slot, formula: input.formula, guests: input.guests, ...(input.seats != null && { seats: input.seats }), use: input.use, needs: input.needs || undefined,
+      spaceId: input.spaceId, slot: input.slot, formula: input.formula, guests: input.guests, ...(input.seats != null && { seats: input.seats }), use: input.use, needs: input.needs || undefined, ...(input.forfait && { pack: true }),
       message: input.forfait ? "Demande envoyée depuis l’espace client. Souhaite régler avec son pack d’heures." : undefined, quote: input.quote });
     const receipt = await submitAgenda("rental", form, req.ip ?? "unknown", { clientId: user.id, channel: "app",
       extra: { forfaitWish: input.forfait ? 1 : null, forfaitPack: typeof input.forfait === "number" ? input.forfait : null } });

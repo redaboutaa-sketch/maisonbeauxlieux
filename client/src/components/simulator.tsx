@@ -72,7 +72,7 @@ export function Simulator({ spaceId }: { spaceId?: number }) {
           </dl>}
           {selected && !selected.ht && <p className="mt-2 text-xs text-mbl-body">Cette formule est publiée TTC : la TVA est comprise dans le montant.</p>}
           {data.saving && <p className="mt-3 text-sm font-semibold text-mbl-gold-dark" data-testid="sim-saving">{euros(data.saving)} TTC d’économie avec la formule la moins chère, par rapport à la {data.options.some(o => o.formula === "hour") ? "location à l’heure" : "formule la plus chère"}.</p>}
-          {data.perSeat && <p className="mt-3 text-sm text-mbl-body">Le tarif à l’heure s’entend par poste. L’équipe confirme les conditions des autres formules : elles ne sont pas comparées entre elles.</p>}
+          {data.perSeat && <p className="mt-3 text-sm text-mbl-body">À l’heure, vous réservez un poste. La demi-journée, la journée et les packs réservent la salle entière : les montants ne se comparent donc pas directement.</p>}
           <Link href={href} className={`${primaryButton} mt-5 w-full sm:w-auto`} data-testid="sim-request">{selected?.formula === "pack" ? "Voir ce pack" : "Demander ce créneau"} <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           <p className="mt-3 text-xs text-mbl-body">Estimation selon les tarifs en vigueur. L’équipe confirme le créneau et le montant.</p>
         </>}

@@ -13,12 +13,12 @@ import { useSiteContent } from "@/lib/site-content";
 import { TrainingPrice } from "@/components/training-price";
 import { euros, formatLabel, useTarifs } from "@/lib/tarifs";
 import { PackShop } from "@/components/packs";
-import { priceLabels, taxNotice, type TarifFormat } from "@shared/tarif";
+import { priceLabels, priceScope, taxNotice, type TarifFormat } from "@shared/tarif";
 
 /** Cellule mobile : « 20 € HT / heure / poste · soit 24 € TTC » (régime et unité servis par la grille). */
 function cellText(f: TarifFormat, perSeat: boolean) {
   const l = priceLabels(f, perSeat);
-  return `${l.amount}${f.formula === "hour" ? ` ${l.unit}` : ""}${l.ttcHint ? ` · ${l.ttcHint}` : ""}`;
+  return `${l.amount}${f.formula === "hour" ? ` ${l.unit}` : ""}${l.ttcHint ? ` · ${l.ttcHint}` : ""}${perSeat && f.formula !== "hour" ? " · salle entière" : ""}`;
 }
 
 /** Affichage mobile des grilles : une carte par espace, montants lisibles sans défilement horizontal. */
@@ -94,7 +94,7 @@ export default function Tarifs() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="mb-10">
             <h2 className="font-serif text-[2rem] leading-tight text-mbl-ink sm:text-[2.4rem]">Location à la carte</h2>
-            <p className="mt-3 text-sm text-mbl-body max-w-2xl">{tarifs.data?.tax?.hourlyHt ? taxNotice(tarifs.data.tax) : "Tous les montants sont TTC"}, sans supplément le week-end.{sortedSpaces.some(sp => sp.seats) ? ` Tarif horaire « par poste » : prix d’un poste individuel (${sortedSpaces.filter(sp => sp.seats).map(sp => shortSpaceName(sp.name)).join(", ")}), et non de la salle entière.` : ""} Les formules demi-journée et journée correspondent à des heures consécutives sur un créneau choisi dans les horaires d’ouverture.{tarifs.data?.hours ? <> Horaires : {tarifs.data.hours}.</> : null}</p>
+            <p className="mt-3 text-sm text-mbl-body max-w-2xl">{tarifs.data?.tax?.hourlyHt ? taxNotice(tarifs.data.tax) : "Tous les montants sont TTC"}, sans supplément le week-end.{sortedSpaces.some(sp => sp.seats) ? ` ${sortedSpaces.filter(sp => sp.seats).map(sp => shortSpaceName(sp.name)).join(" et ")} : à l’heure, le prix est celui d’un poste ; la demi-journée, la journée et les packs réservent la salle entière.` : ""} Les formules demi-journée et journée correspondent à des heures consécutives sur un créneau choisi dans les horaires d’ouverture.{tarifs.data?.hours ? <> Horaires : {tarifs.data.hours}.</> : null}</p>
           </div>
 
           {tarifs.isLoading ? (
@@ -127,7 +127,7 @@ export default function Tarifs() {
                         {rentalColumns.map(col => {
                           const f = space.formats.find(x => x.formula === col.formula && x.price != null);
                           return <td key={col.formula} className="py-4 px-3 text-right font-bold text-mbl-ink" data-testid={`price-${space.slug}-${col.formula}`}>
-                            {f ? <>{euros(f.price!)} <span className="text-[11px] font-normal text-mbl-body">{f.taxes ?? "TTC"}{f.formula === "hour" && space.seats ? " / poste" : ""}</span>{priceLabels(f).ttcHint && <span className="block text-[11px] font-normal text-mbl-body">{priceLabels(f).ttcHint}</span>}</> : "—"}{f && col.mixed ? <span className="block text-[11px] font-normal text-mbl-body">{formatLabel(f)}</span> : null}
+                            {f ? <>{euros(f.price!)} <span className="text-[11px] font-normal text-mbl-body">{f.taxes ?? "TTC"}{f.formula === "hour" && space.seats ? " / poste" : ""}</span>{f.formula !== "hour" && space.seats && <span className="block text-[11px] font-normal text-mbl-body">salle entière</span>}{priceLabels(f).ttcHint && <span className="block text-[11px] font-normal text-mbl-body">{priceLabels(f).ttcHint}</span>}</> : "—"}{f && col.mixed ? <span className="block text-[11px] font-normal text-mbl-body">{formatLabel(f)}</span> : null}
                           </td>;
                         })}
                       </tr>
@@ -138,7 +138,7 @@ export default function Tarifs() {
 
               <h2 className="mt-14 font-serif text-2xl font-bold text-mbl-ink" data-testid="title-packs">Packs d’heures prépayés</h2>
               <p className="mt-2 mb-6 text-sm text-mbl-body max-w-2xl">Montants TTC. Les heures d’un pack s’utilisent dans l’espace choisi ; la durée de validité appliquée est indiquée sur chaque pack ci-dessous.</p>
-              <PriceCards testId="cards-packs-tarifs" rows={sortedSpaces.map(space => ({ key: space.slug, name: shortSpaceName(space.name),
+              <PriceCards testId="cards-packs-tarifs" rows={sortedSpaces.map(space => ({ key: space.slug, name: shortSpaceName(space.name), sub: priceScope(space.seats, "pack") ?? undefined,
                 cells: packHours.map(h => { const p = space.packs.find(x => x.hours === h); return { label: `Pack ${h} h`, value: p ? euros(p.price) : "—" }; }) }))} />
               <div className="hidden overflow-x-auto sm:block" data-testid="table-packs-tarifs">
                 <table className="w-full min-w-[520px] text-sm">
@@ -152,7 +152,7 @@ export default function Tarifs() {
                   <tbody className="divide-y divide-mbl-line">
                     {sortedSpaces.map((space, i) => (
                       <tr key={space.id} className={i % 2 === 0 ? "" : "bg-mbl-ivory"} data-testid={`row-packs-${space.slug}`}>
-                        <th scope="row" className="py-4 pr-4 text-left font-medium text-mbl-ink">{shortSpaceName(space.name)}</th>
+                        <th scope="row" className="py-4 pr-4 text-left font-medium text-mbl-ink">{shortSpaceName(space.name)}{space.seats && <span className="block text-[11px] font-normal text-mbl-body">salle entière</span>}</th>
                         {packHours.map(h => {
                           const p = space.packs.find(x => x.hours === h);
                           return <td key={h} className="py-4 px-3 text-right font-bold text-mbl-ink" data-testid={`price-${space.slug}-pack${h}`}>{p ? euros(p.price) : "—"}</td>;

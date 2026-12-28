@@ -8,7 +8,7 @@ import { db } from "../db";
 import { mailHealth } from "../support/mail";
 import { createSupportThread, digest, limit, notifyTeam, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
 import { permissionsFor, readSettings, type Permissions } from "../planning/permissions";
-import { appointmentCovers, checkConflict, checkSchedule, clientWindow, lockRooms, roomConfiguration, seatsRequested, validSlot, type Executor } from "./rooms";
+import { appointmentCovers, checkConflict, checkSchedule, clientWindow, lockRooms, rentalExtent, roomConfiguration, validSlot, type Executor } from "./rooms";
 import { taxConfig } from "../tarif/tax";
 import { fromCents, toCents, vatFromHt, type TaxBreakdown } from "@shared/vat";
 import { confirmedSeats, normalizedPrice, notifyAgendaClient, priceTraining, quoteWithFingerprint, snapshot, type Session } from "./sessions";
@@ -108,9 +108,9 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
     }
   }
   const complete = open === "available" && gaps.length === 0;
-  // Postes individuels (réservation par poste ouverte) : nombre demandé, borné au nombre réel de postes.
-  const seats = await seatsRequested(store, policy, input.seats);
-  if (!originated) await checkConflict(store, room.id, slot, policy, { threadId: excludeThread, ...(seats != null && { seats }) });
+  // Postes individuels (réservation par poste ouverte) : à l'heure, nombre demandé ; autres formules et packs, salle entière.
+  const { seats, wholeRoom } = await rentalExtent(store, policy, input);
+  if (!originated) await checkConflict(store, room.id, slot, policy, { threadId: excludeThread, seats });
   const elapsed = (Date.parse(slot.end) - Date.parse(slot.start)) / 60_000;
   const rate = policy?.rates.find(r => r.formula === input.formula);
   if (committing && policy && policy.rates.length && !rate) throw new SupportError(400, `La formule « ${formulas[input.formula]} » n’est pas proposée pour cet espace.`);
@@ -135,12 +135,14 @@ export async function assessRental(store: Executor, input: Rental, slot: Slot, c
         price = fromCents(tax.ttcCents);
       } else price = fromCents(exactCents);
     }
-  } else if (price != null && seats != null && seats > 1) price = fromCents(toCents(price) * seats);
+  }
+  // Pack d'heures : la salle entière est réglée en heures. Le tarif d'un poste ne s'applique pas ; sans pack, l'équipe valide le montant.
+  if (wholeRoom && input.formula === "hour") { price = null; tax = undefined; }
   return quoteWithFingerprint({
     price, currency: "EUR", availability: complete ? "checked" : "unknown",
     title: shortSpaceName(room.name), duration: `${Math.floor(elapsed / 60)} h${elapsed % 60 ? ` ${elapsed % 60} min` : ""}`, dateSlots: [slot],
-    variant: formulas[input.formula], ...(tax && { tax }), ...(seats != null && { seats }),
-  }, [room.id, input.formula, input.offer ?? null, input.guests, seats ?? null]);
+    variant: formulas[input.formula], ...(tax && { tax }), ...(seats != null && { seats }), ...(wholeRoom && { wholeRoom }),
+  }, [room.id, input.formula, input.offer ?? null, input.guests, seats ?? null, ...(wholeRoom ? ["salle"] : [])]);
 }
 
 function receipt(reference: string, created: boolean) {
@@ -175,6 +177,11 @@ export async function submitAgenda(kind: "training" | "rental", form: z.infer<ty
       const slot = validSlot(form.slot);
       await lockRooms(tx, [form.spaceId]);
       quote = await assessRental(tx, form, slot);
+      // Applications déjà installées : leur récapitulatif d'une demande réglée par pack ne signale pas encore le pack.
+      // Rien n'est à payer et la salle entière est réservée : ce récapitulatif reste accepté.
+      if (form.pack && origin && quote.fingerprint !== form.quote && (await assessRental(tx, { ...form, pack: undefined }, slot)).fingerprint === form.quote) {
+        quote = { ...quote, fingerprint: form.quote };
+      }
       context = { spaceId: form.spaceId, label: quote.title };
       record = { kind: "rental", spaceId: form.spaceId, current: slot,
         form: { formula: form.formula, offer: form.offer ?? null, use: form.use, guests: form.guests, needs: form.needs || null, organisation: form.organisation || null,
@@ -287,9 +294,15 @@ export async function teamDossiers(actor: Actor, filters: { kind?: string; statu
   return { rows: visible.slice(0, 25), more: rows.length > 25 };
 }
 
-function rentalFields(row: Dossier, slot: Slot): Rental {
-  return { spaceId: row.spaceId!, slot, formula: row.form.formula as Rental["formula"], guests: Number(row.form.guests), offer: row.form.offer === "lancement" ? "lancement" : undefined,
-    ...(typeof row.form.seats === "number" && { seats: row.form.seats }) };
+/** Demande enregistrée, relue pour un devis : mêmes formule, postes et pack partout (confirmation, déplacement, régularisation). */
+export function rentalFields(row: Pick<Dossier, "form" | "spaceId">, slot: Slot, change: { spaceId?: number; pack?: boolean } = {}): Rental {
+  return { spaceId: change.spaceId ?? row.spaceId!, slot, formula: row.form.formula as Rental["formula"], guests: Number(row.form.guests), offer: row.form.offer === "lancement" ? "lancement" : undefined,
+    ...(typeof row.form.seats === "number" && { seats: row.form.seats }), ...((change.pack || row.form.forfaitWish) && { pack: true }) };
+}
+/** Étendue réellement confirmée (postes, ou salle entière), enregistrée au dossier : c'est elle que lisent le planning et les disponibilités. */
+export function confirmedExtent(form: Dossier["form"], quote: Pick<AgendaQuote, "seats">, pack = false): Dossier["form"] {
+  const { seats: _seats, ...rest } = form;
+  return { ...rest, ...(quote.seats != null && { seats: quote.seats }), ...(pack && { forfaitWish: 1 }) };
 }
 
 async function occupy(tx: Tx, row: Dossier, slot: Slot) {
@@ -366,13 +379,14 @@ export async function decideDossier(threadId: string, actor: Actor, form: z.infe
           // Gestion rétroactive habilitée (réglage de la direction) : plus de limite d'ancienneté pour un dossier saisi après coup.
           const retro = next === "confirmed" && isRetro(row) ? (perms.retroManage ? "any" as const : true) : false;
           if (retro && !perms.retroactive && !perms.retroManage) throw new SupportError(403, "Une réservation rétroactive est confirmée par le responsable planning ou la direction.");
-          const quote = await assessRental(tx, rentalFields(row, slot), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointment, retro }).catch(error => {
+          const quote = await assessRental(tx, rentalFields(row, slot, { pack: form.forfait != null }), slot, true, threadId, { derogation: form.scheduleReason, appointment: form.appointment, retro }).catch(error => {
             if ((next === "confirmed" || next === "payment") && perms.confirm === "catalog" && error instanceof SupportError && error.status === 409 && !/chevauche/.test(error.message)) {
               throw new SupportError(403, "L’accueil confirme seulement une demande conforme aux règles de l’espace et au prix catalogue. Proposez le créneau ou transmettez au responsable planning.");
             }
             throw error;
           });
           catalogPrice = quote.price;
+          if (next !== "proposed") changes.form = confirmedExtent(row.form, quote, form.forfait != null);
           if (form.forfait != null) {
             if (next !== "confirmed" || !["direction", "planning"].includes(perms.role)) throw new SupportError(403, "Le règlement par forfait est confirmé par le responsable planning ou la direction.");
             if (form.price != null || form.agreement) throw new SupportError(400, "Une réservation réglée par forfait ne porte pas de montant.");
@@ -482,10 +496,13 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
     await lockRooms(tx, [row.spaceId, targetSpace]);
     const now = new Date();
     let conflict: string | null = null;
+    // Étendue acceptée (postes ou salle entière), enregistrée avec l'occupation.
+    let form = row.form;
     if (accept) {
       const data = proposalEvent.data as { scheduleReason?: string; appointment?: Appointment };
       try {
-        await assessRental(tx, { ...rentalFields(row, target), spaceId: targetSpace }, target, true, threadId, { derogation: data.scheduleReason, appointment: data.appointment });
+        const quote = await assessRental(tx, rentalFields(row, target, { spaceId: targetSpace }), target, true, threadId, { derogation: data.scheduleReason, appointment: data.appointment });
+        form = confirmedExtent(row.form, quote);
       } catch (error) {
         if (!(error instanceof SupportError) || error.status !== 409) throw error;
         conflict = error.message;
@@ -516,7 +533,7 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
       }
       const current = accept ? { start: target.start, end: target.end } : row.current;
       await tx.update(agendaDossiers).set({ updatedAt: now, proposal: null, proposalQuote: null,
-        ...(accept ? { current, spaceId: targetSpace, validatedPrice: credit ? row.validatedPrice : row.proposalQuote.price } : {}) }).where(eq(agendaDossiers.threadId, threadId));
+        ...(accept ? { form, current, spaceId: targetSpace, validatedPrice: credit ? row.validatedPrice : row.proposalQuote.price } : {}) }).where(eq(agendaDossiers.threadId, threadId));
       const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: targetSpace, field: accept ? "slot" : "reschedule",
         from: accept ? `${row.current?.start}/${row.current?.end}` : "proposed", to: accept ? `${target.start}/${target.end}` : "refused",
         reason: accept ? "Déplacement accepté par le client" : "Déplacement refusé par le client : la réservation actuelle est conservée",
@@ -536,7 +553,7 @@ export async function answerProposal(threadId: string, actor: Actor, proposalKey
       payment = { order: order.id, reference: order.reference, holdUntil: order.holdUntil?.toISOString() };
     } else if (accept) await occupy(tx, row, row.proposal);
     const next = payOnline ? "payment" : accept ? "confirmed" : "review";
-    await tx.update(agendaDossiers).set({ status: next, updatedAt: now, current: accept ? row.proposal : row.current,
+    await tx.update(agendaDossiers).set({ status: next, updatedAt: now, form, current: accept ? row.proposal : row.current,
       proposal: null, proposalQuote: null, validatedPrice: accept ? row.proposalQuote.price : null,
     }).where(eq(agendaDossiers.threadId, threadId));
     const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: row.spaceId, field: "status", from: "proposed", to: next,

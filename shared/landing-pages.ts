@@ -89,12 +89,12 @@ export const landingPages: LandingPage[] = [
     usage: /onglerie/i,
     sections: [
       { heading: "Un poste ou la salle entière", text: [
-        "Le tarif horaire affiché correspond à un poste individuel, et non à la privatisation de la salle. D’autres professionnels peuvent donc travailler à côté de vous. Pour privatiser l’espace, contactez l’équipe : elle confirme les conditions." ] },
+        "Le tarif horaire affiché correspond à un poste individuel, et la réservation à l’heure porte sur ce poste. D’autres professionnels peuvent donc travailler à côté de vous. Pour disposer de la salle entière, choisissez la demi-journée, la journée ou un pack d’heures." ] },
       { heading: "Préparer votre installation", text: [
         "Listez votre matériel avant de venir : lampe, ponceuse, aspiration, gels et consommables. Indiquez dans votre demande ce que vous apportez et ce que vous souhaitez trouver sur place. L’équipe vous répond avant de confirmer le créneau." ] },
     ],
     faq: [
-      { question: "Le prix à l’heure couvre-t-il toute la salle ?", answer: "Non. Pour l’espace onglerie, le tarif horaire est celui d’un poste individuel. La privatisation de la salle se demande directement à l’équipe." },
+      { question: "Le prix à l’heure couvre-t-il toute la salle ?", answer: "Non. Pour l’espace onglerie, le tarif horaire est celui d’un poste individuel. La demi-journée, la journée et les packs d’heures réservent la salle entière." },
       { question: "Puis-je apprendre l’onglerie puis louer un poste ?", answer: "Oui, ce sont deux démarches séparées. Vous pouvez suivre une formation du catalogue, puis demander un créneau de location lorsque votre activité est prête." },
     ],
     trainings: ["pose-gel-capsules"],
@@ -103,18 +103,18 @@ export const landingPages: LandingPage[] = [
   {
     path: "/location-fauteuil-coiffure-lille", label: "Coiffure",
     title: "Location fauteuil coiffure près de Lille | Maison Beaux Lieux",
-    description: "Coiffeurs indépendants : un espace coiffure et soins capillaires à louer à Vendeville, près de Lille. Fauteuils, point d’eau, tarifs à l’heure et à la journée.",
+    description: "Coiffeurs indépendants : louez un poste de coiffure à l’heure, ou la salle entière à la demi-journée ou à la journée, à Vendeville, près de Lille.",
     h1: "Location de fauteuil et d’espace coiffure près de Lille",
-    intro: "Plutôt qu’un fauteuil isolé au milieu d’un salon, vous louez ici un espace entier prévu pour la coiffure et les soins capillaires. Vous y accueillez votre clientèle à votre rythme, à Vendeville, au sud de Lille.",
+    intro: "Louez un poste à l’heure dans un espace prévu pour la coiffure et les soins capillaires, ou réservez la salle entière à la demi-journée, à la journée ou avec un pack d’heures. Vous accueillez votre clientèle à votre rythme, à Vendeville, au sud de Lille.",
     usage: /coiffure/i,
     sections: [
-      { heading: "Location de fauteuil ou d’un espace : la différence", text: [
-        "Dans un salon, la location de fauteuil donne accès à un poste au sein d’un établissement en activité. Chez Maison Beaux Lieux, la réservation porte sur l’espace pour la durée choisie. Vous organisez l’accueil, l’ambiance et vos rendez-vous." ] },
+      { heading: "Un poste ou la salle entière", text: [
+        "À l’heure, vous réservez un poste : d’autres professionnels peuvent travailler à côté de vous, chacun avec sa clientèle. La demi-journée, la journée et les packs d’heures réservent la salle entière : vous y organisez l’accueil, l’ambiance et vos rendez-vous." ] },
       { heading: "Pour quelles prestations ?", text: [
         "Les usages publiés de l’espace sont affichés ci-dessus. Si vous prévoyez une technique avec des produits qui dégagent des vapeurs, comme certains lissages, signalez-le dans votre demande afin que l’équipe valide les conditions d’utilisation." ] },
     ],
     faq: [
-      { question: "Puis-je louer un seul fauteuil ?", answer: "L’offre publiée porte sur l’espace, avec ses équipements. Pour une organisation différente, décrivez votre besoin à l’équipe." },
+      { question: "Puis-je louer un seul fauteuil ?", answer: "Oui. À l’heure, vous louez un poste et indiquez le nombre de postes souhaité dans votre demande. Pour disposer de toute la salle, choisissez la demi-journée, la journée ou un pack d’heures." },
       { question: "Faut-il s’engager sur plusieurs mois ?", answer: "Non. La location se fait à l’heure, à la demi-journée ou à la journée. Des forfaits d’heures existent pour un usage régulier." },
     ],
     trainings: ["lissage-bresilien-botox-capillaire", "head-spa"],

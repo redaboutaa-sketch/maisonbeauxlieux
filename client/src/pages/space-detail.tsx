@@ -14,7 +14,7 @@ import { Banner, CenteredTitle, container, GoldRule, primaryButton, secondaryBut
 import { Simulator } from "@/components/simulator";
 import { APP_URL } from "@shared/visibility";
 import { euros, formatLabel, pricedFormats, useTarifs } from "@/lib/tarifs";
-import { priceLabels, taxNotice } from "@shared/tarif";
+import { priceLabels, seatNotice, taxNotice } from "@shared/tarif";
 
 
 import { useAudienceView } from "@/lib/audience";
@@ -52,8 +52,8 @@ export default function SpaceDetail() {
   // Régime (HT/TTC) et unité (par poste) servis par la grille : demi-journées, journées et packs restent TTC.
   type PriceRow = { label: string; amount: string; hint?: string | null };
   const priceRows: PriceRow[] = !space ? [] : published
-    ? [...pricedFormats(published.formats).map(f => { const l = priceLabels(f, Boolean(published.seats)); return { label: formatLabel(f), amount: f.formula === "hour" ? `${l.amount} ${l.unit}` : l.amount!, hint: l.ttcHint }; }),
-      ...published.packs.map(p => ({ label: `Pack ${p.hours} h`, amount: `${euros(p.price)} TTC` }))]
+    ? [...pricedFormats(published.formats).map(f => { const l = priceLabels(f, Boolean(published.seats)); return { label: formatLabel(f) + (published.seats && f.formula !== "hour" ? " · salle entière" : ""), amount: f.formula === "hour" ? `${l.amount} ${l.unit}` : l.amount!, hint: l.ttcHint }; }),
+      ...published.packs.map(p => ({ label: `Pack ${p.hours} h${published.seats ? " · salle entière" : ""}`, amount: `${euros(p.price)} TTC` }))]
     : ([["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice], ["Pack 10 h", space.price10h], ["Pack 30 h", space.price30h], ["Pack 60 h", space.price60h], ["Pack 90 h", space.price90h]] as [string, string | null][])
       .filter((row): row is [string, string] => row[1] != null).map(([label, price]) => ({ label, amount: `${euros(price)} TTC` }));
 
@@ -112,10 +112,10 @@ export default function SpaceDetail() {
             <div className="mt-4 divide-y divide-mbl-beige" data-testid="table-space-pricing">
               {priceRows.map(({ label, amount, hint }) => <div key={label} className="flex items-center justify-between gap-3 py-3">
                 <span className="text-sm text-mbl-body">{label}</span>
-                <span className="text-right"><span className="block font-serif text-xl font-semibold text-mbl-ink">{amount}</span>{hint && <span className="block text-xs text-mbl-body">{hint}</span>}</span>
+                <span className="shrink-0 text-right"><span className="block whitespace-nowrap font-serif text-xl font-semibold text-mbl-ink">{amount}</span>{hint && <span className="block text-xs text-mbl-body">{hint}</span>}</span>
               </div>)}
             </div>
-            {published?.seats && <p className="mt-4 text-sm text-mbl-body" data-testid="text-per-seat">Tarif horaire d’un <strong>poste individuel</strong>, et non de la privatisation de toute la salle.{published.seats.booking ? ` ${published.seats.count} postes : choisissez le nombre de postes lors de la demande.` : " La réservation de plusieurs postes simultanés n’est pas encore ouverte : l’équipe confirme les conditions."}</p>}
+            {published?.seats && <p className="mt-4 text-sm text-mbl-body" data-testid="text-per-seat">{seatNotice(published.seats)}</p>}
             <p className="mt-4 text-xs leading-relaxed text-mbl-body">{taxNotice(tarifs.data?.tax)}, sans supplément le week-end.</p>
             <Link href={rentalHref(space.id)} className={`${primaryButton} mt-6 w-full`} data-testid="button-reserve-space">Demander un créneau</Link>
             <Link href={questionHref({ space: space.slug, category: "visite" })} className={`${secondaryButton} mt-3 w-full`} data-testid="button-visit-space">Programmer une visite</Link>

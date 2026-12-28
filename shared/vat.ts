@@ -68,10 +68,11 @@ const eurosExact = (cents: number) => `${(cents / 100).toLocaleString("fr-FR", {
  * - tarif HT : « Montant HT 20,00 € », « TVA (20 %) 4,00 € », « Total TTC 24,00 € » ;
  * - sinon : « Total TTC 20,00 € » (montant du catalogue, déjà TTC) ; null si le montant reste à confirmer.
  */
-export function amountLines(quote: { price: string | null; tax?: TaxBreakdown | null; seats?: number }) {
+export function amountLines(quote: { price: string | null; tax?: TaxBreakdown | null; seats?: number; wholeRoom?: boolean }) {
   if (quote.price == null) return null;
   const lines: { key: string; label: string; value: string }[] = [];
   if (quote.seats != null) lines.push({ key: "seats", label: "Postes", value: `${quote.seats} poste${quote.seats > 1 ? "s" : ""}` });
+  else if (quote.wholeRoom) lines.push({ key: "seats", label: "Réservation", value: "Salle entière" });
   if (quote.tax) {
     lines.push({ key: "ht", label: "Montant HT", value: eurosExact(quote.tax.htCents) });
     lines.push({ key: "vat", label: `TVA (${rateLabel(quote.tax.rateBp)})`, value: eurosExact(quote.tax.vatCents) });

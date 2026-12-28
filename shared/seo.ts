@@ -108,8 +108,8 @@ const offerName = (f: TarifFormat) => f.formula === "hour" ? (f.min === 60 ? "1 
 function spaceOffers(space: Space, tarifs?: PublicTarifs | null): [string, string, boolean][] {
   const published = tarifs?.spaces.find(t => t.id === space.id);
   if (published) return [
-    ...published.formats.filter(f => f.price != null).map(f => [offerName(f) + (f.formula === "hour" && published.seats ? " par poste" : ""), f.price!, f.taxes === "HT"] as [string, string, boolean]),
-    ...published.packs.map(p => [`Pack ${p.hours} h`, p.price, false] as [string, string, boolean]),
+    ...published.formats.filter(f => f.price != null).map(f => [offerName(f) + (f.formula === "hour" && published.seats ? " par poste" : published.seats ? " (salle entière)" : ""), f.price!, f.taxes === "HT"] as [string, string, boolean]),
+    ...published.packs.map(p => [`Pack ${p.hours} h${published.seats ? " (salle entière)" : ""}`, p.price, false] as [string, string, boolean]),
   ];
   return ([["Demi-journée", space.halfDayPrice], ["Journée", space.dayPrice], ["Forfait 10 h", space.price10h], ["Forfait 30 h", space.price30h],
     ["Forfait 60 h", space.price60h], ["Forfait 90 h", space.price90h]] as [string, string | null][]).filter((o): o is [string, string] => o[1] != null).map(([n, p]) => [n, p, false]);

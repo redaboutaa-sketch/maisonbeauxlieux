@@ -111,6 +111,13 @@ export type TarifFormat = {
 };
 /** Postes individuels d'un espace partagé : tarif « par poste » ; réservation de plusieurs postes ouverte ou non. */
 export type SpaceSeats = { perSeat: true; count: number | null; booking: boolean };
+/**
+ * Ce que couvre un prix dans un espace à postes individuels (décision du 28/12/2026) : un poste à l'heure,
+ * la salle entière pour la demi-journée, la journée et les packs. Null pour les autres espaces, toujours loués entiers.
+ */
+export const priceScope = (seats: SpaceSeats | null | undefined, formula: TarifFormat["formula"] | "pack") => !seats ? null : formula === "hour" ? "par poste" : "salle entière";
+/** Explication unique, affichée sous les prix (site et application). */
+export const seatNotice = (seats: SpaceSeats) => `À l’heure, le prix est celui d’un poste${seats.count ? ` (${seats.count} postes dans la salle)` : ""} : d’autres professionnels peuvent travailler à côté de vous. La demi-journée, la journée et les packs d’heures réservent la salle entière.${seats.booking ? "" : " La réservation par poste n’est pas encore ouverte : l’équipe confirme les conditions."}`;
 export type PublicTarifs = {
   version: string | null; effectiveFrom: string | null; fingerprint: string; currency: "EUR"; taxes: "TTC"; hours: string | null;
   /** Régime de taxe en vigueur (source unique) : tarifs horaires HT seulement si confirmé par la direction avec un taux. */
@@ -139,7 +146,7 @@ const eurosText = (value: string) => `${Number(value).toLocaleString("fr-FR", { 
  */
 export function priceLabels(f: Pick<TarifFormat, "formula" | "price"> & { taxes?: "HT" | "TTC"; priceTtc?: string | null }, perSeat = false) {
   const taxes = f.taxes ?? "TTC";
-  const unit = f.formula === "hour" ? (perSeat ? "/ heure / poste" : "/ heure") : f.formula === "half_day" ? "/ demi-journée" : "/ journée";
+  const unit = f.formula === "hour" ? (perSeat ? "/ heure / poste" : "/ heure") : `${f.formula === "half_day" ? "/ demi-journée" : "/ journée"}${perSeat ? ", salle entière" : ""}`;
   return {
     amount: f.price == null ? null : `${eurosText(f.price)} ${taxes}`, unit,
     ttcHint: f.price != null && taxes === "HT" && f.priceTtc ? `soit ${eurosText(f.priceTtc)} TTC` : null,

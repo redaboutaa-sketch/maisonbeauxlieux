@@ -6,7 +6,7 @@ import {
 import { parseParis, parisLocal, scheduleGapLabels, scheduleGaps, shortSpaceName, type Schedule, type Slot } from "@shared/agenda";
 import { db } from "../db";
 import { SupportError, threadScopeFor, type Actor } from "../support/service";
-import { historicalInactive, historicalOccupations, seatCapacity, slotsOverlap } from "../agenda/rooms";
+import { historicalInactive, historicalOccupations, peakSeats, seatCapacity, slotsOverlap } from "../agenda/rooms";
 import { slotRules, versionOf, withoutAmounts } from "../agenda/dossiers";
 import { displayName, permissionsFor, readSettings, type Permissions } from "./permissions";
 import { settlementState } from "../payment/settlement-state";
@@ -108,12 +108,23 @@ function markConflicts(entries: BoardEntry[]) {
     if (!slotsOverlap(a, b, a, b)) continue;
     // Locations par poste : pas de conflit tant que les locations qui chevauchent l'une ou l'autre tiennent dans les postes.
     if (a.kind === "rental" && b.kind === "rental" && a.capacity != null && a.seats != null && b.seats != null) {
-      const load = (x: BoardEntry) => active.filter(e => e.spaceId === x.spaceId && e.kind === "rental" && slotsOverlap(x, e, x, e)).reduce((n, e) => n + (e.seats ?? a.capacity!), 0);
-      if (load(a) <= a.capacity && load(b) <= a.capacity) continue;
+      // Seul le moment où a et b sont présentes ensemble compte : une surcharge ailleurs est signalée par ses propres locations.
+      const both = { start: a.start > b.start ? a.start : b.start, end: a.end < b.end ? a.end : b.end };
+      const rentals = active.filter(e => e.spaceId === a.spaceId && e.kind === "rental").map(e => ({ start: e.start, end: e.end, before: e.before, after: e.after, seats: e.seats ?? a.capacity! }));
+      if (peakSeats(both, { before: Math.max(a.before, b.before), after: Math.max(a.after, b.after) }, rentals) <= a.capacity) continue;
     }
     a.conflict = true; b.conflict = true; pairs.push({ a, b });
   }
   return pairs;
+}
+
+/** Proposition dans un espace réservé par poste : plus assez de postes libres sur le créneau. */
+function overbooked(p: BoardEntry, active: BoardEntry[]) {
+  const rentals = active.filter(e => e.spaceId === p.spaceId && e.threadId !== p.threadId && e.kind === "rental" && e.capacity != null);
+  if (!rentals.length) return false;
+  const capacity = rentals[0].capacity!;
+  const peak = peakSeats(p, { before: 0, after: 0 }, rentals.map(e => ({ start: e.start, end: e.end, before: e.before, after: e.after, seats: e.seats ?? capacity })));
+  return peak > 0 && peak + (p.seats ?? capacity) > capacity;
 }
 
 async function proposalsFor(perms: Permissions, roomIds: number[], from: Date, to: Date, active: BoardEntry[]) {
@@ -125,12 +136,13 @@ async function proposalsFor(perms: Permissions, roomIds: number[], from: Date, t
     const spaceId = p.spaceId ?? d.spaceId!;
     if (!roomIds.includes(spaceId) || Date.parse(p.start) >= to.getTime() || Date.parse(p.end) <= from.getTime()) return [];
     return [{ id: `p-${d.threadId}`, kind: "proposal" as const, spaceId, start: p.start, end: p.end, before: 0, after: 0, threadId: d.threadId, reference,
-      proposalKind: d.status === "confirmed" ? "move" as const : "initial" as const, status: d.status,
+      proposalKind: d.status === "confirmed" ? "move" as const : "initial" as const, status: d.status, ...(d.form.formula === "hour" && !d.form.forfaitWish && { seats: Number(d.form.seats) || 1 }),
       label: `${name ? displayName(name, perms.fullNames) : "Demande"} · ${d.status === "confirmed" ? "déplacement proposé" : "créneau proposé"}, ne bloque pas` }];
   });
   for (const p of list) {
     p.concurrent = list.filter(o => o !== p && o.spaceId === p.spaceId && slotsOverlap(o, p)).length + 1;
-    p.blocked = active.some(e => e.spaceId === p.spaceId && e.threadId !== p.threadId && e.kind !== "history" && slotsOverlap(p, e, { before: 0, after: 0 }, e));
+    p.blocked = active.some(e => e.spaceId === p.spaceId && e.threadId !== p.threadId && e.kind !== "history" && !(e.kind === "rental" && e.capacity != null) && slotsOverlap(p, e, { before: 0, after: 0 }, e))
+      || overbooked(p, active);
   }
   return list;
 }

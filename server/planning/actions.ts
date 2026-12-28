@@ -9,7 +9,7 @@ import { categoryKeys } from "@shared/support";
 import { db } from "../db";
 import { createSupportThread, SupportError, threadScopeFor, type Actor, type Tx } from "../support/service";
 import { checkSchedule, findConflicts, lockRooms, roomConfiguration, validSlot, type ConflictInfo } from "../agenda/rooms";
-import { agreementInput, assessRental, checkVersion, raiseAlert, recordDecision, replayed, versionOf } from "../agenda/dossiers";
+import { agreementInput, assessRental, checkVersion, confirmedExtent, raiseAlert, recordDecision, rentalFields, replayed, versionOf } from "../agenda/dossiers";
 import { adjustForfaitUse } from "./credit";
 import { forfaitBalance } from "./balance";
 import { notifyAgendaClient, priceTraining, snapshot } from "../agenda/sessions";
@@ -94,7 +94,7 @@ export async function previewMove(actor: Actor, threadId: string, input: z.infer
   const { d, t } = await moveContext(db, actor, threadId);
   const slot = validSlot(input.slot);
   const { room, policy } = await roomConfiguration(db, input.spaceId);
-  const fields = { spaceId: input.spaceId, slot, formula: d.form.formula as keyof typeof formulas, guests: Number(d.form.guests), offer: d.form.offer === "lancement" ? "lancement" as const : undefined, ...(typeof d.form.seats === "number" && { seats: d.form.seats }) };
+  const fields = rentalFields(d, slot, { spaceId: input.spaceId });
   const conflicts = await findConflicts(db, input.spaceId, slot, policy, { threadId });
   let quote: Awaited<ReturnType<typeof assessRental>> | null = null;
   let blocker: string | null = null;
@@ -142,7 +142,7 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
     // Verrous dans un ordre stable sur l'ancien et le nouvel espace.
     await lockRooms(tx, [row.spaceId, input.spaceId]);
     const { room } = await roomConfiguration(tx, input.spaceId);
-    const fields = { spaceId: input.spaceId, slot, formula: row.form.formula as keyof typeof formulas, guests: Number(row.form.guests), offer: row.form.offer === "lancement" ? "lancement" as const : undefined };
+    const fields = rentalFields(row, slot, { spaceId: input.spaceId });
     let quote;
     try {
       quote = await assessRental(tx, fields, slot, true, threadId, { derogation: input.scheduleReason, appointment: input.appointment });
@@ -192,7 +192,7 @@ export async function moveDossier(actor: Actor, threadId: string, input: z.infer
     const { policy } = await roomConfiguration(tx, input.spaceId);
     await tx.insert(agendaOccupations).values({ id: randomUUID(), type: "rental", threadId, spaceId: input.spaceId, startsAt: new Date(slot.start), endsAt: new Date(slot.end),
       before: policy?.before ?? 0, after: policy?.after ?? 0 });
-    await tx.update(agendaDossiers).set({ current: slot, spaceId: input.spaceId, validatedPrice: price, proposal: null, proposalQuote: null, updatedAt: now }).where(eq(agendaDossiers.threadId, threadId));
+    await tx.update(agendaDossiers).set({ form: confirmedExtent(row.form, quote), current: slot, spaceId: input.spaceId, validatedPrice: price, proposal: null, proposalQuote: null, updatedAt: now }).where(eq(agendaDossiers.threadId, threadId));
     if (t.spaceId !== input.spaceId) await tx.update(supportThreads).set({ spaceId: input.spaceId, contextLabel: room.name }).where(eq(supportThreads.id, threadId));
     const [event] = await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: input.spaceId, field: "slot", from: `${row.current!.start}/${row.current!.end}`,
       to: `${slot.start}/${slot.end}`, reason: input.clientMessage,
@@ -245,7 +245,7 @@ export async function takeThread(actor: Actor, threadId: string) {
 
 export const convertInput = z.object({
   key: z.string().uuid(), spaceId: agendaId, slot: slotInput, formula: z.enum(keys(formulas)),
-  guests: z.number().int().min(1).max(200), use: z.string().trim().min(3).max(240), needs: z.string().trim().max(1400).optional(),
+  guests: z.number().int().min(1).max(200), seats: z.number().int().min(1).max(20).optional(), use: z.string().trim().min(3).max(240), needs: z.string().trim().max(1400).optional(),
 }).strict();
 
 /** Question → demande de location sur le même fil : même référence, même conversation, aucune occupation. */
@@ -261,9 +261,9 @@ export async function convertQuestion(actor: Actor, threadId: string, input: z.i
     if (existing || thread.kind !== "question") throw new SupportError(409, "Cette conversation porte déjà une demande.");
     const slot = validSlot(input.slot);
     await lockRooms(tx, [input.spaceId]);
-    const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests }, slot);
+    const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests, seats: input.seats }, slot);
     await tx.insert(agendaDossiers).values({ threadId, kind: "rental", spaceId: input.spaceId, current: slot, snapshot: snapshot(quote),
-      form: { formula: input.formula, offer: null, use: input.use, guests: input.guests, needs: input.needs || null, organisation: null } });
+      form: { formula: input.formula, offer: null, use: input.use, guests: input.guests, needs: input.needs || null, organisation: null, ...(quote.seats != null && { seats: quote.seats }) } });
     await tx.update(supportThreads).set({ kind: "space_request", category: "location", spaceId: input.spaceId, contextLabel: quote.title, updatedAt: new Date() }).where(eq(supportThreads.id, threadId));
     await tx.insert(agendaEvents).values({ threadId, actorId: actor.id, spaceId: input.spaceId, field: "status", to: "received", data: { convertedFrom: "question" } });
     await tx.insert(supportHistory).values({ threadId, actorId: actor.id, action: "converted", fromValue: "question", toValue: "space_request" });
@@ -304,7 +304,7 @@ export const teamRequestInput = z.object({
   firstName: z.string().trim().min(2).max(80), lastName: z.string().trim().min(2).max(80),
   email: z.string().trim().max(254).email().transform(v => v.toLowerCase()), phone: z.string().trim().max(35).regex(/^[+\d().\s-]*$/).optional(),
   note: z.string().trim().min(4).max(2000),
-  spaceId: agendaId.optional(), slot: slotInput.optional(), formula: z.enum(keys(formulas)).optional(), guests: z.number().int().min(1).max(200).optional(),
+  spaceId: agendaId.optional(), slot: slotInput.optional(), formula: z.enum(keys(formulas)).optional(), guests: z.number().int().min(1).max(200).optional(), seats: z.number().int().min(1).max(20).optional(),
   use: z.string().trim().min(3).max(240).optional(), trainingId: agendaId.optional(), variant: z.string().trim().min(1).max(180).optional(),
   category: z.enum(categoryKeys).optional(),
   retroReason: z.string().trim().min(4).max(400).optional(),
@@ -331,11 +331,11 @@ export async function createTeamRequest(actor: Actor, input: z.infer<typeof team
       if (retro && !perms.retroactive && !perms.retroManage) throw new SupportError(403, "La saisie rétroactive relève du responsable planning ou de la direction.");
       await lockRooms(tx, [input.spaceId]);
       // Gestion rétroactive habilitée : aucune limite d'ancienneté ; sinon, saisie rétroactive limitée (RETRO_DAYS).
-      const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests }, slot, false, undefined, { retro: retro ? (perms.retroManage ? "any" : true) : false });
+      const quote = await assessRental(tx, { spaceId: input.spaceId, slot, formula: input.formula, guests: input.guests, seats: input.seats }, slot, false, undefined, { retro: retro ? (perms.retroManage ? "any" : true) : false });
       const { thread } = await createSupportThread(tx, { key: input.key, fingerprint, kind: "space_request", category: "location", subject: `Demande de location · ${quote.title}`,
         name, email: input.email, phone: input.phone || null, message, context: { spaceId: input.spaceId, label: quote.title }, enteredBy: actor.id, silent: Boolean(retro) });
       await tx.insert(agendaDossiers).values({ threadId: thread.id, kind: "rental", spaceId: input.spaceId, current: slot, snapshot: snapshot(quote),
-        form: { formula: input.formula, offer: null, use: input.use, guests: input.guests, needs: null, organisation: null, ...retro } });
+        form: { formula: input.formula, offer: null, use: input.use, guests: input.guests, needs: null, organisation: null, ...(quote.seats != null && { seats: quote.seats }), ...retro } });
       await tx.insert(agendaEvents).values({ threadId: thread.id, actorId: actor.id, spaceId: input.spaceId, field: "status", to: "received", data: { enteredBy: actor.id, channel: input.channel, ...(retro && { retro: input.retroReason }) } });
       return { reference: thread.reference, threadId: thread.id, created: true };
     }

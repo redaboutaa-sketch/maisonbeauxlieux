@@ -150,20 +150,40 @@ export async function seatCapacity(store: Executor, policy: Schedule | null): Pr
   if (!policy?.seats?.open || policy.seats.count == null) return null;
   return (await readSettings(store)).seatBooking ? policy.seats.count : null;
 }
-/** Postes demandés : 1 par défaut ; refus au-delà du nombre de postes ou si la réservation par poste n'est pas ouverte. */
-export async function seatsRequested(store: Executor, policy: Schedule | null, requested?: number): Promise<number | null> {
+/**
+ * Étendue d'une location. À l'heure : nombre de postes (1 par défaut), dans la limite des postes de l'espace.
+ * Demi-journée, journée et packs d'heures : salle entière (décision de la direction du 28/12/2026), donc seats = null.
+ * Réservation par poste fermée : seats = null et wholeRoom = false, comme pour un espace sans postes individuels.
+ */
+export async function rentalExtent(store: Executor, policy: Schedule | null, input: { formula: string; seats?: number; pack?: boolean }): Promise<{ seats: number | null; wholeRoom: boolean }> {
   const capacity = await seatCapacity(store, policy);
   if (capacity == null) {
-    if (requested != null && requested > 1) throw new SupportError(400, "La réservation de plusieurs postes n’est pas ouverte pour cet espace.");
-    return null;
+    if (input.seats != null && input.seats > 1) throw new SupportError(400, "La réservation de plusieurs postes n’est pas ouverte pour cet espace.");
+    return { seats: null, wholeRoom: false };
   }
-  const seats = requested ?? 1;
+  if (input.formula !== "hour" || input.pack) return { seats: null, wholeRoom: true };
+  const seats = input.seats ?? 1;
   if (seats > capacity) throw new SupportError(400, `Cet espace compte ${capacity} poste${capacity > 1 ? "s" : ""} au plus.`);
-  return seats;
+  return { seats, wholeRoom: false };
 }
 
+/**
+ * Postes occupés au moment le plus chargé d'un créneau, marges comprises. Des locations qui se succèdent utilisent
+ * le même poste : seules celles qui se recouvrent réellement s'additionnent.
+ */
+export function peakSeats(slot: Slot, own: { before: number; after: number }, rentals: (Slot & { before: number; after: number; seats: number })[]) {
+  const wide = (s: Slot, m: { before: number; after: number }) => ({ start: Date.parse(s.start) - m.before * 60_000, end: Date.parse(s.end) + m.after * 60_000 });
+  const window = wide(slot, own);
+  const busy = rentals.map(r => ({ ...wide(r, r), seats: r.seats })).filter(r => r.start < window.end && r.end > window.start);
+  // Le maximum est toujours atteint au début d'une location (ou au début du créneau).
+  return Math.max(0, ...[window.start, ...busy.map(r => Math.max(r.start, window.start))].map(t => busy.reduce((n, r) => n + (r.start <= t && r.end > t ? r.seats : 0), 0)));
+}
+
+/** Postes demandés : nombre, null pour la salle entière, absent pour relire ceux du dossier exclu. */
+type RentalScope = { sessionId?: string; threadId?: string; seats?: number | null };
+
 /** Toutes les occupations actives qui empêchent ce créneau, avec la cause (chevauchement réel ou seulement marge). */
-export async function findConflicts(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: { sessionId?: string; threadId?: string; seats?: number }, margins = true): Promise<ConflictInfo[]> {
+export async function findConflicts(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: RentalScope, margins = true): Promise<ConflictInfo[]> {
   const start = new Date(Date.parse(slot.start) - 15 * 86_400_000);
   const end = new Date(Date.parse(slot.end) + 15 * 86_400_000);
   // Marges non renseignées : chevauchement réel seulement (borne basse), la disponibilité restant « à confirmer ».
@@ -176,14 +196,14 @@ export async function findConflicts(store: Executor, spaceId: number, slot: Slot
       sql`${agendaOccupations.startsAt} < ${end}`, sql`${agendaOccupations.endsAt} > ${start}`));
   const found: ConflictInfo[] = [];
   // Postes individuels : les locations qui se chevauchent se partagent les postes ; une location antérieure à la réservation
-  // par poste (sans nombre de postes) occupe toute la salle. Somme prudente de tous les chevauchements : jamais de surréservation.
+  // par poste (sans nombre de postes) occupe toute la salle. Comptage au moment le plus chargé : jamais de surréservation.
   const capacity = await seatCapacity(store, policy);
   let wanted = exclude?.seats;
-  if (capacity != null && wanted == null && exclude?.threadId) {
+  if (capacity != null && wanted === undefined && exclude?.threadId) {
     const [own] = await store.select({ seats: sql<number | null>`(${agendaDossiers.form}->>'seats')::int` }).from(agendaDossiers).where(eq(agendaDossiers.threadId, exclude.threadId));
     wanted = own?.seats ?? undefined;
   }
-  let sharedSeats = 0;
+  const sharedRentals: Parameters<typeof peakSeats>[2] = [];
   const shared: ConflictInfo[] = [];
   for (const { row, title, reference, seats } of entries) {
     if ((exclude?.sessionId && row.sessionId === exclude.sessionId) || (exclude?.threadId && row.threadId === exclude.threadId)) continue;
@@ -192,11 +212,11 @@ export async function findConflicts(store: Executor, spaceId: number, slot: Slot
     const label = row.type === "training" ? `la formation « ${title ?? "session"} »` : row.type === "rental" ? `la location ${reference ?? ""}`.trim()
       : row.type === "block" ? "un blocage" : "une fermeture";
     const info: ConflictInfo = { id: row.id, type: row.type, ...other, label, marginOnly: !slotsOverlap(slot, other), before: Math.max(own.before, row.after), after: Math.max(own.after, row.before) };
-    if (capacity != null && row.type === "rental") { sharedSeats += Math.min(seats ?? capacity, capacity); shared.push(info); }
+    if (capacity != null && row.type === "rental") { sharedRentals.push({ ...other, before: row.before, after: row.after, seats: Math.min(seats ?? capacity, capacity) }); shared.push(info); }
     else found.push(info);
   }
   // Postes encore libres pour la demande : les locations partagées ne bloquent pas ; sinon elles restent des conflits.
-  if (shared.length && (capacity == null || sharedSeats + (wanted ?? capacity) > capacity)) found.push(...shared);
+  if (shared.length && (capacity == null || peakSeats(slot, own, sharedRentals) + (wanted ?? capacity) > capacity)) found.push(...shared);
   const legacy = await historicalOccupations(store, [spaceId], start.toISOString(), end.toISOString());
   for (const row of legacy) {
     if (!slotsOverlap(slot, row, own, own)) continue;
@@ -206,7 +226,7 @@ export async function findConflicts(store: Executor, spaceId: number, slot: Slot
   return found.sort((a, b) => a.start.localeCompare(b.start));
 }
 
-export async function checkConflict(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: { sessionId?: string; threadId?: string }, margins = true) {
+export async function checkConflict(store: Executor, spaceId: number, slot: Slot, policy: Schedule | null, exclude?: RentalScope, margins = true) {
   if ((await findConflicts(store, spaceId, slot, policy, exclude, margins)).length) throw conflict();
 }
 

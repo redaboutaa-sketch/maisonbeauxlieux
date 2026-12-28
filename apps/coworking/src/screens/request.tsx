@@ -22,20 +22,22 @@ export function RequestScreen() {
   const [guests, setGuests] = useState(1);
   // Postes individuels : choix proposé seulement si la réservation par poste est ouverte pour cet espace (catalogue serveur).
   const [seats, setSeats] = useState(1);
-  const seatBooking = space?.seats?.booking ? space.seats : null;
-  const seatPart = seatBooking ? { seats } : {};
   const [use, setUse] = useState("");
   const [needs, setNeeds] = useState("");
   const [phone, setPhone] = useState("");
   // Pack d'heures choisi : identifiant envoyé au serveur (solde, validité et espace revérifiés), débit à la confirmation.
   const [packId, setPackId] = useState<number | null>(null);
+  // À l'heure : un ou plusieurs postes. Demi-journée, journée et pack : salle entière (devis demandé en conséquence).
+  const seatBooking = space?.seats?.booking && draft?.formula === "hour" && packId == null ? space.seats : null;
+  const seatPart = seatBooking ? { seats } : {};
+  const packPart = packId != null ? { pack: true } : {};
   const [accepted, setAccepted] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const slot = draft && { start: `${draft.date}T${draft.start}`, end: `${draft.date}T${addMinutes(draft.start, draft.minutes)}` };
   // Récapitulatif : devis serveur (prix, durée, disponibilité) ; l'empreinte garantit que l'envoi porte exactement sur ce devis.
   const quote = useQuery({
-    queryKey: ["quote", draft?.key, guests, seatBooking ? seats : null], enabled: Boolean(draft && slot), retry: false,
-    queryFn: () => endpoints.quote({ spaceId: draft!.spaceId, slot: slot!, formula: draft!.formula, guests, ...seatPart }),
+    queryKey: ["quote", draft?.key, guests, seatBooking ? seats : null, packId != null], enabled: Boolean(draft && slot), retry: false,
+    queryFn: () => endpoints.quote({ spaceId: draft!.spaceId, slot: slot!, formula: draft!.formula, guests, ...seatPart, ...packPart }),
   });
   const forfaits = useQuery({ queryKey: ["forfaits"], queryFn: endpoints.forfaits, enabled: Boolean(me.data) });
   const usable = (forfaits.data?.rows ?? []).filter(f => (f.state ?? "Actif") === "Actif" && f.availableMinutes > 0 && (!f.spaceId || f.spaceId === draft?.spaceId));
@@ -83,7 +85,8 @@ export function RequestScreen() {
           <select id="seats" value={seats} onChange={e => { setSeats(Number(e.target.value)); setAccepted(false); }}>
             {Array.from({ length: seatBooking.count ?? 1 }, (_v, i) => i + 1).map(n => <option key={n} value={n}>{n} poste{n > 1 ? "s" : ""}</option>)}</select></dd></div>}
         {quote.data && amountLines(quote.data) ? amountLines(quote.data)!.map(line => <div key={line.key} className="line" data-testid={`quote-${line.key}`}><dt>{line.label}</dt><dd>{line.value}</dd></div>)
-          : <div className="line"><dt>Montant</dt><dd>{quote.isLoading ? "Calcul…" : "À confirmer par l’équipe"}</dd></div>}
+          : <>{quote.data?.wholeRoom && <div className="line" data-testid="quote-seats"><dt>Réservation</dt><dd>Salle entière</dd></div>}
+            <div className="line"><dt>Montant</dt><dd>{quote.isLoading ? "Calcul…" : pack ? "Réglé avec votre pack" : "À confirmer par l’équipe"}</dd></div></>}
       </dl></div>
       {quote.error && <Notice tone="error">{(quote.error as Error).message}{" "}
         {(quote.error as ApiError).status === 409 || (quote.error as ApiError).status === 400 ? <Link href={space ? `/espaces/${space.slug}` : "/"}>Choisir un autre créneau</Link> : null}</Notice>}

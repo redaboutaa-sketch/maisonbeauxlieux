@@ -89,14 +89,14 @@ export function NewRequest({ rooms, done, retro = false, unlimited = false }: { 
   const key = useRef(newKey());
   const trainings = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
   const [form, setForm] = useState({ kind: "rental", channel: "phone", firstName: "", lastName: "", email: "", phone: "", note: "",
-    spaceId: String(rooms[0]?.id ?? ""), start: "", end: "", formula: "hour", guests: "1", use: "", trainingId: "", variant: "", category: "autre", past: false, retroReason: "" });
+    spaceId: String(rooms[0]?.id ?? ""), start: "", end: "", formula: "hour", guests: "1", seats: "1", use: "", trainingId: "", variant: "", category: "autre", past: false, retroReason: "" });
   const past = retro && form.kind === "rental" && form.past;
   const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
   const training = trainings.data?.find(t => String(t.id) === form.trainingId);
   const save = useMutation({
     mutationFn: () => supportApi<{ reference: string; threadId: string }>(`${T}/requests`, "POST", {
       key: key.current, kind: form.kind, channel: form.channel, firstName: form.firstName, lastName: form.lastName, email: form.email, phone: form.phone || undefined, note: form.note,
-      ...(form.kind === "rental" && { spaceId: Number(form.spaceId), slot: { start: form.start, end: form.end }, formula: form.formula, guests: Number(form.guests), use: form.use, ...(past && { retroReason: form.retroReason }) }),
+      ...(form.kind === "rental" && { spaceId: Number(form.spaceId), slot: { start: form.start, end: form.end }, formula: form.formula, guests: Number(form.guests), ...(form.formula === "hour" && Number(form.seats) > 1 && { seats: Number(form.seats) }), use: form.use, ...(past && { retroReason: form.retroReason }) }),
       ...(form.kind === "interest" && { trainingId: Number(form.trainingId), variant: form.variant }),
       ...(form.kind === "question" && { category: form.category }),
     }),
@@ -119,6 +119,7 @@ export function NewRequest({ rooms, done, retro = false, unlimited = false }: { 
         {field("n-end", "Fin *", <input id="n-end" type="datetime-local" required value={form.end} onChange={e => set({ end: e.target.value })} />)}
         {field("n-formula", "Formule", <select id="n-formula" value={form.formula} onChange={e => set({ formula: e.target.value })}>{Object.entries(formulas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>)}
         {field("n-guests", "Personnes", <input id="n-guests" type="number" min={1} max={200} value={form.guests} onChange={e => set({ guests: e.target.value })} />)}
+        {form.formula === "hour" && field("n-seats", "Postes (Élégance, Signature)", <input id="n-seats" type="number" min={1} max={20} value={form.seats} onChange={e => set({ seats: e.target.value })} />)}
         {field("n-use", "Usage *", <input id="n-use" required minLength={3} value={form.use} onChange={e => set({ use: e.target.value })} />)}
       </>}
       {retro && form.kind === "rental" && <label htmlFor="n-past" className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">

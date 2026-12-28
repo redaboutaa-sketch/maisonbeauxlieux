@@ -36,7 +36,7 @@ function SpaceCard({ space }: { space: Space }) {
         <p className="mt-3 text-sm text-mbl-body"><span className="font-semibold text-mbl-ink">Activités :</span> {space.usageTypes.join(", ")}</p>
         {label && <div className="mt-3 border-t border-mbl-line pt-3 text-mbl-ink" data-testid={`text-space-price-${space.id}`}>
           <p>{from!.unit === "heure" ? "" : "À partir de "}<strong className="text-lg">{label.amount}</strong> {label.unit}{label.ttcHint && <span className="text-sm text-mbl-body"> · {label.ttcHint}</span>}</p>
-          {published?.seats && from!.unit === "heure" && <p className="text-xs text-mbl-body" data-testid={`text-space-per-seat-${space.id}`}>Tarif d’un poste individuel, pas de la salle entière.</p>}
+          {published?.seats && from!.unit === "heure" && <p className="text-xs text-mbl-body" data-testid={`text-space-per-seat-${space.id}`}>Prix d’un poste. Demi-journée, journée et packs : salle entière.</p>}
         </div>}
         <div className="mt-auto flex flex-wrap gap-3 pt-5">
           <Link href={rentalHref(space.id)} className={`${primaryButton} !px-5`} data-testid={`button-space-reserve-${space.id}`}>Demander un créneau</Link>
@@ -53,7 +53,7 @@ function SpaceComparison({ spaces }: { spaces: Space[] }) {
   const price = (s: Space, formula: string) => {
     const published = tarifs.data?.spaces.find(x => x.id === s.id);
     const f = published?.formats.find(x => x.formula === formula && x.price != null);
-    return f ? `${euros(f.price!)} ${f.taxes ?? "TTC"}${formula === "hour" && published?.seats ? " / poste" : ""}` : "—";
+    return f ? `${euros(f.price!)} ${f.taxes ?? "TTC"}${formula === "hour" && published?.seats ? " / poste" : ""}${formula !== "hour" && published?.seats ? ", salle entière" : ""}` : "—";
   };
   const rows: [string, (s: Space) => React.ReactNode][] = [
     ["Surface", s => `${s.surface} m²`], ["Activités", s => s.usageTypes.join(", ")], ["Équipements", s => <ul className="space-y-1">{s.equipment.map(e => <li key={e}>{e}</li>)}</ul>],
