@@ -2,7 +2,7 @@ import { TrainingPrice } from "@/components/training-price";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { questionHref } from "@shared/support";
-import { enrollmentHref, shortSpaceName } from "@shared/agenda";
+import { enrollmentHref, shortSpaceName, trainingGroupMax } from "@shared/agenda";
 import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,7 @@ export default function TrainingDetail() {
             <div>
               <p className="text-lg leading-relaxed text-mbl-body" data-testid="text-training-detail-description">{training.description}</p>
               <dl className="mt-7 grid gap-x-8 border-t border-mbl-line text-sm sm:grid-cols-2">
-                {([["Public et prérequis publiés", training.audience], known && ["Durée", training.duration], ["Format", "Présentiel, 6 personnes maximum"], ["Lieu", "Maison Beaux Lieux, Vendeville"]] as (false | [string, string])[]).filter((r): r is [string, string] => !!r && !!r[1]).map(([k, v]) =>
+                {([["Public et prérequis publiés", training.audience], known && ["Durée", training.duration], ["Format", `Présentiel, ${trainingGroupMax} participants maximum`], ["Lieu", "Maison Beaux Lieux, Vendeville"]] as (false | [string, string])[]).filter((r): r is [string, string] => !!r && !!r[1]).map(([k, v]) =>
                   <div key={k} className="border-b border-mbl-line py-3"><dt className="text-mbl-body">{k}</dt><dd className="mt-0.5 font-semibold text-mbl-ink">{v}</dd></div>)}
               </dl>
             </div>

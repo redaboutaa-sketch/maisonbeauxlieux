@@ -17,7 +17,7 @@ const SESSIONS: [string, string, string, number][] = [
   ["2027-02-18", "2027-02-19", "hydra-face-peeling-nano", 935], ["2027-02-23", "2027-02-23", "blanchiment-dentaire", 690],
   ["2027-02-24", "2027-02-26", "extensions-de-cils", 690],
 ];
-const CAPACITY = 6;
+const CAPACITY = 4; // décision du 28/12/2026 (6 auparavant)
 /** Décision du 13/12/2026 : une location peut être demandée et confirmée jusqu'à 1 heure avant son début. */
 const LEAD_MINUTES = 60;
 const apply = process.argv.includes("--appliquer");
@@ -72,7 +72,7 @@ for (const [start, end, slug, price] of SESSIONS) {
   }
 }
 
-// Règles des salles (décisions du 13/12/2026) : plafond formations 6 apprenantes (intervenant·e·s en plus) pour les salles qui
+// Règles des salles (décisions du 13/12/2026) : plafond formations 4 apprenantes depuis le 28/12/2026 (intervenant·e·s en plus) pour les salles qui
 // accueillent ces sessions ; délai minimum de réservation 60 min pour toutes les salles. Capacité des locations inchangée.
 const roomPlans: number[] = [];
 const roomChanges: Record<number, string[]> = {};
@@ -88,7 +88,7 @@ if (apply) {
   for (const id of roomPlans) {
     const { policy } = await roomConfiguration(db, id);
     await savePolicy(id, { ...policy!, ...(rooms.has(id) ? { trainingSeats: CAPACITY } : {}), lead: LEAD_MINUTES,
-      reason: "Décisions de la direction du 13/12/2026 : formations à 6 places apprenant (intervenant·e·s en plus) ; réservation jusqu’à 1 h avant le début" }, actor.id);
+      reason: "Décisions de la direction des 13/12 et 28/12/2026 : formations à 4 places apprenant (intervenant·e·s en plus) ; réservation jusqu’à 1 h avant le début" }, actor.id);
   }
   const done: string[] = [];
   for (const plan of plans) { await saveSession(plan.id, plan.values, actor.id); done.push(plan.label); }
