@@ -112,7 +112,7 @@ export default function SpaceDetail() {
             <div className="mt-4 divide-y divide-mbl-beige" data-testid="table-space-pricing">
               {priceRows.map(({ label, amount, hint }) => <div key={label} className="flex items-center justify-between gap-3 py-3">
                 <span className="text-sm text-mbl-body">{label}</span>
-                <span className="text-right"><span className="block font-serif text-xl font-semibold text-mbl-ink">{amount}</span>{hint && <span className="block text-xs text-mbl-body">{hint}</span>}</span>
+                <span className="shrink-0 text-right"><span className="block whitespace-nowrap font-serif text-xl font-semibold text-mbl-ink">{amount}</span>{hint && <span className="block text-xs text-mbl-body">{hint}</span>}</span>
               </div>)}
             </div>
             {published?.seats && <p className="mt-4 text-sm text-mbl-body" data-testid="text-per-seat">{seatNotice(published.seats)}</p>}
