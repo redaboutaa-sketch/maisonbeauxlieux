@@ -7,7 +7,7 @@ import { PageBreadcrumbs } from "@/lib/page-seo";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
 import { CalendarDays, Clock, MapPin, Users } from "lucide-react";
-import { enrollmentHref, type PublicSession } from "@shared/agenda";
+import { enrollmentHref, trainingGroupMax, type PublicSession } from "@shared/agenda";
 import type { Training } from "@shared/schema";
 import { ErrorText } from "@/components/agenda/forms";
 import { useAudienceView } from "@/lib/audience";
@@ -104,7 +104,7 @@ export default function Calendrier() {
             {!availableMonths.length && listing.isSuccess && <span className="text-sm text-mbl-body">Aucune session publiée pour le moment.</span>}</div></fieldset>
       </div>
       <div className="flex flex-col gap-1 rounded-2xl bg-mbl-brown px-6 py-5 text-mbl-ivory sm:flex-row sm:items-center sm:justify-between" data-testid="calendar-capacity">
-        <p className="font-serif text-xl">6 places maximum par session</p>
+        <p className="font-serif text-xl">{trainingGroupMax} places maximum par session</p>
         <p className="text-sm text-mbl-sand">Des formations en petits groupes pour favoriser un accompagnement personnalisé.</p>
       </div>
     </section>

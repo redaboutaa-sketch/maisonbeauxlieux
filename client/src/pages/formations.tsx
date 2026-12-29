@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ONLINE_PAYMENTS_ENABLED, bookingHref, bookingLabel } from "@shared/payment-policy";
-import { enrollmentHref } from "@shared/agenda";
+import { enrollmentHref, trainingGroupMax } from "@shared/agenda";
 import { UpcomingSessions } from "@/components/agenda/public-sessions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -101,7 +101,7 @@ export default function Formations() {
   return (
     <div>
       <Banner image="/images/lieu-signature.webp" alt={placeAlt("signature")} titleTestId="text-formations-title" title="Formations esthétiques près de Lille" above={<PageBreadcrumbs />}>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">À Vendeville, découvrez les programmes, publics, durées, tarifs et prochaines sessions de nos formations professionnelles en esthétique, en petits groupes de 6 personnes maximum.</p>
+        <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">À Vendeville, découvrez les programmes, publics, durées, tarifs et prochaines sessions de nos formations professionnelles en esthétique, en petits groupes de {trainingGroupMax} participants maximum.</p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/calendrier" className={primaryButton}>Calendrier des formations</Link><Link href={questionHref({ category: "financement" })} className={secondaryButton}>Étudier mon financement</Link></div>
       </Banner>
       <section className="border-y border-mbl-line bg-mbl-cream py-6"><div className={`${container} grid gap-4 text-sm leading-relaxed text-mbl-body md:grid-cols-3 md:gap-8`}>

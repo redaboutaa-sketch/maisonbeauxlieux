@@ -1,4 +1,4 @@
-// Recette du calendrier des formations (janvier-février 2027) : import idempotent des 18 sessions, 6 places par session
+// Recette du calendrier des formations (janvier-février 2027) : import idempotent des 18 sessions, 4 places par session
 // (inscriptions confirmées seulement), 7e confirmation et concurrence bloquées, annulation, session complète, paiement après
 // confirmation (parcours A, réglage dédié), e-mails. PostgreSQL jetable, identités synthétiques, Stripe simulé, aucun SMTP. L'API Stripe est SIMULÉE localement (sous-ensemble Checkout utilisé par le serveur) et les webhooks sont
 // signés avec un secret de test local : ces contrôles valident notre logique, pas le compte Stripe (voir docs/paiements).
@@ -133,12 +133,12 @@ try {
     ["hydra-face-peeling-nano", "Hydra Face — Peeling Doux — Nano Needling", "935.00", []]] as const;
   const trainingRows = await db.insert(S.trainings).values(T.map(([slug, title, price, priceOptions]) => ({ slug, title, price, priceOptions: priceOptions as any, description: "Fixture", duration: "7 heures", audience: "Fixture" }))).returning();
   const tid = (slug: string) => trainingRows.find(t => t.slug === slug)!.id;
-  // Session existante (reprise de l'ancien site) : brouillon, 4 places, dans la salle à 5 personnes.
-  await direction("/api/admin/agenda/sessions", "POST", { trainingId: tid("blanchiment-dentaire"), variant: null, spaceId: room.id, capacity: 4, staff: 1, location: "Maison Beaux Lieux",
+  // Session existante (reprise de l'ancien site) : brouillon, 3 places, dans la salle à 5 personnes.
+  await direction("/api/admin/agenda/sessions", "POST", { trainingId: tid("blanchiment-dentaire"), variant: null, spaceId: room.id, capacity: 3, staff: 1, location: "Maison Beaux Lieux",
     slots: [{ start: "2027-01-04T09:00", end: "2027-01-04T17:00" }], deadline: null, status: "draft", priceOverride: null });
-  // Session déjà publiée (4 places) avec une demande en attente, comme Pose gel du 18/01 en production : l'import ne doit pas
+  // Session déjà publiée (3 places) avec une demande en attente, comme Pose gel du 18/01 en production : l'import ne doit pas
   // prévenir la cliente d'une « modification » (incident du 14/12/2026 : horaires identiques jugés modifiés).
-  const published = await direction("/api/admin/agenda/sessions", "POST", { trainingId: tid("pose-gel-capsules"), variant: null, spaceId: room.id, capacity: 4, staff: 1, location: "Maison Beaux Lieux",
+  const published = await direction("/api/admin/agenda/sessions", "POST", { trainingId: tid("pose-gel-capsules"), variant: null, spaceId: room.id, capacity: 3, staff: 1, location: "Maison Beaux Lieux",
     slots: ["2027-01-18", "2027-01-19", "2027-01-20"].map(d => ({ start: `${d}T09:00`, end: `${d}T17:00` })), deadline: null, status: "published", priceOverride: null });
   {
     await resetLimits();
@@ -156,9 +156,9 @@ try {
   runImport("--appliquer", "--creer-manquantes");
   const sessions = await db.select().from(S.agendaSessions);
   assert.equal(sessions.length, 18, "18 sessions, aucun doublon");
-  assert.ok(sessions.every(s => s.capacity === 6 && s.status === "published"));
+  assert.ok(sessions.every(s => s.capacity === 4 && s.status === "published"));
   const [ruleRoom] = await db.select().from(S.agendaPolicies).where(eq(S.agendaPolicies.spaceId, room.id));
-  assert.equal(ruleRoom.data.trainingSeats, 6); assert.equal(ruleRoom.data.capacity, 5, "Locations inchangées (5 personnes)");
+  assert.equal(ruleRoom.data.trainingSeats, 4); assert.equal(ruleRoom.data.capacity, 5, "Locations inchangées (5 personnes)");
   assert.equal(ruleRoom.data.lead, 60, "Réservation jusqu’à 1 h avant");
   {
     const { checkSchedule } = await import("../server/agenda/rooms");
@@ -173,20 +173,20 @@ try {
   assert.equal((await db.select().from(S.supportMail)).length, mailsBefore, "Import : aucun e-mail (demande en attente comprise)");
   assert.equal((await db.select().from(S.supportNotifications)).length, notesBefore, "Import : aucune notification Mon compte");
   assert.equal((await dossier((await db.select().from(S.agendaDossiers).where(eq(S.agendaDossiers.sessionId, published.id)))[0].threadId)).status, "received", "Demande en attente préservée");
-  ok("Import des 18 sessions : simulation sans écriture ; application (sessions reprises 4 → 6 places (brouillon publié ; publiée avec demande en attente, sans e-mail ni notification), 16 créées, plafond formations 6 dans la salle, locations toujours à 5, délai minimum 60 min : accepté à 1 h 05, refusé à 55 min) ; seconde exécution sans doublon ni changement ; aucune notification");
+  ok("Import des 18 sessions : simulation sans écriture ; application (sessions reprises 3 → 4 places (brouillon publié ; publiée avec demande en attente, sans e-mail ni notification), 16 créées, plafond formations 4 dans la salle, locations toujours à 5, délai minimum 60 min : accepté à 1 h 05, refusé à 55 min) ; seconde exécution sans doublon ni changement ; aucune notification");
 
   // ——— Calendrier public : janvier et février ———
   const cal = await visitor("/api/agenda/calendar?months=2027-01,2027-02");
   const jan = cal.filter((s: any) => s.firstDay.startsWith("2027-01")), feb = cal.filter((s: any) => s.firstDay.startsWith("2027-02"));
   assert.equal(jan.length, 9); assert.equal(feb.length, 9);
   const ext = cal.find((s: any) => s.firstDay === "2027-01-06");
-  assert.deepEqual([ext.title, ext.lastDay, ext.days, ext.price, ext.priceFrom, ext.seats, ext.capacity], ["Extensions de cils", "2027-01-08", 3, "690.00", true, 6, 6]);
+  assert.deepEqual([ext.title, ext.lastDay, ext.days, ext.price, ext.priceFrom, ext.seats, ext.capacity], ["Extensions de cils", "2027-01-08", 3, "690.00", true, 4, 4]);
   const hydra = cal.find((s: any) => s.firstDay === "2027-01-21");
   assert.deepEqual([hydra.days, hydra.price, hydra.priceFrom], [2, "935.00", false]);
   assert.equal(cal.find((s: any) => s.firstDay === "2027-01-15").price, "450.00");
-  ok("Calendrier : janvier 9 sessions, février 9 ; formation de plusieurs jours = une session (Extensions 6→8 janvier, 3 jours) ; tarifs 690 / 935 / 450 € ; « à partir de » pour Extensions (2 variantes) ; 6 places");
+  ok("Calendrier : janvier 9 sessions, février 9 ; formation de plusieurs jours = une session (Extensions 6→8 janvier, 3 jours) ; tarifs 690 / 935 / 450 € ; « à partir de » pour Extensions (2 variantes) ; 4 places");
 
-  // ——— Six places : demandes, confirmations, 7e, concurrence, annulation ———
+  // ——— Quatre places : demandes, confirmations, 5e, concurrence, annulation ———
   const target = cal.find((s: any) => s.firstDay === "2027-01-13");
   const ask = async (i: number, status = 200) => {
     await resetLimits();
@@ -201,35 +201,35 @@ try {
   const decide = async (threadId: string, data: Record<string, unknown>, status = 200) => { const d = await detail(threadId); return planner(`/api/team/agenda/dossiers/${threadId}`, "PATCH", { key: randomUUID(), version: d.version, ...data }, status); };
   const seats = async () => (await visitor(`/api/agenda/training/${target.trainingId}`)).find((s: any) => s.id === target.id);
   const ids: string[] = [];
-  for (let i = 0; i < 8; i++) ids.push(await ask(i));
-  assert.equal((await seats()).seats, 6, "8 demandes en attente : aucune place consommée");
-  for (let i = 0; i < 5; i++) await decide(ids[i], { status: "confirmed" });
+  for (let i = 0; i < 6; i++) ids.push(await ask(i));
+  assert.equal((await seats()).seats, 4, "6 demandes en attente : aucune place consommée");
+  for (let i = 0; i < 3; i++) await decide(ids[i], { status: "confirmed" });
   assert.equal((await seats()).seats, 1);
-  const race = await Promise.allSettled([decide(ids[5], { status: "confirmed" }), decide(ids[6], { status: "confirmed" })]);
+  const race = await Promise.allSettled([decide(ids[3], { status: "confirmed" }), decide(ids[4], { status: "confirmed" })]);
   assert.equal(race.filter(r => r.status === "fulfilled").length, 1, "Concurrence : une seule confirmation pour la dernière place");
   const s1 = await seats();
   assert.equal(s1.availability, "waitlist"); assert.equal(s1.seats, 0);
-  await decide(ids[7], { status: "confirmed" }, 409);
+  await decide(ids[5], { status: "confirmed" }, 409);
   assert.match((await ask(99, 409)).message, /complète/);
   const confirmedCount = (await db.select().from(S.agendaDossiers).where(and(eq(S.agendaDossiers.sessionId, target.id), eq(S.agendaDossiers.status, "confirmed")))).length;
-  assert.equal(confirmedCount, 6, "Jamais plus de 6 confirmées");
-  ok("6 places : demandes en attente sans effet sur les places ; 6 confirmations → « Complet » ; dernière place disputée par deux confirmations simultanées : une seule passe ; 7e confirmation refusée (409) ; nouvelle demande refusée sur session complète");
+  assert.equal(confirmedCount, 4, "Jamais plus de 4 confirmées");
+  ok("4 places : demandes en attente sans effet sur les places ; 4 confirmations → « Complet » ; dernière place disputée par deux confirmations simultanées : une seule passe ; 5e confirmation refusée (409) ; nouvelle demande refusée sur session complète");
 
   await decide(ids[0], { status: "cancelled", reason: "Annulation demandée par l’apprenante" });
   const s2 = await seats();
   assert.equal(s2.availability, "open"); assert.equal(s2.seats, 1);
   await decide(ids[0], { status: "confirmed" }, 409);
-  const refused = ids.find((_, i) => i >= 5 && i <= 7 && true)!;
+  const refused = ids.find((_, i) => i >= 3 && i <= 5 && true)!;
   ok("Annulation : la place est libérée (« Dernière place disponible ») ; une inscription annulée ne peut pas être réactivée");
   void refused;
 
   // ——— Administration : synthèse ———
   const admin = await direction("/api/admin/agenda/sessions");
   const row = admin.find((s: any) => s.id === target.id);
-  assert.deepEqual([row.confirmed, row.remaining, row.capacity], [5, 1, 6]);
-  assert.ok(row.pending >= 1); assert.equal(row.dueCents, 5 * 69000);
+  assert.deepEqual([row.confirmed, row.remaining, row.capacity], [3, 1, 4]);
+  assert.ok(row.pending >= 1); assert.equal(row.dueCents, 3 * 69000);
   await clientA("/api/admin/agenda/sessions", "GET", undefined, 403);
-  ok("Administration › Formations : confirmées 5/6, en attente, places restantes 1, montant dû 3 450 € ; client refusé");
+  ok("Administration › Formations : confirmées 3/4, en attente, places restantes 1, montant dû 2 070 € ; client refusé");
 
   // ——— Paiement après confirmation (parcours A), réglage dédié désactivé par défaut ———
   const learner = ids[1];

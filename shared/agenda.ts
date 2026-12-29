@@ -120,6 +120,8 @@ export const proposedSpaceRules: Omit<Schedule, "reason"> = {
 export const shortSpaceName = (name: string) => name.split(/\s+-\s+/)[0].trim() || name;
 /** Saisie rétroactive (suivi) : réservation déjà réalisée, enregistrée par la direction ou le responsable planning, sans e-mail au client. */
 export const RETRO_DAYS = 30;
+/** Décision du 28/12/2026 : participant·e·s maximum par formation, formateur·rice non compté·e (remplace 6). Le plafond appliqué reste `trainingSeats` de la salle. */
+export const trainingGroupMax = 4;
 export const spaceCapacityText = "5 personnes au total (professionnel·le et intervenant·e·s compris)";
 /** Durée conforme à la règle de la formule (bornes et pas). */
 export const durationFits = (rate: { min: number; max: number; step?: number }, elapsed: number) =>
