@@ -126,7 +126,7 @@ try {
   assert.equal(publicOffer(full, day(40), [{ slug: "pose-gel-capsules", title: "x" }]), null, "Offre terminée : masquée sans intervention");
   await call("/api/admin/content", "PUT", { section: "offre", key: "formation_2027", value: "{}" }, 400);
   await call(O, "PUT", { ...full, enabled: false });
-  assert.equal((await call("/api/offer", "GET", undefined, 200, false)).data, null); assert.ok(!(await offerText("/")).includes('"hours":'));
+  assert.equal((await call("/api/offer", "GET", undefined, 200, false)).data, null); assert.ok(!(await offerText("/")).includes("Offre exclusive 2027"));
   assert.ok((await offerText("/lancez-votre-activite-beaute")).includes("index, follow") && (await call("/sitemap.xml")).text.includes("/lancez-votre-activite-beaute<"));
   ok("Offre 2027 : préparation invisible, activation refusée sans formation, dates ni étendue, bandeau et accueil, heures modifiables, fin automatique, réservée à la direction");
 
