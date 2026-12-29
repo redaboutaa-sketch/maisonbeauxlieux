@@ -13,8 +13,10 @@ import { trainingPriceLabel } from "@shared/training-pricing";
 import { APP_URL } from "@shared/visibility";
 import { UpcomingSessions, sessionDates } from "@/components/agenda/public-sessions";
 import { ContactLinks } from "@/components/contact-links";
+import { LazyContactForm } from "@/components/lazy-contact-form";
+import { OfferSection, useOffer } from "@/components/offer";
 import { OptimizedImage } from "@/components/optimized-image";
-import { Banner, CenteredTitle, container, GoldRule, ghostLightButton, lightButton, panel, paragraph, primaryButton, secondaryButton, sectionTitle } from "@/components/premium";
+import { Banner, CenteredTitle, container, GoldRule, lightButton, panel, paragraph, primaryButton, secondaryButton, sectionTitle } from "@/components/premium";
 import { ReviewExcerpt } from "@/components/reviews/public-reviews";
 import { Simulator } from "@/components/simulator";
 import { PageFaq } from "@/lib/page-seo";
@@ -22,7 +24,7 @@ import { useSiteContent } from "@/lib/site-content";
 
 // Textes du bandeau : modifiables dans l'administration (accueil.hero_heading / hero_lead).
 export const HERO_HEADING = "Votre talent mérite un lieu d’exception.";
-export const HERO_LEAD = "Formez-vous, lancez-vous et développez votre activité beauté près de Lille.";
+export const HERO_LEAD = "Apprenez un métier, lancez votre activité et développez votre clientèle en toute liberté.";
 /** Formations mises en avant : la maquette en montre trois ; une formation désactivée est remplacée par la suivante. */
 const featured = ["head-spa", "pose-gel-capsules", "extensions-de-cils", "rehaussement-cils-browlift", "maderotherapie-visage-corps", "hydra-face-peeling-nano"];
 const shortNames: Record<string, string> = { "pose-gel-capsules": "Onglerie", "extensions-de-cils": "Extensions de cils", "head-spa": "Head Spa" };
@@ -43,6 +45,7 @@ export function startingPrice(tarifs: PublicTarifs | undefined) {
 
 export default function Home() {
   const { c } = useSiteContent();
+  const offer = useOffer();
   const spaces = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
   const trainings = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
   const tarifs = useQuery<PublicTarifs>({ queryKey: ["/api/tarifs"] });
@@ -60,9 +63,11 @@ export default function Home() {
     return isSiteMedia(url) ? { src: url, alt: alt || "Maison Beaux Lieux à Vendeville" } : { src: placeImage(place), alt: placeAlt(place) };
   };
   const hero = slot("hero-main", "accueil");
+  const financingHref = questionHref({ category: "financement" });
   const paths = [
-    { key: "formation", title: "Je souhaite me former", action: "Découvrir les formations", href: "/formations", image: slot("home-path-training", "signature") },
-    { key: "espace", title: "Je souhaite louer un espace", action: "Découvrir les espaces", href: "/espaces", image: slot("home-path-space", "essentiel") },
+    { key: "formation", title: "Se former", text: "Acquérir de nouvelles compétences professionnelles, en petit groupe.", action: "Découvrir les formations", href: "/formations", image: slot("home-path-training", "signature") },
+    { key: "espace", title: "S’installer", text: "Disposer d’un espace esthétique équipé, sans bail commercial.", action: "Réserver un espace", href: "/espaces", image: slot("home-path-space", "essentiel") },
+    { key: "activite", title: "Se développer", text: "Construire et fidéliser votre clientèle, à votre rythme.", action: "Lancer mon activité", href: "/lancez-votre-activite-beaute", image: { src: placeImage("equilibre"), alt: placeAlt("equilibre") } },
   ];
   const figures = [
     rooms.length > 0 && { value: rooms.length, before: "", after: "espaces professionnels", href: "/espaces" },
@@ -79,9 +84,10 @@ export default function Home() {
     <div className="bg-mbl-ivory text-mbl-ink">
       <Banner large image={hero.src} alt={hero.alt} position="center 62%" testId="section-hero" titleTestId="text-hero-title" title={c("accueil", "hero_heading", HERO_HEADING)}>
         <p className="mt-6 max-w-lg font-serif text-[1.35rem] font-medium leading-snug text-mbl-body sm:text-[1.5rem]">{c("accueil", "hero_lead", HERO_LEAD)}</p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Link href="/formations" className={primaryButton} data-testid="button-hero-formations">Découvrir les formations</Link>
-          <Link href="/espaces" className={secondaryButton} data-testid="button-hero-espaces">Découvrir les espaces</Link>
+          <Link href="/espaces" className={secondaryButton} data-testid="button-hero-espaces">Réserver un espace</Link>
+          <Link href={financingHref} className={secondaryButton} data-testid="button-hero-financement">Étudier mon financement</Link>
         </div>
       </Banner>
 
@@ -95,22 +101,25 @@ export default function Home() {
 
       <section className="py-14 sm:py-16" aria-labelledby="project">
         <div className={container}>
-          <CenteredTitle id="project" lead="Des formations esthétiques en petits groupes et un coworking beauté près de Lille, réunis dans une même maison à Vendeville.">Choisissez votre projet</CenteredTitle>
-          <div className="mt-9 grid gap-5 md:grid-cols-2 lg:gap-7">
+          <CenteredTitle id="project" lead="Une même maison, à Vendeville près de Lille, pour apprendre, exercer et faire grandir votre activité beauté.">Se former, s’installer, se développer</CenteredTitle>
+          <div className="mt-9 grid gap-5 md:grid-cols-3 lg:gap-7">
             {paths.map(p => <Link key={p.key} href={p.href} data-testid={`home-path-${p.key}`}
-              className="group relative isolate flex aspect-[4/3] flex-col items-start justify-end overflow-hidden rounded-xl p-6 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-mbl-gold-dark sm:aspect-[1.55/1] sm:p-9">
-              <OptimizedImage src={p.image.src} alt={p.image.alt} loading="lazy" sizes="(min-width: 768px) 50vw, 100vw" className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" data-testid={`img-home-path-${p.key}`} />
-              <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#2b211b]/90 via-[#2b211b]/45 to-[#2b211b]/5" />
-              <h3 className="font-serif text-[1.9rem] leading-tight text-white sm:text-[2.2rem]">{p.title}</h3>
-              <span className={`${lightButton} mt-5`}>{p.action} <ArrowRight className="ml-3 h-4 w-4" aria-hidden /></span>
+              className="group relative isolate flex min-h-[21rem] flex-col items-start justify-end overflow-hidden rounded-xl p-6 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-mbl-gold-dark lg:min-h-[26rem] lg:p-8">
+              <OptimizedImage src={p.image.src} alt={p.image.alt} loading="lazy" sizes="(min-width: 768px) 33vw, 100vw" className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" data-testid={`img-home-path-${p.key}`} />
+              <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#2b211b]/95 via-[#2b211b]/60 to-[#2b211b]/5" />
+              <h3 className="font-serif text-[1.9rem] leading-tight text-white lg:text-[2.2rem]">{p.title}</h3>
+              <span className="mt-2 leading-relaxed text-white">{p.text}</span>
+              <span className={`${lightButton} mt-5`}>{p.action}</span>
             </Link>)}
           </div>
         </div>
       </section>
 
-      {selection.length > 0 && <section className="pb-14 sm:pb-16" aria-labelledby="trainings" data-testid="section-trainings">
+      <OfferSection />
+
+      {selection.length > 0 && <section className={offer ? "py-14 sm:py-16" : "pb-14 sm:pb-16"} aria-labelledby="trainings" data-testid="section-trainings">
         <div className={container}>
-          <CenteredTitle id="trainings">Nos formations</CenteredTitle>
+          <CenteredTitle id="trainings">Nos formations phares</CenteredTitle>
           <ul className="mt-9 grid gap-5 md:grid-cols-3 lg:gap-7">
             {selection.map(t => {
               const photo = trainingPhoto(t), next = nextOf(t.id);
@@ -161,23 +170,6 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="bg-mbl-brown py-14 text-mbl-ivory sm:py-16" aria-labelledby="installation" data-testid="section-installation">
-        <div className={container}>
-          <div className="mx-auto max-w-3xl text-center"><h2 id="installation" className="font-serif text-[2rem] leading-tight sm:text-[2.6rem]">De la formation à l’installation</h2><GoldRule className="mx-auto mt-3" /></div>
-          <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-0 md:divide-x md:divide-mbl-gold/50">
-            {[
-              { title: "Formez-vous", text: "Apprenez une technique en présentiel, en petit groupe, à Vendeville.", href: "/formations", link: "Choisir une formation" },
-              { title: "Installez-vous", text: "Recevez vos premières clientes dans un espace équipé, à l’heure ou à la journée.", href: "/espaces", link: "Choisir un espace" },
-              { title: "Développez votre clientèle", text: "Ajoutez des heures quand votre agenda se remplit, à l’unité ou en pack.", href: "/tarifs#acheter-un-pack", link: "Voir les packs d’heures" },
-            ].map(s => <li key={s.title} className="md:px-9 md:first:pl-0 md:last:pr-0"><h3 className="font-serif text-2xl">{s.title}</h3><p className="mt-2 leading-relaxed text-mbl-sand">{s.text}</p><Link href={s.href} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline decoration-mbl-gold underline-offset-4">{s.link}</Link></li>)}
-          </ol>
-          <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href={questionHref({ category: "projet" })} className={lightButton} data-testid="button-installation-project">Parlons de votre projet</Link>
-            <Link href="/coworking-beaute-lille" className={ghostLightButton}>Comprendre le coworking beauté</Link>
-          </div>
-        </div>
-      </section>
-
       <section className="py-14 sm:py-16" aria-labelledby="application" data-testid="section-app">
         <div className={`${container} grid items-center gap-10 md:grid-cols-[1fr_auto] lg:px-24`}>
           <div>
@@ -189,10 +181,31 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="border-y border-mbl-line bg-mbl-cream py-14 sm:py-16" aria-labelledby="financing" data-testid="section-financing">
+        <div className={`${container} grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16`}>
+          <div>
+            <h2 id="financing" className={sectionTitle}>Financer votre formation</h2><GoldRule className="mt-3" />
+            <p className={`mt-5 max-w-2xl ${paragraph}`}>Selon votre situation et la formation choisie, une prise en charge peut être étudiée : CPF, OPCO, FAFCEA ou AIF. Rien n’est acquis d’avance : l’organisme financeur décide.</p>
+            <ol className="mt-6 grid gap-6 sm:grid-cols-3">
+              {[["Votre projet", "Vous choisissez une formation et une date."], ["Votre situation", "Vous nous indiquez votre statut : salarié·e, indépendant·e ou en recherche d’emploi."], ["La vérification", "L’équipe étudie votre demande et vous répond, avec ou sans prise en charge possible."]].map(([title, text]) =>
+                <li key={title} className="border-t border-mbl-taupe pt-4"><h3 className="font-serif text-xl">{title}</h3><p className="mt-1 text-sm leading-relaxed text-mbl-body">{text}</p></li>)}
+            </ol>
+            <Link href={financingHref} className={`${primaryButton} mt-8`} data-testid="button-financing">Étudier mon financement</Link>
+          </div>
+          <aside className={`${panel} self-start p-6 sm:p-7`} aria-label="Organisme de formation">
+            <h3 className="font-serif text-2xl text-mbl-ink">Tech Formation Nord, organisme de formation</h3>
+            <img src="/images/qualiopi.jpeg" alt="Logo Qualiopi, processus certifié" width={96} height={96} loading="lazy" className="mt-5 h-20 w-auto rounded bg-white" />
+            <p className="mt-4 text-sm leading-relaxed text-mbl-body">Tech Formation Nord est titulaire de la certification Qualiopi, délivrée au titre de la catégorie « Actions de formation ».</p>
+            <a href="/qualiopi-certificat.pdf" target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Consulter le certificat</a>
+            <p className="mt-3 border-t border-mbl-line pt-3 text-sm text-mbl-body">Cette certification ne garantit pas le financement d’une formation.</p>
+          </aside>
+        </div>
+      </section>
+
       <ReviewExcerpt />
 
-      <section className="border-t border-mbl-line bg-mbl-cream py-14 sm:py-16" data-testid="section-founder">
-        <div className={`${container} grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16`}>
+      <section className="py-14 sm:py-16" data-testid="section-founder">
+        <div className={`${container} max-w-5xl`}>
           <div>
             <h2 className={sectionTitle}>Un lieu pensé pour les métiers de la beauté</h2><GoldRule className="mt-3" />
             <div className={`mt-5 space-y-3 ${paragraph}`}>
@@ -205,15 +218,13 @@ export default function Home() {
             </ul>
             <Link href="/a-propos" className={`${secondaryButton} mt-7`}>Découvrir la maison</Link>
           </div>
-          <aside className={`${panel} self-start p-6 sm:p-7`} aria-label="Organisme de formation">
-            <h3 className="font-serif text-2xl text-mbl-ink">Tech Formation Nord, organisme de formation</h3>
-            <img src="/images/qualiopi.jpeg" alt="Logo Qualiopi, processus certifié" width={96} height={96} loading="lazy" className="mt-5 h-20 w-auto rounded bg-white" />
-            <p className="mt-4 text-sm leading-relaxed text-mbl-body">Tech Formation Nord est titulaire de la certification Qualiopi, délivrée au titre de la catégorie « Actions de formation ».</p>
-            <a href="/qualiopi-certificat.pdf" target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Consulter le certificat</a>
-            <p className="mt-3 border-t border-mbl-line pt-3 text-sm text-mbl-body">Une formation n’est jamais automatiquement finançable : l’équipe étudie chaque demande.</p>
-            <Link href={questionHref({ category: "financement" })} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Vérifier mes possibilités de financement</Link>
-          </aside>
         </div>
+      </section>
+
+      <PageFaq />
+
+      <section className="border-t border-mbl-line bg-white py-14 sm:py-16" data-testid="section-contact-form" aria-label="Contact et demande de rappel">
+        <div className="mx-auto max-w-3xl px-5 sm:px-6"><LazyContactForm title="Écrivez-nous ou demandez un rappel" /></div>
       </section>
 
       <section className="py-14 sm:py-16" data-testid="section-location" aria-labelledby="access">
@@ -239,8 +250,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      <PageFaq />
     </div>
   );
 }

@@ -63,6 +63,12 @@ export const PUBLIC_PAGES = {
     label: "Témoignages",
     image: "/images/lieu-accueil.webp",
   },
+  "/lancez-votre-activite-beaute": {
+    title: "Lancer son activité beauté près de Lille | Maison Beaux Lieux",
+    description: "Préparez votre installation dans les métiers de la beauté : tarifs, coût de revient, clientèle, communication et location d’un espace équipé près de Lille. Demandez un entretien.",
+    label: "Lancer son activité",
+    image: "/images/lieu-prestige.webp",
+  },
   "/offre-lancement": {
     title: "Offre de lancement des espaces beauté | Maison Beaux Lieux",
     description: "Découvrez l’offre de lancement de Maison Beaux Lieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",
@@ -186,6 +192,13 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
       { question: "À qui s’adresse le coworking beauté ?", answer: "Le coworking s’adresse aux professionnels de l’esthétique, de l’onglerie et du bien-être, ainsi qu’aux formateurs. Choisissez un espace adapté à votre activité en consultant ses usages et ses équipements." },
       { question: "Comment réserver un espace ?", answer: "Depuis la fiche d’un espace, choisissez « Demander ce créneau ». L’équipe vérifie votre demande puis confirme le créneau et le tarif. Aucun paiement n’est demandé à l’envoi : le règlement intervient après la confirmation." },
       { question: "Quels équipements sont inclus ?", answer: "Les équipements varient selon l’espace. Consultez la liste publiée sur chaque fiche avant de réserver et contactez l’équipe pour tout besoin de matériel complémentaire." },
+    ];
+  }
+  if (path === "/lancez-votre-activite-beaute") {
+    return [
+      { question: "Faut-il un local pour commencer une activité beauté ?", answer: "Pas nécessairement. À Vendeville, près de Lille, les espaces de Maison Beaux Lieux se louent à l’heure, à la demi-journée, à la journée ou avec un pack d’heures, sans bail commercial." },
+      { question: "Comment fixer le prix d’une prestation ?", answer: "Partez de votre coût de revient : temps passé, produits consommés, location de l’espace, charges et déplacements. Ajoutez votre marge, puis comparez avec les prix pratiqués autour de vous." },
+      { question: "Dois-je avoir suivi une formation chez vous ?", answer: "Non. Vous pouvez louer un espace ou demander un entretien sans avoir été stagiaire. Pour certaines prestations, un diplôme ou une qualification est exigé par la loi : vérifiez ce qui s’applique à la vôtre avant de commencer." },
     ];
   }
   if (path === "/formations") {

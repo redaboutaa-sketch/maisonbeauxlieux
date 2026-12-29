@@ -1,3 +1,4 @@
+import { OfferStrip } from "@/components/offer";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { rentalHref, shortSpaceName } from "@shared/agenda";
@@ -84,6 +85,7 @@ export default function Espaces() {
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">À Vendeville, des cabines et espaces pré-équipés pour les professionnels de la beauté et du bien-être. Consultez les équipements et tarifs de chaque espace.</p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href={rentalHref()} className={primaryButton}>Demander un créneau</Link><a href="#comparer" className={secondaryButton}>Comparer les espaces</a></div>
       </Banner>
+      <OfferStrip />
 
       <section className="mx-auto max-w-7xl px-6 py-20 sm:px-8 lg:px-10">
         {isLoading ? (

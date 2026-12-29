@@ -47,6 +47,7 @@ export function buildLlmsTxt(spaces: SpaceRef[]): string {
     "",
     "## Informations pratiques",
     "",
+    link("Lancez votre activité beauté", "/lancez-votre-activite-beaute", "préparer son installation : tarifs, coût de revient, clientèle et location d’un espace."),
     link("Contact", "/contact", "coordonnées, demande de visite et questions sur une location ou une formation."),
     "",
     "## Informations légales",

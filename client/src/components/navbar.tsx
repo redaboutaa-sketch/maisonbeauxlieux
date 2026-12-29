@@ -32,6 +32,7 @@ export function Navbar() {
     { href: "/formations", label: "Formations", children: menu?.trainings.map(t => ({ href: `/formations/${t.slug}`, label: t.title })) },
     { href: "/espaces", label: "Espaces coworking", children: menu?.spaces.map(s => ({ href: `/espaces/${s.slug}`, label: s.name })) },
     { href: "/calendrier", label: "Calendrier" },
+    { href: "/lancez-votre-activite-beaute", label: "Se lancer" },
     { href: "/tarifs", label: "Tarifs" },
     ...(launchOfferHidden(c(LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, "visible")) ? [] : [{ href: "/offre-lancement", label: "Offre de lancement" }]),
     { href: "/contact", label: "Contact" },

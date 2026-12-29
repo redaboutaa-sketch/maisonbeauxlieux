@@ -9,6 +9,7 @@ import { AuthProvider } from "@/lib/auth";
 import { Navbar } from "@/components/navbar";
 import { MobileActions } from "@/components/mobile-actions";
 import { Footer } from "@/components/footer";
+import { OfferPopup } from "@/components/offer";
 import { AudiencePreferences } from "@/components/audience-preferences";
 import { landingPage, landingPages } from "@shared/landing-pages";
 const Connexion = lazy(() => import("@/pages/connexion"));
@@ -41,10 +42,11 @@ const Calendrier = pageModule(at("/calendrier"), () => import("@/pages/calendrie
 const Temoignages = pageModule(at("/temoignages"), () => import("@/pages/temoignages"));
 const OffreLancement = pageModule(at("/offre-lancement"), () => import("@/pages/offre-lancement"));
 const Landing = pageModule(path => !!landingPage(path), () => import("@/pages/landing"));
+const LancerActivite = pageModule(at("/lancez-votre-activite-beaute"), () => import("@/pages/lancer-activite"));
 const Conseils = pageModule(at("/conseils"), () => import("@/pages/conseils"));
 const Conseil = pageModule(under("/conseils/"), () => import("@/pages/conseils").then(m => ({ default: m.Conseil })));
 
-const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement", "/calendrier"];
+const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement", "/calendrier", "/lancez-votre-activite-beaute"];
 
 function Router() {
   return (
@@ -59,6 +61,7 @@ function Router() {
       <Route path="/contact" component={Contact} />
       <Route path="/confidentialite" component={Confidentialite} />
       <Route path="/calendrier" component={Calendrier} />
+      <Route path="/lancez-votre-activite-beaute" component={LancerActivite} />
       <Route path="/temoignages" component={Temoignages} />
       <Route path="/conseils" component={Conseils} />
       <Route path="/conseils/:slug" component={Conseil} />
@@ -97,6 +100,7 @@ function AppContent() {
       <Footer />
       <MobileActions />
       <AudiencePreferences />
+      <OfferPopup />
     </div>
   );
 }

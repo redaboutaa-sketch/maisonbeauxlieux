@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { AdminIndicators } from "@/components/admin-indicators";
 import { AdminVisibility } from "@/components/admin-visibility";
+import { AdminOffer } from "@/components/admin-offer";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -1117,6 +1118,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="contenu">
+          <AdminOffer />
           <div className="space-y-2 mb-6">
             <h2 className="text-xl font-bold">Contenu du site</h2>
             <p className="text-sm text-muted-foreground">

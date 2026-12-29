@@ -1,3 +1,4 @@
+import { OfferStrip } from "@/components/offer";
 import { placeAlt } from "@shared/images";
 import { Banner, CenteredTitle, container } from "@/components/premium";
 import { Simulator } from "@/components/simulator";
@@ -89,6 +90,7 @@ export default function Tarifs() {
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">Des prix clairs, sans surprise, adaptés à votre rythme d’activité.</p>
         <nav aria-label="Dans cette page" className="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-sm font-semibold text-mbl-ink">{[["#location", "Location d’espaces"], ["#acheter-un-pack", "Packs d’heures"], ["#simulateur", "Simulateur"], ["#formations", "Formations"]].map(([href, label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center underline decoration-mbl-gold decoration-2 underline-offset-8">{label}</a>)}</nav>
       </Banner>
+      <OfferStrip />
 
       <section id="location" className="scroll-mt-16 py-16 bg-white">
         <div className="mx-auto max-w-6xl px-6">

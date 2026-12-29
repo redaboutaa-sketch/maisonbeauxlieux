@@ -18,7 +18,10 @@ import { emitAudience } from "@/lib/audience";
 const schema = contactRequest.innerType().omit({ key: true, training: true, space: true });
 type Fields = z.infer<typeof schema>;
 
-function QuestionForm({ search }: { search: string }) {
+type Defaults = { category?: SupportCategory; callback?: boolean; title?: string };
+const moments = ["Dès que possible", "Le matin", "L’après-midi", "En fin de journée"];
+
+function QuestionForm({ search, defaults }: { search: string; defaults: Defaults }) {
   const params = new URLSearchParams(search);
   const slug = (key: string) => {
     const value = params.get(key);
@@ -27,12 +30,14 @@ function QuestionForm({ search }: { search: string }) {
   const training = slug("formation");
   const space = training ? undefined : slug("espace");
   const parameter = params.get("categorie") as SupportCategory | null;
-  const category = parameter && categoryKeys.includes(parameter) ? parameter : training ? "formation" : space ? "location" : "";
+  const category = parameter && categoryKeys.includes(parameter) ? parameter : training ? "formation" : space ? "location" : defaults.category ?? "";
   const contextPath = training ? `/api/trainings/${training}` : space ? `/api/spaces/${space}` : "";
   const context = useQuery<{ title?: string; name?: string }>({ queryKey: [contextPath], enabled: Boolean(contextPath) });
   const submission = useRef<{ key: string; fingerprint: string }>();
   const running = useRef(false);
   const receipt = useRef<HTMLHeadingElement>(null);
+  const [callback, setCallback] = useState(defaults.callback ?? params.get("rappel") === "1");
+  const [moment, setMoment] = useState(moments[0]);
   const [reference, setReference] = useState("");
   const [emailEnabled, setEmailEnabled] = useState(false);
   const form = useForm<Fields>({
@@ -41,7 +46,9 @@ function QuestionForm({ search }: { search: string }) {
   });
   const mutation = useMutation({
     mutationFn: (data: Fields) => {
-      const payload = { ...data, training, space };
+      // Demande de rappel : portée par l’objet, visible telle quelle dans la messagerie de l’équipe.
+      const subject = callback ? [`Rappel demandé (${moment.toLowerCase()})`, data.subject?.trim()].filter(Boolean).join(" · ").slice(0, 160) : data.subject;
+      const payload = { ...data, subject, training, space };
       const fingerprint = JSON.stringify(payload);
       if (submission.current?.fingerprint !== fingerprint) submission.current = { key: crypto.randomUUID(), fingerprint };
       return supportApi<{ reference: string; created: boolean; emailEnabled: boolean; audienceTicket?: string }>("/api/contact", "POST", { ...payload, key: submission.current.key });
@@ -77,13 +84,14 @@ function QuestionForm({ search }: { search: string }) {
 
   return (
     <>
-      <h2 className="mb-3 font-serif text-2xl font-bold">Envoyez-nous un message</h2>
+      <h2 className="mb-3 font-serif text-2xl font-bold">{defaults.title ?? "Envoyez-nous un message"}</h2>
       <p className="mb-6 text-sm text-muted-foreground">Les champs marqués d’un astérisque sont obligatoires. L’équipe vous répond dans votre fil de suivi, sans chatbot.</p>
       {context.data && <p className="mb-4 rounded-lg border bg-muted/60 px-4 py-3 text-sm">Votre question concerne : <strong>{context.data.title ?? shortSpaceName(context.data.name ?? "")}</strong></p>}
       {context.isError && <p role="alert" className="mb-4 text-sm text-destructive">Ce contexte n’a pas pu être chargé. <Link className="underline" href="/contact">Écrire sans associer de fiche</Link></p>}
       <Form {...form}>
         <form noValidate onSubmit={form.handleSubmit(data => {
           if (running.current) return;
+          if (callback && (data.phone ?? "").replace(/\D/g, "").length < 9) return form.setError("phone", { message: "Indiquez le numéro à rappeler." }, { shouldFocus: true });
           running.current = true;
           mutation.mutate(data);
         })} className="space-y-5">
@@ -95,7 +103,7 @@ function QuestionForm({ search }: { search: string }) {
               <FormLabel>E-mail *</FormLabel><FormControl><Input {...field} type="email" autoComplete="email" maxLength={254} data-testid="input-contact-email" /></FormControl><FormMessage />
             </FormItem>} />
             <FormField control={form.control} name="phone" render={({ field }) => <FormItem>
-              <FormLabel>Téléphone (facultatif)</FormLabel><FormControl><Input {...field} type="tel" autoComplete="tel" maxLength={35} data-testid="input-contact-phone" /></FormControl><FormMessage />
+              <FormLabel>{callback ? "Téléphone *" : "Téléphone (facultatif)"}</FormLabel><FormControl><Input {...field} type="tel" autoComplete="tel" maxLength={35} data-testid="input-contact-phone" /></FormControl><FormMessage />
             </FormItem>} />
             <FormField control={form.control} name="category" render={({ field }) => <FormItem>
               <FormLabel>Catégorie *</FormLabel><FormControl>
@@ -105,6 +113,10 @@ function QuestionForm({ search }: { search: string }) {
                 </select>
               </FormControl><FormMessage />
             </FormItem>} />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <label className="flex min-h-11 items-center gap-3 text-sm font-medium"><input type="checkbox" className="h-5 w-5 accent-mbl-button" checked={callback} onChange={e => { setCallback(e.target.checked); form.clearErrors("phone"); }} data-testid="input-contact-callback" />Je souhaite être rappelé·e</label>
+            {callback && <label className="flex items-center gap-2 text-sm">Moment préféré<select value={moment} onChange={e => setMoment(e.target.value)} className="h-11 rounded-md border bg-background px-3 text-sm" data-testid="input-contact-moment">{moments.map(m => <option key={m}>{m}</option>)}</select></label>}
           </div>
           <FormField control={form.control} name="subject" render={({ field }) => <FormItem>
             <FormLabel>Objet (facultatif)</FormLabel><FormControl><Input {...field} maxLength={160} data-testid="input-contact-subject" /></FormControl><FormMessage />
@@ -124,12 +136,12 @@ function QuestionForm({ search }: { search: string }) {
   );
 }
 
-export function ContactRequestForm() {
+export function ContactRequestForm(defaults: Defaults) {
   const search = useSearch();
   const [clientSearch, setClientSearch] = useState("");
   useEffect(() => {
     setClientSearch(search);
     if (window.location.hash === "#message") document.getElementById("message")?.scrollIntoView();
   }, [search]);
-  return <div id="message" className="scroll-mt-28"><QuestionForm key={clientSearch} search={clientSearch} /></div>;
+  return <div id="message" className="scroll-mt-28"><QuestionForm key={clientSearch} search={clientSearch} defaults={defaults} /></div>;
 }
