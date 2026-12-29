@@ -32,7 +32,7 @@ export function OfferSection() {
   return <section id="offre-2027" aria-labelledby="offer-title" className="scroll-mt-20 bg-mbl-brown py-14 text-mbl-ivory sm:py-16" data-testid="section-offer">
     <div className={`${container} grid gap-9 lg:grid-cols-[1.2fr_1fr] lg:gap-16`}>
       <div>
-        <p className={`${eyebrow} !text-mbl-gold`}>{offer.eyebrow}</p>
+        <p className={`${eyebrow} !text-mbl-beige`}>{offer.eyebrow}</p>
         <h2 id="offer-title" className="mt-3 font-serif text-[2rem] leading-tight sm:text-[2.6rem]">{offer.title}</h2><GoldRule className="mt-4" />
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-sand">{offerSentence(offer)}</p>
         <ul className="mt-5 space-y-2">{offerPoints.map(p => <li key={p} className="flex items-center gap-3"><Check className="h-5 w-5 shrink-0 text-mbl-gold" aria-hidden />{p}</li>)}</ul>
