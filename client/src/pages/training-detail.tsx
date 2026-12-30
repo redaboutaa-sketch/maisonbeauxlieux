@@ -1,3 +1,4 @@
+import { OfferStrip } from "@/components/offer";
 import { TrainingPrice } from "@/components/training-price";
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
@@ -72,6 +73,7 @@ export default function TrainingDetail() {
             : <a href="#programme" className={secondaryButton}>Voir le programme</a>}
         </div>
       </Banner>
+      <OfferStrip />
 
       <section className="border-t border-mbl-line bg-white py-14 sm:py-16">
         <div className={`${container} grid gap-12 lg:grid-cols-[1.45fr_1fr] lg:gap-16`}>

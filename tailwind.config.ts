@@ -76,20 +76,21 @@ export default {
           foreground: "hsl(var(--sidebar-accent-foreground) / <alpha-value>)",
           border: "var(--sidebar-accent-border)"
         },
-        // Charte premium 2027 (maquette du 26/12/2026) : crème #F6F1E9, beige #D8C6B4, taupe #A08772, brun #36302B, doré #B99B65.
+        // Charte du brief du 29/12/2026 : crème #F8F5F0, taupe #A39283, doré mat #B99A68, marron profond #40362F. Le taupe habille filets et bordures :
+        // trop clair pour porter du texte.
         // gold-dark, body et muted sont assombris pour rester lisibles (contraste AA) quand ils portent du texte.
         mbl: {
-          ivory: "#faf5ee",
-          cream: "#f6f1e9",
+          ivory: "#fcfaf6",
+          cream: "#f8f5f0",
           sand: "#e9ddd0",
           beige: "#d8c6b4",
           line: "#e4d8ca",
-          taupe: "#6f5c4b",
-          gold: "#b99b65",
+          taupe: "#a39283",
+          gold: "#b99a68",
           "gold-dark": "#80603a",
           button: "#87634a",
           "button-dark": "#6d4e39",
-          brown: "#36302b",
+          brown: "#40362f",
           ink: "#3f2c22",
           body: "#574a40",
           muted: "#74655a",

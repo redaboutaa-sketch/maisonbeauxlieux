@@ -102,6 +102,34 @@ try {
   assert.equal((await call("/offre-lancement", "GET", undefined, 302)).headers.get("location"), "/tarifs");
   ok("Rendu : sitemap, noindex sans espace adapté, 404, adresses courtes 301, compression, base64 retiré, offre masquée");
 
+  // ——— Offre 2027 : jamais visible en préparation ———
+  const O = "/api/admin/offer", offerText = async (path: string) => (await call(path)).text;
+  const { defaultOffer, publicOffer } = await import("../shared/offer");
+  await call(O, "GET", undefined, 401, false);
+  assert.equal((await call(O)).data.settings.enabled, false); assert.equal((await call("/api/offer", "GET", undefined, 200, false)).data, null);
+  const draft = { ...defaultOffer, conditions: "Condition confidentielle en préparation", trainings: ["pose-gel-capsules"] };
+  await call(O, "PUT", draft);
+  assert.ok(!(await offerText("/")).includes("Condition confidentielle") && !JSON.stringify((await call("/api/content", "GET", undefined, 200, false)).data).includes("confidentielle"));
+  await call(O, "PUT", { ...draft, enabled: true }, 400);
+  const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const full = { ...draft, startDate: day(-2), endDate: day(30), scope: "poste" as const, enabled: true };
+  await call(O, "PUT", { ...full, trainings: ["inconnue"] }, 400);
+  await call(O, "PUT", { ...full, endDate: day(-5) }, 400);
+  await call(O, "PUT", { ...full, startDate: "2027-02-31" }, 400);
+  await call(O, "PUT", full);
+  const live = (await call("/api/offer", "GET", undefined, 200, false)).data;
+  assert.equal(live.hours, 20); assert.ok(live.conditions.some((c: string) => c.includes("CPF ne sont pas")) && live.conditions.some((c: string) => c.includes("un poste")));
+  // Le rendu est simulé ici : seules les données transmises à la page sont contrôlées (affichage : navigateur).
+  assert.ok((await offerText("/")).includes('"hours":20'));
+  await call(O, "PUT", { ...full, hours: 12, cpf: true });
+  assert.ok((await offerText("/")).includes('"hours":12'));
+  assert.equal(publicOffer(full, day(40), [{ slug: "pose-gel-capsules", title: "x" }]), null, "Offre terminée : masquée sans intervention");
+  await call("/api/admin/content", "PUT", { section: "offre", key: "formation_2027", value: "{}" }, 400);
+  await call(O, "PUT", { ...full, enabled: false });
+  assert.equal((await call("/api/offer", "GET", undefined, 200, false)).data, null); assert.ok(!(await offerText("/")).includes("Offre exclusive 2027"));
+  assert.ok((await offerText("/lancez-votre-activite-beaute")).includes("index, follow") && (await call("/sitemap.xml")).text.includes("/lancez-votre-activite-beaute<"));
+  ok("Offre 2027 : préparation invisible, activation refusée sans formation, dates ni étendue, bandeau et accueil, heures modifiables, fin automatique, réservée à la direction");
+
   // ——— Pages et redirections ———
   const edit = { path: "/espaces", title: "Titre <choisi> & testé", description: "Description choisie par la direction pour ce test.", intro: "", indexable: true, keywords: ["cabine lille"] };
   await call(`${A}/pages`, "PUT", edit);

@@ -74,7 +74,7 @@ export function AudiencePreferences() {
     permitAudience(false);
     fault.mutate(choice);
   };
-  return <section ref={panel} tabIndex={-1} role="region" aria-label="Préférences de mesure d’audience"
+  return <section ref={panel} data-audience-panel tabIndex={-1} role="region" aria-label="Préférences de mesure d’audience"
     onKeyDown={event => { if (event.key === "Escape" && open) close(); }}
     className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-lg space-y-3 rounded-xl border bg-card p-4 shadow-xl sm:p-5">
     <h2 className="font-serif text-lg font-bold">Mesure d’audience facultative</h2>

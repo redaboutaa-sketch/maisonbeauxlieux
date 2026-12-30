@@ -32,6 +32,7 @@ export function Navbar() {
     { href: "/formations", label: "Formations", children: menu?.trainings.map(t => ({ href: `/formations/${t.slug}`, label: t.title })) },
     { href: "/espaces", label: "Espaces coworking", children: menu?.spaces.map(s => ({ href: `/espaces/${s.slug}`, label: s.name })) },
     { href: "/calendrier", label: "Calendrier" },
+    { href: "/lancez-votre-activite-beaute", label: "Se lancer" },
     { href: "/tarifs", label: "Tarifs" },
     ...(launchOfferHidden(c(LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, "visible")) ? [] : [{ href: "/offre-lancement", label: "Offre de lancement" }]),
     { href: "/contact", label: "Contact" },
@@ -47,9 +48,9 @@ export function Navbar() {
 
         <nav className="hidden min-[1160px]:block" aria-label="Navigation principale" data-testid="nav-desktop">
           <ul className="flex items-center">
-            {items.map((item, i) => <li key={item.href} className={`group relative flex items-center ${i ? "before:h-5 before:w-px before:bg-mbl-gold/70 before:content-['']" : ""}`}>
+            {items.map((item, i) => <li key={item.href} className={`group relative items-center ${item.href === "/" ? "hidden min-[1340px]:flex" : "flex"} ${i > 1 ? "before:h-5 before:w-px before:bg-mbl-gold/70 before:content-['']" : i ? "min-[1340px]:before:h-5 min-[1340px]:before:w-px min-[1340px]:before:bg-mbl-gold/70 min-[1340px]:before:content-['']" : ""}`}>
               <Link href={item.href} aria-current={location === item.href ? "page" : undefined} data-testid={`link-nav-${testId(item.href)}`}
-                className={`mx-3.5 inline-flex h-10 items-center whitespace-nowrap border-b-2 font-serif text-[1.08rem] font-semibold text-mbl-ink transition-colors hover:border-mbl-gold ${outline} ${active(item.href) ? "border-mbl-gold" : "border-transparent"}`}>{item.label}</Link>
+                className={`mx-2 inline-flex h-10 min-[1340px]:mx-3.5 items-center whitespace-nowrap border-b-2 font-serif text-[1.08rem] font-semibold text-mbl-ink transition-colors hover:border-mbl-gold ${outline} ${active(item.href) ? "border-mbl-gold" : "border-transparent"}`}>{item.label}</Link>
               {!!item.children?.length && <div className="invisible absolute left-0 top-full pt-3 opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
                 <ul className="min-w-[17rem] rounded-lg border border-mbl-line bg-mbl-ivory p-2 shadow-md shadow-stone-900/5">
                   {item.children.map(child => <li key={child.href}><Link href={child.href} aria-current={location === child.href ? "page" : undefined} className={`block rounded px-3 py-2 text-sm text-mbl-ink hover:bg-mbl-sand ${outline}`}>{child.label}</Link></li>)}

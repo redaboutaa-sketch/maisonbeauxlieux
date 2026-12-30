@@ -1,3 +1,4 @@
+import { OfferStrip } from "@/components/offer";
 import { placeAlt, placeImage } from "@shared/images";
 import { Banner } from "@/components/premium";
 import { PageBreadcrumbs } from "@/lib/page-seo";
@@ -91,6 +92,7 @@ export default function Calendrier() {
     <Banner image={placeImage("signature")} alt={placeAlt("signature")} title="Calendrier des formations" above={<PageBreadcrumbs />}>
       <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">Découvrez nos prochaines sessions de formation esthétique en petits groupes et choisissez les dates qui vous conviennent.</p>
     </Banner>
+      <OfferStrip />
     <section className="mx-auto max-w-6xl space-y-5 px-5 pt-10 sm:px-8" aria-label="Filtres">
       <div className="grid gap-4 rounded-2xl border border-mbl-line bg-white/70 p-5 md:grid-cols-2">
         <div className="space-y-1.5"><label htmlFor="filter-calendar-training" className="text-sm font-medium text-mbl-body">Formation</label>

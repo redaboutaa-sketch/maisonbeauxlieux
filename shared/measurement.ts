@@ -5,6 +5,7 @@ export const measureRoutes = {
   home: ["/", "Accueil"], trainings: ["/formations", "Formations"], training: ["/formations", "Fiche formation"],
   spaces: ["/espaces", "Espaces"], space: ["/espaces", "Fiche espace"], calendar: ["/calendrier", "Calendrier"],
   pricing: ["/tarifs", "Tarifs"], contact: ["/contact", "Contact"], about: ["/a-propos", "À propos"],
+  launch: ["/lancez-votre-activite-beaute", "Lancer son activité"],
   offer: ["/offre-lancement", "Offre de lancement"], reviews: ["/temoignages", "Témoignages"],
   landing: ["/coworking-beaute-lille", "Location par activité"], advice: ["/conseils", "Conseils"],
   enrollment: ["/inscription-formation", "Demande de formation"], rental: ["/reservation-espace", "Demande de location"],

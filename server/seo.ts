@@ -9,6 +9,7 @@ import { reviewApiKey, reviewPageLocation } from "../shared/reviews";
 import { publicReviews } from "./reviews/service";
 import type { SeoData } from "../shared/seo";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
+import { currentOffer, withoutOffer } from "./offer";
 import { llmsTxt } from "./llms";
 import { sendHtml } from "./compress";
 import { siteMenu } from "./public-site";
@@ -117,10 +118,11 @@ export async function respondWithPage(req: Request, res: Response, template: str
   const params = new URL(req.originalUrl, SITE_URL).searchParams;
   if (!privatePage) {
     // Les anciennes images enregistrées en base64 ne servent qu’à l’administration : jamais transmises dans les pages publiques.
-    data.content = (await storage.getSiteContent()).filter(item => !item.value.startsWith("data:"));
+    data.content = withoutOffer(await storage.getSiteContent()).filter(item => !item.value.startsWith("data:"));
     if (path === "/offre-lancement" && launchOfferHidden(contentValue(data, LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, ""))) return res.redirect(302, "/tarifs");
     data.seo = await publicSeo();
     queries.push({ queryKey: ["/api/seo"], data: data.seo });
+    queries.push({ queryKey: ["/api/offer"], data: await currentOffer().catch(() => null) });
     queries.push({ queryKey: ["/api/navigation"], data: await siteMenu() });
     queries.push({ queryKey: ["/api/content"], data: data.content });
     if (path === "/espaces" || path === "/tarifs" || path === "/" || landing || spaceSlug || trainingSlug) {
