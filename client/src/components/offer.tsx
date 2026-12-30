@@ -48,7 +48,8 @@ export function OfferSection() {
   </section>;
 }
 
-const Popup = lazy(() => import("@/components/offer-popup"));
+// Fichier non reçu (coupure réseau) : pas de fenêtre, mais la page reste intacte.
+const Popup = lazy(() => import("@/components/offer-popup").catch(() => ({ default: (() => null) as unknown as typeof import("@/components/offer-popup").default })));
 const seenKey = "mbl-offre-2027-fermee", wait = 5000;
 
 /** Fenêtre affichée 5 secondes après l'arrivée sur le site, plus jamais dans la même session une fois fermée, ni par-dessus le choix de mesure d'audience. */
