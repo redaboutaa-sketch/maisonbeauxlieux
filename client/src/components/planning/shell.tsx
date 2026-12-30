@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { Building2, CalendarDays, Clock, CreditCard, GraduationCap, Inbox, KeyRound, LogOut, Menu, MoreHorizontal, UserRound, Users } from "lucide-react";
+import { Building2, CalendarDays, Clock, ChartNoAxesColumn, CreditCard, GraduationCap, Inbox, KeyRound, LogOut, Menu, MoreHorizontal, UserRound, Users } from "lucide-react";
 import { roleLabels, useUrlState, type Permissions } from "./api";
 import "./planning.css";
 
-export type Section = "planning" | "demandes" | "reservations" | "paiements" | "packs" | "formations" | "espaces" | "clients" | "plus";
+export type Section = "planning" | "demandes" | "commercial" | "reservations" | "paiements" | "packs" | "formations" | "espaces" | "clients" | "plus";
 export const legacyTabs: Record<Section, [string, string][]> = {
   planning: [], demandes: [], paiements: [], packs: [],
+  commercial: [["prospects", "Prospects à suivre"], ["chiffres", "Tableau de bord"], ["heures", "Heures offertes"]],
   reservations: [["bookings", "Anciennes réservations"], ["cancellations", "Annulations (ancien système)"], ["planning", "Historique des forfaits"]],
-  formations: [["sessions", "Sessions"], ["modeles", "Modèles"], ["trainings", "Catalogue des formations"]],
+  formations: [["sessions", "Sessions"], ["modeles", "Modèles"], ["elearning", "E-learning"], ["trainings", "Catalogue des formations"]],
   espaces: [["spaces", "Fiches des espaces"]],
   clients: [["users", "Comptes clients"], ["messages", "Anciens messages"], ["documents", "Documents"], ["signatures", "Signatures"]],
   plus: [["equipe", "Équipe et accès"], ["contenu", "Contenu du site"], ["reviews", "Avis"], ["indicators", "Indicateurs"], ["visibilite", "Visibilité et référencement"], ["overview", "Ancien tableau de bord"]],
@@ -29,6 +30,7 @@ export function AdminShell({ permissions, admin, todo, name, onLogout, children 
   const items: { id: Section; label: string; icon: typeof Inbox; show: boolean; badge?: number }[] = [
     { id: "planning", label: "Planning", icon: CalendarDays, show: permissions.board },
     { id: "demandes", label: "Demandes", icon: Inbox, show: true, badge: todo },
+    { id: "commercial", label: "Suivi commercial", icon: ChartNoAxesColumn, show: permissions.board },
     { id: "reservations", label: "Réservations", icon: KeyRound, show: permissions.board },
     { id: "paiements", label: "Paiements", icon: CreditCard, show: permissions.amounts && ["direction", "planning"].includes(permissions.role) },
     { id: "packs", label: "Packs d’heures", icon: Clock, show: permissions.amounts && ["direction", "planning"].includes(permissions.role) },
@@ -48,7 +50,7 @@ export function AdminShell({ permissions, admin, todo, name, onLogout, children 
             <i.icon aria-hidden className="h-4 w-4" />{i.label}{i.badge ? <span className="ml-auto rounded-full bg-white/20 px-2 text-xs" aria-label={`${i.badge} à traiter`}>{i.badge}</span> : null}
           </a>
           {section === i.id && legacyTabs[i.id].length > 0 && <ul className="mt-0.5 space-y-0.5">{legacyTabs[i.id]
-            .filter(([k]) => admin || (i.id === "formations" && ["sessions", "modeles"].includes(k)) || (i.id === "plus" && k === "equipe"))
+            .filter(([k]) => admin || (i.id === "formations" && ["sessions", "modeles", "elearning"].includes(k)) || (i.id === "commercial" && (k === "prospects" || permissions.role === "planning")) || (i.id === "plus" && k === "equipe"))
             .map(([k, v]) => <li key={k}><button type="button" className="pl-sub" aria-current={url.get("sous") === k ? "page" : undefined}
               onClick={() => url.set({ sous: k, fiche: null })}>{v}</button></li>)}</ul>}
         </li>)}</ul>

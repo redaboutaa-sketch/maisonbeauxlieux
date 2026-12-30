@@ -5,6 +5,7 @@ import { optimizedImageSource, placeImage, placeNames, trainingPhoto } from "./i
 import { shortSpaceName } from "./agenda";
 import { landingPage, landingSpaces } from "./landing-pages";
 import { PARCOURS_PATH } from "./parcours";
+import { LEARNING_PATH } from "./elearning";
 import { MODELES_PATH, RENDEZVOUS_PATH } from "./modeles";
 import { APP_URL, servedTowns, socialProfiles, trainingSearchNames, type PublicArticle, type PublicSeo, type PublicTrainingDetails } from "./visibility";
 import { durationText, taxNotice, type PublicTarifs, type TarifFormat } from "./tarif";
@@ -112,6 +113,7 @@ export const PRIVATE_PAGES: Record<string, string> = {
   "/paiement/retour": "Paiement",
   "/reinitialiser-mot-de-passe": "Réinitialisation du mot de passe",
   "/mon-compte": "Mon compte",
+  [LEARNING_PATH]: "Mon espace formation",
   "/admin": "Administration",
 };
 

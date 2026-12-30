@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { contactRequest } from "@shared/contact-request";
+import { sources } from "@shared/commercial";
 import { categories, categoryKeys, type SupportCategory } from "@shared/support";
 import { supportApi, supportError } from "@/lib/support-api";
 import { emitAudience } from "@/lib/audience";
@@ -124,6 +125,10 @@ function QuestionForm({ search, defaults }: { search: string; defaults: Defaults
           <FormField control={form.control} name="message" render={({ field }) => <FormItem>
             <FormLabel>Message *</FormLabel><FormControl><Textarea {...field} rows={5} maxLength={4000} data-testid="input-contact-message" /></FormControl><FormMessage />
           </FormItem>} />
+          <label className="block space-y-2 text-sm font-medium"><span>Comment nous avez-vous connus ? (facultatif)</span>
+            <select {...form.register("source")} className="flex h-11 w-full rounded-md border bg-background px-3 text-sm font-normal focus-visible:outline focus-visible:outline-primary" data-testid="select-contact-source">
+              <option value="">Choisir</option>{Object.entries(sources).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select></label>
           <input type="text" tabIndex={-1} aria-hidden hidden autoComplete="off" {...form.register("website")} />
           <p className="text-sm text-muted-foreground">Vos coordonnées servent à traiter cette demande. N’indiquez pas de mot de passe ni de donnée sensible. <Link href="/confidentialite" className="font-medium underline">Confidentialité</Link>.</p>
           {mutation.isError && <p role="alert" className="text-sm text-destructive">{supportError(mutation.error)}</p>}

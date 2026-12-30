@@ -202,7 +202,7 @@ export async function submitAgenda(kind: "training" | "rental", form: z.infer<ty
       key: form.key, fingerprint, kind: record.kind === "training" ? "training_application" : record.kind === "interest" ? "training_date_interest" : "space_request",
       category: record.kind === "rental" ? "location" : "formation", subject: `${title} · ${quote.title}`,
       name: `${form.firstName} ${form.lastName}`, email: form.email, phone: form.phone, context,
-      message: form.message || `${title} pour ${quote.title}.`, clientId: origin?.clientId,
+      message: form.message || `${title} pour ${quote.title}.`, clientId: origin?.clientId, source: form.source,
     });
     if (!created.created) return { ...receipt(created.thread.reference, false), threadId: created.thread.id };
     await limit(tx, "agenda-network", ip, 12, 30 * 60_000);

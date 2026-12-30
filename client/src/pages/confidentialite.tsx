@@ -19,6 +19,7 @@ export default function Confidentialite() {
       <section className="space-y-2">
         <h2 className="font-serif text-xl font-bold">Pourquoi ces données sont-elles utilisées ?</h2>
         <p>Le nom, l’e-mail, le téléphone si fourni, le sujet, le message et la fiche associée servent à traiter votre demande, vous répondre et conserver son suivi. Les e-mails de service ne sont pas une inscription à des communications commerciales.</p>
+        <p>La question « Comment nous avez-vous connus ? » est facultative : votre réponse nous aide à savoir comment on découvre notre établissement. L’équipe note aussi les échanges liés à votre demande pour ne pas oublier de vous répondre.</p>
       </section>
       <section className="space-y-2">
         <h2 className="font-serif text-xl font-bold">Qui peut accéder au dossier ?</h2>

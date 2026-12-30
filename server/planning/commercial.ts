@@ -19,10 +19,13 @@ const day = /^\d{4}-\d{2}-\d{2}$/;
 const rows = async <T>(query: ReturnType<typeof sql>) => (await db.execute(query)).rows as T[];
 const n = (v: unknown) => Number(v ?? 0);
 
-/** Période [from, to] en jours calendaires de Paris (to inclus). */
 export async function commercialIndicators(actor: Actor, from: string, to: string): Promise<CommercialIndicators> {
   if (!(await permissionsFor(actor)).teamAccess) throw new SupportError(403, "Réservé à la direction.");
   if (!day.test(from) || !day.test(to) || from > to) throw new SupportError(400, "Période invalide.");
+  return computeIndicators(from, to);
+}
+/** Période [from, to] en jours calendaires de Paris (to inclus). Accès vérifié par l'appelant. */
+export async function computeIndicators(from: string, to: string): Promise<CommercialIndicators> {
   const start = sql`(${from}::date)::timestamp at time zone 'Europe/Paris'`;
   const end = sql`((${to}::date + 1))::timestamp at time zone 'Europe/Paris'`;
 
@@ -36,7 +39,7 @@ export async function commercialIndicators(actor: Actor, from: string, to: strin
     where d.kind in ('rental', 'training') and t.created_at >= ${start} and t.created_at < ${end}`);
   // Chiffre d'affaires des réservations confirmées dont la prestation a lieu sur la période (montant validé TTC).
   const [rental] = await rows<{ count: number; cents: number }>(sql`
-    select count(*)::int as count, coalesce(sum(round(d.validated_price * 100)), 0)::bigint as cents from agenda_dossiers d
+    select count(*)::int as count, coalesce(sum(round(d.validated_price * 100)) filter (where not exists (select 1 from commercial_utilisations h where h.rental_id = d.thread_id)), 0)::bigint as cents from agenda_dossiers d
     where d.kind = 'rental' and d.status in ('confirmed', 'completed')
       and (d.current_slot->>'start')::timestamptz >= ${start} and (d.current_slot->>'start')::timestamptz < ${end}`);
   const [training] = await rows<{ count: number; cents: number }>(sql`
@@ -62,6 +65,7 @@ export async function commercialIndicators(actor: Actor, from: string, to: strin
     from agenda_dossiers d left join agenda_sessions s on s.id = d.session_id
     where d.status = 'confirmed' and d.validated_price is not null
       and not exists (select 1 from credit_uses u where u.thread_id = d.thread_id and u.status = 'active')
+      and not exists (select 1 from commercial_utilisations h where h.rental_id = d.thread_id)
       and coalesce(s.first_at, (d.current_slot->>'start')::timestamptz) >= ${start} and coalesce(s.first_at, (d.current_slot->>'start')::timestamptz) < ${end}`);
   // Packs : achats payés sur la période (heures vendues) et heures consommées sur des créneaux de la période.
   const [packs] = await rows<{ sold: number; hours: number }>(sql`

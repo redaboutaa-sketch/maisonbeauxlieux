@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TaxBreakdown } from "./vat";
+import { sourceKeys } from "./commercial";
 
 export const trainingStates = { received: "Reçue", review: "En étude", incomplete: "Informations à compléter", waitlist: "Liste d’attente", confirmed: "Confirmée", refused: "Refusée", cancelled: "Annulée", completed: "Terminée" } as const;
 export const rentalStates = { received: "Reçue", review: "En étude", proposed: "Créneau proposé", payment: "Acceptée, paiement attendu", confirmed: "Confirmée", refused: "Refusée", cancelled: "Annulée", completed: "Terminée" } as const;
@@ -26,6 +27,7 @@ const person = z.object({
   email: z.string().trim().max(254).email().transform(email => email.toLowerCase()),
   phone: z.string().trim().min(6).max(35).regex(/^[+\d().\s-]+$/),
   organisation: z.string().trim().max(140).optional(), message: note,
+  source: z.enum(sourceKeys).or(z.literal("")).optional().transform(v => v || undefined),
   website: z.string().max(0).optional(),
 });
 export const trainingForm = person.extend({
