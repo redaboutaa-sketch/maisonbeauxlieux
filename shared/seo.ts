@@ -4,6 +4,7 @@ import type { SiteContent, Space, Training } from "./schema";
 import { optimizedImageSource, placeImage, placeNames, trainingPhoto } from "./images";
 import { shortSpaceName } from "./agenda";
 import { landingPage, landingSpaces } from "./landing-pages";
+import { PARCOURS_PATH } from "./parcours";
 import { APP_URL, servedTowns, socialProfiles, trainingSearchNames, type PublicArticle, type PublicSeo, type PublicTrainingDetails } from "./visibility";
 import { durationText, taxNotice, type PublicTarifs, type TarifFormat } from "./tarif";
 
@@ -69,6 +70,18 @@ export const PUBLIC_PAGES = {
     label: "Lancer son activité",
     image: "/images/lieu-prestige.webp",
   },
+  "/formation-prothesiste-ongulaire-lille": {
+    title: "Formation prothésiste ongulaire près de Lille | Maison Beaux Lieux",
+    description: "Comparez les trois niveaux du parcours onglerie à Vendeville, près de Lille : durée, tarif, compétences, kit et prérequis, de l’initiation à l’expertise.",
+    label: "Parcours onglerie",
+    image: "/images/lieu-elegance.webp",
+  },
+  "/reconversion-esthetique-lille": {
+    title: "Reconversion esthétique près de Lille | Maison Beaux Lieux",
+    description: "Se reconvertir dans l’esthétique près de Lille : choisir une spécialité, vérifier les obligations, étudier le financement, se former et installer son activité.",
+    label: "Reconversion",
+    image: "/images/lieu-signature.webp",
+  },
   "/offre-lancement": {
     title: "Offre de lancement des espaces beauté | Maison Beaux Lieux",
     description: "Découvrez l’offre de lancement de Maison Beaux Lieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",
@@ -76,6 +89,9 @@ export const PUBLIC_PAGES = {
     image: "/images/lieu-eclat.webp",
   },
 } as const;
+
+/** Page du parcours ongulaire : absente du site tant que la direction n’a pas publié le comparatif. */
+export const publicPaths = (hidden: { launch: boolean; parcours: boolean }) => Object.keys(PUBLIC_PAGES).filter(p => !(hidden.launch && p === "/offre-lancement") && !(hidden.parcours && p === PARCOURS_PATH));
 
 export const PRIVATE_PAGES: Record<string, string> = {
   "/connexion": "Connexion",
@@ -202,6 +218,21 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
       { question: "Dois-je avoir suivi une formation chez vous ?", answer: "Non. Vous pouvez louer un espace ou demander un entretien sans avoir été stagiaire. Pour certaines prestations, un diplôme ou une qualification est exigé par la loi : vérifiez ce qui s’applique à la vôtre avant de commencer." },
     ];
   }
+  if (path === "/formation-prothesiste-ongulaire-lille") {
+    return [
+      { question: "Par quel niveau commencer ?", answer: "Comparez les prérequis indiqués pour chaque niveau. En cas de doute, décrivez votre expérience à l’équipe : elle vous oriente avant toute inscription." },
+      { question: "Le niveau Expertise délivre-t-il une certification ?", answer: "Non. « Expertise » désigne un niveau de perfectionnement, pas un titre ni une certification professionnelle." },
+      { question: "Le parcours est-il finançable ?", answer: "Rien n’est automatique. L’éligibilité au CPF, à un OPCO, au FAFCEA ou à l’AIF dépend de la formation choisie et de votre situation : demandez une confirmation avant de vous inscrire." },
+    ];
+  }
+  if (path === "/reconversion-esthetique-lille") {
+    return [
+      { question: "Une formation courte suffit-elle pour exercer ?", answer: "Cela dépend de la prestation. Les soins esthétiques à la personne et la coiffure sont soumis à une obligation de qualification professionnelle, par un diplôme ou une expérience reconnue. Une formation courte enseigne une technique : elle ne remplace pas cette qualification. Renseignez-vous auprès de la chambre de métiers et de l’artisanat avant de vous installer." },
+      { question: "Puis-je me former en gardant mon emploi ?", answer: "Les sessions ont lieu en présentiel à Vendeville, sur une ou plusieurs journées. Consultez les dates au calendrier et la durée sur chaque fiche pour vous organiser." },
+      { question: "Ma reconversion peut-elle être financée ?", answer: "Une prise en charge peut être étudiée selon votre situation et la formation choisie. Elle n’est jamais automatique : c’est l’organisme financeur qui décide." },
+      { question: "Faut-il ouvrir un institut après la formation ?", answer: "Non. Vous pouvez recevoir vos clientes dans un espace équipé loué à l’heure, à la demi-journée ou à la journée, sans bail commercial." },
+    ];
+  }
   if (path === "/formations") {
     return [
       { question: "Quelles formations esthétiques sont disponibles près de Lille ?", answer: data.trainings?.length ? `Les formations actuellement proposées à Vendeville sont : ${data.trainings.map(t => t.title).join(" ; ")}. Chaque fiche présente le programme, le public, la durée et le tarif.` : "Le catalogue présente les formations actuellement proposées à Vendeville. Chaque fiche détaille le programme, le public concerné, la durée et le tarif." },
@@ -280,6 +311,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
   const breadcrumbs = [{ name: "Accueil", url: `${SITE_URL}/` }];
   if (path !== "/") {
     if (space) breadcrumbs.push({ name: "Espaces", url: `${SITE_URL}/espaces` });
+    if (path === PARCOURS_PATH || path === "/reconversion-esthetique-lille") breadcrumbs.push({ name: "Formations", url: `${SITE_URL}/formations` });
     if (training) breadcrumbs.push({ name: "Formations", url: `${SITE_URL}/formations` });
     if (landing) breadcrumbs.push({ name: "Espaces", url: `${SITE_URL}/espaces` });
     if (article) breadcrumbs.push({ name: "Conseils", url: `${SITE_URL}/conseils` });
@@ -309,7 +341,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       primaryImageOfPage: { "@type": "ImageObject", url: image, contentUrl: image },
     });
     // Titulaire du certificat publié sur le site : entité distincte, jamais confondue avec Maison Beaux Lieux.
-    if (path === "/" || path === "/formations" || training) graph.push({
+    if (path === "/" || path === "/formations" || path === PARCOURS_PATH || path === "/reconversion-esthetique-lille" || training) graph.push({
       "@type": "EducationalOrganization", "@id": `${SITE_URL}/#tech-formation-nord`, name: "Tech Formation Nord",
       hasCredential: { "@type": "EducationalOccupationalCredential", name: "Certification Qualiopi", credentialCategory: "Actions de formation", url: `${SITE_URL}/qualiopi-certificat.pdf` },
     });

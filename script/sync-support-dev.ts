@@ -27,7 +27,7 @@ const modules = {
   media: { tables: media, file: "media/0000_space_photos.sql" },
   tarif: { tables: tarif, file: "tarif/0000_tarif_grids.sql" },
   payment: { tables: payment, file: "payment/0000_payment.sql" },
-  seo: { tables: seo, file: "seo/0000_visibilite.sql" },
+  seo: { tables: seo, file: "seo/0000_visibilite.sql", additions: ["seo/0001_materiel_formatrice.sql"] },
   geo: { tables: geo, file: "geo/0000_assistants.sql" },
 };
 const module = process.argv[2] ?? "support";

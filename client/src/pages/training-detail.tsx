@@ -18,6 +18,9 @@ import { OptimizedImage } from "@/components/optimized-image";
 import { emitAudience, useAudienceView } from "@/lib/audience";
 import { ArticleText } from "@/lib/article-text";
 import { ContactLinks } from "@/components/contact-links";
+import { ParcoursStrip } from "@/components/parcours-strip";
+import { relatedTrainings } from "@shared/training-categories";
+import { trainingPriceLabel } from "@shared/training-pricing";
 import { landingForTraining, landingPage, landingSpaces } from "@shared/landing-pages";
 import { trainingSearchNames, type PublicTrainingDetails } from "@shared/visibility";
 
@@ -31,6 +34,7 @@ export default function TrainingDetail() {
   // Informations pédagogiques validées par la direction ; une rubrique vide n'est jamais remplie d'office.
   const { data: details } = useQuery<PublicTrainingDetails | null>({ queryKey: ["/api/seo/formations", String(training?.id)], enabled: !!training?.id });
   const spaces = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
+  const catalogue = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
   useAudienceView("view_formation", training?.id, { trainingId: training?.id });
   useAudienceView("page_view", training?.id, { trainingId: training?.id });
   if (isLoading) {
@@ -58,11 +62,11 @@ export default function TrainingDetail() {
 
   const after = landingPage(landingForTraining(training.slug))!;
   const rooms = landingSpaces(after, spaces.data ?? []);
-  const photo = trainingPhoto(training);
+  const photo = trainingPhoto(training), related = relatedTrainings(training.slug, catalogue.data ?? []);
   const known = training.duration && training.duration !== "À définir";
   const heading = "font-serif text-[1.75rem] leading-tight text-mbl-ink";
-  const sections = ([["Objectifs pédagogiques", details?.objectives], ["Prérequis", details?.prerequisites], ["Méthodes pédagogiques", details?.methods],
-    ["Modalités d’évaluation", details?.evaluation], ["Modalités et délais d’accès", details?.access], ["Accessibilité aux personnes en situation de handicap", details?.accessibility]] as [string, string | undefined][]).filter(([, text]) => text);
+  const sections = ([["Objectifs pédagogiques", details?.objectives], ["Prérequis", details?.prerequisites], ["Méthodes pédagogiques", details?.methods], ["Matériel fourni", details?.materials],
+    ["Modalités d’évaluation", details?.evaluation], ["Modalités et délais d’accès", details?.access], ["Accessibilité aux personnes en situation de handicap", details?.accessibility], ["Votre formatrice ou formateur", details?.trainer]] as [string, string | undefined][]).filter(([, text]) => text);
   return (
     <div className="bg-mbl-ivory">
       <Banner image={photo.src} alt={photo.alt} titleTestId="text-training-detail-title" title={details?.heading || `Formation ${trainingSearchNames[training.slug] ?? training.title}`} above={<PageBreadcrumbs />}>
@@ -74,6 +78,7 @@ export default function TrainingDetail() {
         </div>
       </Banner>
       <OfferStrip />
+      {training.slug === "pose-gel-capsules" && <ParcoursStrip />}
 
       <section className="border-t border-mbl-line bg-white py-14 sm:py-16">
         <div className={`${container} grid gap-12 lg:grid-cols-[1.45fr_1fr] lg:gap-16`}>
@@ -104,6 +109,11 @@ export default function TrainingDetail() {
           </aside>
         </div>
       </section>
+      {related.length > 0 && <section className="border-t border-mbl-line bg-mbl-cream py-14" aria-labelledby="related" data-testid="section-related"><div className={container}>
+        <h2 id="related" className={heading}>Formations complémentaires</h2><GoldRule className="mt-3" />
+        <ul className="mt-6 grid gap-5 md:grid-cols-3">{related.map(t => <li key={t.id} className="rounded-xl border border-mbl-line bg-white p-5"><Link href={`/formations/${t.slug}`} className="font-serif text-xl font-semibold leading-snug text-mbl-ink underline decoration-mbl-gold underline-offset-4">{t.title}</Link>
+          <p className="mt-2 text-sm text-mbl-body">{[t.duration !== "À définir" && t.duration, trainingPriceLabel(t)].filter(Boolean).join(" · ")}</p></li>)}</ul>
+      </div></section>}
       <section className="bg-mbl-brown py-14 text-mbl-ivory" data-testid="section-after-training">
         <div className={container}>
           <h2 className="font-serif text-[2rem] leading-tight sm:text-[2.4rem]">Après la formation, installez-vous</h2><GoldRule className="mt-3" />

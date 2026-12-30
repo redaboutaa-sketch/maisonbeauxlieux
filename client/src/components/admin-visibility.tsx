@@ -133,11 +133,11 @@ function Pages() {
 }
 
 type Details = typeof seoTrainingDetails.$inferSelect;
-type TrainingRow = { id: number; title: string; slug: string; details: Details | null; program: { id: string; name: string } | null };
-const texts = { objectives: "Objectifs pédagogiques", prerequisites: "Prérequis", methods: "Méthodes pédagogiques", evaluation: "Modalités d’évaluation", access: "Modalités et délais d’accès", accessibility: "Accessibilité handicap" } as const;
+type TrainingRow = { id: number; title: string; slug: string; isActive: boolean; details: Details | null; program: { id: string; name: string } | null };
+const texts = { objectives: "Objectifs pédagogiques", prerequisites: "Prérequis", methods: "Méthodes pédagogiques", evaluation: "Modalités d’évaluation", access: "Modalités et délais d’accès", accessibility: "Accessibilité handicap", materials: "Matériel fourni", trainer: "Présentation de la formatrice ou du formateur" } as const;
 function TrainingForm({ row, close }: { row: TrainingRow; close: () => void }) {
   const d = row.details;
-  const [v, setV] = useState({ heading: d?.heading ?? "", objectives: d?.objectives ?? "", prerequisites: d?.prerequisites ?? "", methods: d?.methods ?? "", evaluation: d?.evaluation ?? "", access: d?.access ?? "", accessibility: d?.accessibility ?? "", faq: d?.faq ?? [], published: d?.published ?? false });
+  const [v, setV] = useState({ heading: d?.heading ?? "", objectives: d?.objectives ?? "", prerequisites: d?.prerequisites ?? "", methods: d?.methods ?? "", evaluation: d?.evaluation ?? "", access: d?.access ?? "", accessibility: d?.accessibility ?? "", materials: d?.materials ?? "", trainer: d?.trainer ?? "", faq: d?.faq ?? [], published: d?.published ?? false });
   const save = useSave(close), upload = useSave();
   return <form className="space-y-4 border-t pt-4" onSubmit={e => { e.preventDefault(); save.mutate({ method: "PUT", url: `formations/${row.id}`, body: v }); }}>
     <p className="text-sm text-muted-foreground">Recopiez uniquement les informations du programme validé. Une rubrique vide n’est pas affichée. Titre, durée, tarif et programme se modifient dans Formations › Catalogue.</p>
@@ -153,7 +153,7 @@ function Trainings() {
   const { data, isError } = useQuery<TrainingRow[]>({ queryKey: [`${root}/formations`] });
   const [open, setOpen] = useState(0);
   if (!data) return <Wait error={isError} />;
-  return <ul className="space-y-2">{data.map(t => { const missing = (Object.keys(texts) as (keyof typeof texts)[]).filter(k => !t.details?.[k]).length + (t.program ? 0 : 1); return <li key={t.id} className={box}><button type="button" className="flex w-full flex-wrap justify-between gap-2 text-left" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? 0 : t.id)}><span className="font-medium">{t.title}</span><span className="text-xs">{t.details?.published ? "Affichée" : "Non affichée"} · {missing ? `${missing} rubrique${missing > 1 ? "s" : ""} à compléter` : "Complète"}</span></button>{open === t.id && <div className="mt-4"><TrainingForm row={t} close={() => setOpen(0)} /></div>}</li>; })}</ul>;
+  return <ul className="space-y-2">{data.map(t => { const missing = (Object.keys(texts) as (keyof typeof texts)[]).filter(k => !t.details?.[k]).length + (t.program ? 0 : 1); return <li key={t.id} className={box}><button type="button" className="flex w-full flex-wrap justify-between gap-2 text-left" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? 0 : t.id)}><span className="font-medium">{t.title}{!t.isActive && " (brouillon)"}</span><span className="text-xs">{t.details?.published ? "Affichée" : "Non affichée"} · {missing ? `${missing} rubrique${missing > 1 ? "s" : ""} à compléter` : "Complète"}</span></button>{open === t.id && <div className="mt-4"><TrainingForm row={t} close={() => setOpen(0)} /></div>}</li>; })}</ul>;
 }
 
 type Article = typeof seoArticles.$inferSelect;

@@ -19,13 +19,13 @@ check(lines[0] === "# Maison Beaux Lieux" && lines.filter(line => line.startsWit
 check(lines.filter(line => line.startsWith("> ")).length === 1, "Une présentation en citation");
 check(lines.filter(line => line.startsWith("## ")).length === 5, "Cinq sections H2");
 check(links.every(line => /^- \[[^\[\]()]+\]\(https:\/\/maisonbeauxlieux\.com(\/[a-z0-9/-]*)?\): \S.+$/.test(line)), "Liens absolus bien formés sur le domaine canonique");
-check(links.length === 11 && new Set(links).size === links.length, "Nombre de liens attendu, sans doublon");
+check(links.length === 13 && new Set(links).size === links.length, "Nombre de liens attendu, sans doublon");
 check(text.includes(`[Espace Signature](${SITE_URL}/espaces/espace-prestige)`), "Nom affiché de l’espace associé à son slug réel");
 check(text.includes(`[Espace Test essai ligne](${SITE_URL}/espaces/espace-eclat)`) && !text.includes("admin"), "Nom assaini, slug invalide écarté");
 check(Object.keys(PRIVATE_PAGES).every(path => !text.includes(`${SITE_URL}${path}`)) && !text.includes("/api/") && !text.includes("offre-lancement"), "Aucun écran privé, API ni offre temporaire");
 check(!/€|\beuros?\b|\d{2}[ .]\d{2}[ .]\d{2}|@|<[a-z!]|utm_|\d+ ?h\b/i.test(text), "Aucun montant, téléphone, e-mail, horaire ni HTML");
 check(text.split(/\s+/).length <= 1200 && text.endsWith("\n"), "Taille contenue, fin de ligne finale");
-check(buildLlmsTxt([]).split("\n").filter(line => line.startsWith("- ")).length === 9, "Sans fiche : fichier complet et valide");
+check(buildLlmsTxt([]).split("\n").filter(line => line.startsWith("- ")).length === 11, "Sans fiche : fichier complet et valide");
 
 // Cache et repli : une lecture par heure au plus, dernière version valide conservée en cas d'échec.
 let calls = 0;

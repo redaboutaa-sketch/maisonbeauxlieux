@@ -5,6 +5,7 @@ export const measureRoutes = {
   home: ["/", "Accueil"], trainings: ["/formations", "Formations"], training: ["/formations", "Fiche formation"],
   spaces: ["/espaces", "Espaces"], space: ["/espaces", "Fiche espace"], calendar: ["/calendrier", "Calendrier"],
   pricing: ["/tarifs", "Tarifs"], contact: ["/contact", "Contact"], about: ["/a-propos", "À propos"],
+  career: ["/reconversion-esthetique-lille", "Reconversion"], nails: ["/formation-prothesiste-ongulaire-lille", "Parcours onglerie"],
   launch: ["/lancez-votre-activite-beaute", "Lancer son activité"],
   offer: ["/offre-lancement", "Offre de lancement"], reviews: ["/temoignages", "Témoignages"],
   landing: ["/coworking-beaute-lille", "Location par activité"], advice: ["/conseils", "Conseils"],

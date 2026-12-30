@@ -1,4 +1,5 @@
 import { OfferStrip } from "@/components/offer";
+import { ParcoursStrip } from "@/components/parcours-strip";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ONLINE_PAYMENTS_ENABLED, bookingHref, bookingLabel } from "@shared/payment-policy";
@@ -103,9 +104,11 @@ export default function Formations() {
     <div>
       <Banner image="/images/lieu-signature.webp" alt={placeAlt("signature")} titleTestId="text-formations-title" title="Formations esthétiques près de Lille" above={<PageBreadcrumbs />}>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">À Vendeville, découvrez les programmes, publics, durées, tarifs et prochaines sessions de nos formations professionnelles en esthétique, en petits groupes de {trainingGroupMax} participants maximum.</p>
+        <p className="mt-3 text-sm text-mbl-body">Vous changez de métier ? <Link href="/reconversion-esthetique-lille" className="font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Les étapes d’une reconversion</Link></p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/calendrier" className={primaryButton}>Calendrier des formations</Link><Link href={questionHref({ category: "financement" })} className={secondaryButton}>Étudier mon financement</Link></div>
       </Banner>
       <OfferStrip />
+      <ParcoursStrip />
       <section className="border-y border-mbl-line bg-mbl-cream py-6"><div className={`${container} grid gap-4 text-sm leading-relaxed text-mbl-body md:grid-cols-3 md:gap-8`}>
         <p><strong className="block text-mbl-ink">Fonds propres</strong>Les tarifs affichés valent pour un financement personnel ou par votre structure.</p>
         <p><strong className="block text-mbl-ink">Projet de financement</strong>Demandez un devis et une confirmation de l’éligibilité de la formation au dispositif envisagé.</p>

@@ -55,6 +55,7 @@ export function Footer() {
                 { href: "/a-propos", label: "À propos" },
                 { href: "/contact", label: "Contact" },
                 { href: "/calendrier", label: "Calendrier des formations" },
+                { href: "/reconversion-esthetique-lille", label: "Reconversion esthétique" },
                 { href: "/lancez-votre-activite-beaute", label: "Lancer mon activité" },
                 { href: "/temoignages", label: "Témoignages" },
                 ...(seo?.articles.length ? [{ href: "/conseils", label: "Conseils et actualités" }] : []),

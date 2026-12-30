@@ -130,6 +130,44 @@ try {
   assert.ok((await offerText("/lancez-votre-activite-beaute")).includes("index, follow") && (await call("/sitemap.xml")).text.includes("/lancez-votre-activite-beaute<"));
   ok("Offre 2027 : préparation invisible, activation refusée sans formation, dates ni étendue, bandeau et accueil, heures modifiables, fin automatique, réservée à la direction");
 
+  // ——— Lot 2 : brouillons de formations et parcours ongulaire ———
+  const T = "/api/admin/trainings", P = "/api/admin/parcours", page = "/formation-prothesiste-ongulaire-lille";
+  await call(T, "GET", undefined, 401, false); await call(T, "POST", { title: "Test", slug: "test" }, 401, false); await call(P, "GET", undefined, 401, false);
+  const draftTraining = (await call(T, "POST", { title: "Lash Lift coréen", slug: "lash-lift-coreen" }, 201)).data;
+  assert.equal(draftTraining.isActive, false);
+  await call(T, "POST", { title: "Doublon", slug: "lash-lift-coreen" }, 409); await call(T, "POST", { title: "Alias", slug: "onglerie" }, 409);
+  const fiche = { heading: "", objectives: "Objectif confidentiel", prerequisites: "", methods: "", evaluation: "", access: "", accessibility: "", materials: "Mallette", trainer: "Présentation", faq: [], published: true };
+  await call(`${A}/formations/${draftTraining.id}`, "PUT", fiche);
+  await call(`${A}/formations/${draftTraining.id}/programme`, "POST", { name: "p.pdf", data: Buffer.from("%PDF-1.4 test").toString("base64") });
+  const pdf = (await call(`${A}/formations`)).data.find((t: any) => t.id === draftTraining.id).program.id;
+  assert.equal((await call(`/api/seo/formations/${draftTraining.id}`)).data, null); await call(`/media/programmes/${pdf}.pdf`, "GET", undefined, 404);
+  await call("/formations/lash-lift-coreen", "GET", undefined, 404); await call("/api/trainings/lash-lift-coreen", "GET", undefined, 404);
+  for (const path of ["/sitemap.xml", "/api/trainings", "/api/navigation", "/mcp-context.json", "/formations"]) assert.ok(!(await call(path)).text.includes("lash-lift-coreen"), path);
+  await call(`${T}/${draftTraining.id}/publication`, "PUT", { active: true }, 400);
+  await call(`${T}/${draftTraining.id}`, "PUT", { title: "Lash Lift coréen", description: "Description de test suffisamment longue pour être publiée.", duration: "7 heures", audience: "Tout public", price: "100", program: ["Hygiène"] });
+  await call(`${T}/${draftTraining.id}/publication`, "PUT", { active: true });
+  assert.equal((await call(`/api/seo/formations/${draftTraining.id}`)).data.materials, "Mallette"); await call(`/media/programmes/${pdf}.pdf`);
+  assert.ok((await call("/sitemap.xml")).text.includes("/formations/lash-lift-coreen<"));
+  const start = new Date(Date.now() + 9 * 864e5);
+  const [session] = await db.insert(S.agendaSessions).values({ id: randomUUID(), trainingId: draftTraining.id, capacity: 4, slots: [], firstAt: start, lastAt: start, location: "Test", status: "published" } as any).returning();
+  await call(`${T}/${draftTraining.id}/publication`, "PUT", { active: false }, 409);
+  await db.delete(S.agendaSessions).where(eq(S.agendaSessions.id, session.id));
+  await call(`${T}/${draftTraining.id}/publication`, "PUT", { active: false }); await call("/formations/lash-lift-coreen", "GET", undefined, 404);
+  const parcours = (await call(P)).data; assert.equal(parcours.levels[2].name, "Expertise"); assert.equal(parcours.published, false);
+  assert.equal((await call(page, "GET", undefined, 302)).headers.get("location"), "/formations?categorie=onglerie"); assert.ok(!(await call("/sitemap.xml")).text.includes(page));
+  await call(P, "PUT", { ...parcours, note: "Note confidentielle" }); assert.ok(!(await call("/")).text.includes("Note confidentielle") && !(await call("/api/content")).text.includes("confidentielle")); assert.equal((await call("/api/parcours")).data, null);
+  await call(P, "PUT", { ...parcours, published: true }, 400);
+  const full3 = { ...parcours, published: true, levels: parcours.levels.map((l: any, i: number) => ({ ...l, duration: "7 heures", price: "100", skills: ["Hygiène"], kit: "Non compris", prerequisites: "Aucun", training: i ? "" : "pose-gel-capsules" })) };
+  await call(P, "PUT", { ...full3, levels: full3.levels.map((l: any) => ({ ...l, training: "lash-lift-coreen" })) }, 400);
+  await call(P, "PUT", full3);
+  const shown3 = (await call("/api/parcours", "GET", undefined, 200, false)).data.levels;
+  assert.deepEqual([shown3[0].duration, shown3[0].prices, shown3[1].prices], ["21 heures", ["750.00"], ["100"]], "le catalogue fait foi pour une formation liée");
+  assert.ok((await call(page)).text.includes("index, follow") && (await call("/sitemap.xml")).text.includes(`${page}<`));
+  await call("/api/admin/content", "PUT", { section: "parcours", key: "onglerie", value: "{}" }, 400);
+  await call(P, "PUT", { ...full3, published: false }); assert.ok((await call("/reconversion-esthetique-lille")).text.includes("index, follow"));
+  await db.delete(S.seoTrainingDetails).where(eq(S.seoTrainingDetails.trainingId, draftTraining.id)); await db.delete(S.seoFiles).where(eq(S.seoFiles.trainingId, draftTraining.id)); await db.delete(S.trainings).where(eq(S.trainings.id, draftTraining.id));
+  ok("Formations : brouillons, fiches et PDF invisibles avant publication, retrait refusé si une session est publiée ; parcours complet exigé, prix du catalogue");
+
   // ——— Pages et redirections ———
   const edit = { path: "/espaces", title: "Titre <choisi> & testé", description: "Description choisie par la direction pour ce test.", intro: "", indexable: true, keywords: ["cabine lille"] };
   await call(`${A}/pages`, "PUT", edit);
