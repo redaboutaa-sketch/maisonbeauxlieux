@@ -65,7 +65,7 @@ export const PUBLIC_PAGES = {
   },
   "/lancez-votre-activite-beaute": {
     title: "Lancer son activité beauté près de Lille | Maison Beaux Lieux",
-    description: "Préparez votre installation dans les métiers de la beauté : tarifs, coût de revient, clientèle, communication et location d’un espace équipé près de Lille. Demandez un entretien.",
+    description: "Coworking, formation et marketing digital : un accompagnement pour lancer et développer votre activité beauté près de Lille. Demandez un entretien.",
     label: "Lancer son activité",
     image: "/images/lieu-prestige.webp",
   },
@@ -197,6 +197,7 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
   if (path === "/lancez-votre-activite-beaute") {
     return [
       { question: "Faut-il un local pour commencer une activité beauté ?", answer: "Pas nécessairement. À Vendeville, près de Lille, les espaces de Maison Beaux Lieux se louent à l’heure, à la demi-journée, à la journée ou avec un pack d’heures, sans bail commercial." },
+      { question: "Quel accompagnement proposez-vous ?", answer: "L’accompagnement au développement de votre entreprise réunit le coworking, la formation et le marketing digital. Un entretien permet de définir ce qui vous est utile, le contenu et les conditions." },
       { question: "Comment fixer le prix d’une prestation ?", answer: "Partez de votre coût de revient : temps passé, produits consommés, location de l’espace, charges et déplacements. Ajoutez votre marge, puis comparez avec les prix pratiqués autour de vous." },
       { question: "Dois-je avoir suivi une formation chez vous ?", answer: "Non. Vous pouvez louer un espace ou demander un entretien sans avoir été stagiaire. Pour certaines prestations, un diplôme ou une qualification est exigé par la loi : vérifiez ce qui s’applique à la vôtre avant de commencer." },
     ];

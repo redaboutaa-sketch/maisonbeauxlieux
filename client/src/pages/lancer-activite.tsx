@@ -1,7 +1,7 @@
-// « Lancez votre activité beauté » : sujets à préparer et demande d'entretien. Seule la location d'espace est annoncée disponible ;
-// les autres sujets sont étudiés au cas par cas tant que la direction n'a pas confirmé ces services.
+// « Lancez votre activité beauté » : accompagnement confirmé par la direction le 30/12/2026 (coworking, formation, marketing digital),
+// sujets abordés en entretien et demande d'entretien. Le contenu et le prix du marketing digital ne sont pas encore fixés.
 import { Link } from "wouter";
-import { Calculator, CalendarCheck, Globe, Megaphone, Rocket, Tags, Users } from "lucide-react";
+import { ArrowRight, Calculator, CalendarCheck, Globe, GraduationCap, Megaphone, Rocket, Sofa, Tags, Users } from "lucide-react";
 import { rentalHref } from "@shared/agenda";
 import { placeAlt, placeImage } from "@shared/images";
 import { LazyContactForm } from "@/components/lazy-contact-form";
@@ -9,6 +9,11 @@ import { OfferStrip } from "@/components/offer";
 import { Banner, CenteredTitle, container, panel, paragraph, primaryButton, secondaryButton, sectionTitle, GoldRule } from "@/components/premium";
 import { PageBreadcrumbs, PageFaq } from "@/lib/page-seo";
 
+const services = [
+  { Icon: Sofa, title: "Coworking", text: "Recevez vos clientes dans un espace équipé, loué selon vos besoins, sans bail commercial.", href: "/espaces", link: "Voir les espaces" },
+  { Icon: GraduationCap, title: "Formation", text: "Apprenez une technique ou élargissez votre carte de prestations.", href: "/formations", link: "Voir les formations" },
+  { Icon: Megaphone, title: "Marketing digital", text: "Rendez votre activité visible en ligne. Le contenu et le tarif sont définis avec vous, selon votre projet.", href: "#entretien", link: "En parler avec l’équipe" },
+];
 const topics = [
   { Icon: Rocket, title: "Lancement de l’activité", text: "Faire le point sur votre projet, vos prestations et les étapes à prévoir." },
   { Icon: Tags, title: "Tarifs des prestations", text: "Construire une grille de prix cohérente avec votre temps et votre clientèle." },
@@ -26,8 +31,13 @@ export default function LancerActivite() {
       <div className="mt-7 flex flex-col gap-3 sm:flex-row"><a href="#entretien" className={primaryButton}>Demander un entretien</a><Link href="/espaces" className={secondaryButton}>Voir les espaces</Link></div>
     </Banner>
     <OfferStrip />
+    <section className="pt-14 sm:pt-16" aria-labelledby="services" data-testid="section-services"><div className={container}>
+      <CenteredTitle id="services" lead="Trois appuis pour développer votre entreprise, ensemble ou séparément.">Un accompagnement au développement de votre entreprise</CenteredTitle>
+      <ul className="mt-9 grid gap-6 md:grid-cols-3">{services.map(({ Icon, title, text, href, link }) => <li key={title} className={`${panel} flex flex-col p-6`}><Icon className="h-7 w-7 text-mbl-gold-dark" strokeWidth={1.5} aria-hidden /><h3 className="mt-3 font-serif text-2xl">{title}</h3><p className="mt-2 flex-1 text-mbl-body">{text}</p>
+        <a href={href} className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold underline decoration-mbl-gold underline-offset-4">{link}<ArrowRight className="h-4 w-4" aria-hidden /></a></li>)}</ul>
+    </div></section>
     <section className="py-14 sm:py-16" aria-labelledby="topics"><div className={container}>
-      <CenteredTitle id="topics" lead="Dites-nous où vous en êtes. L’équipe vous indique, pour chaque sujet, ce qu’elle peut prendre en charge et à quelles conditions.">Les sujets à préparer ensemble</CenteredTitle>
+      <CenteredTitle id="topics" lead="Dites-nous où vous en êtes : l’entretien sert à choisir les sujets utiles à votre projet.">Les sujets à préparer ensemble</CenteredTitle>
       <ul className="mt-9 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">{topics.map(({ Icon, title, text }) => <li key={title} className="border-t border-mbl-taupe pt-5"><Icon className="h-6 w-6 text-mbl-gold-dark" strokeWidth={1.5} aria-hidden /><h3 className="mt-3 font-serif text-2xl">{title}</h3><p className="mt-1.5 text-mbl-body">{text}</p></li>)}</ul>
     </div></section>
     <section className="border-y border-mbl-line bg-mbl-cream py-14 sm:py-16"><div className={`${container} grid gap-10 lg:grid-cols-2 lg:gap-16`}>
