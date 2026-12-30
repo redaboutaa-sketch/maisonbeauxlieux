@@ -49,22 +49,23 @@ export function OfferSection() {
 }
 
 const Popup = lazy(() => import("@/components/offer-popup"));
-const seenKey = "mbl-offre-2027", pause = 30 * 24 * 3600 * 1000;
+const seenKey = "mbl-offre-2027-fermee", wait = 5000;
 
-/** Fenêtre affichée une fois par mois au plus, après quelques secondes, jamais par-dessus le choix de mesure d'audience. */
+/** Fenêtre affichée 5 secondes après l'arrivée sur le site, plus jamais dans la même session une fois fermée, ni par-dessus le choix de mesure d'audience. */
 export function OfferPopup() {
   const offer = useOffer(), [path] = useLocation(), [open, setOpen] = useState(false);
   const eligible = !!offer?.popup && offerPage(path, offer);
   useEffect(() => {
     if (!eligible || open) return;
-    try { if (Date.now() - Number(localStorage.getItem(seenKey) ?? 0) < pause) return; } catch { return; }
+    try { if (sessionStorage.getItem(seenKey)) return; } catch { return; }
     const timer = window.setInterval(() => {
+      if (performance.now() < wait) return;
       if (document.visibilityState !== "visible" || document.querySelector("[data-audience-panel],[role=dialog]") || document.activeElement?.matches("input,select,textarea")) return;
-      try { localStorage.setItem(seenKey, String(Date.now())); } catch { /* affichage unique non garanti */ }
       setOpen(true);
-    }, 8000);
+    }, 250);
     return () => window.clearInterval(timer);
   }, [eligible, open]);
+  const close = () => { try { sessionStorage.setItem(seenKey, "1"); } catch { /* stockage refusé */ } setOpen(false); };
   if (!offer || !open) return null;
-  return <Suspense fallback={null}><Popup offer={offer} onClose={() => setOpen(false)} /></Suspense>;
+  return <Suspense fallback={null}><Popup offer={offer} onClose={close} /></Suspense>;
 }
