@@ -12,7 +12,7 @@ export const useOffer = () => useQuery<PublicOffer | null>({ queryKey: ["/api/of
 export function offerPage(path: string, offer: PublicOffer) {
   const slug = /^\/formations\/([^/]+)$/.exec(path)?.[1];
   if (slug) return offer.trainings.some(t => t.slug === slug);
-  return ["/", "/formations", "/espaces", "/tarifs", "/calendrier", "/lancez-votre-activite-beaute"].includes(path);
+  return ["/", "/formations", "/espaces", "/tarifs", "/calendrier", "/lancez-votre-activite-beaute", "/formation-prothesiste-ongulaire-lille", "/reconversion-esthetique-lille"].includes(path);
 }
 
 export function OfferStrip() {

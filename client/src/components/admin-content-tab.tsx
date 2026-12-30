@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Save, Upload, Trash2, Image, Type, Phone, Building2, GraduationCap, Euro } from "lucide-react";
 import type { Space, Training } from "@shared/schema";
+import { AdminParcours, NewTraining, TrainingPublication } from "@/components/admin-parcours";
 import { shortSpaceName } from "@shared/agenda";
 import { spaceImage } from "@shared/seo";
 import { HOME_IMAGES, HOME_IMAGE_ALT_SECTION, homeDefaultPhotos, isSiteMedia, type HomeImageKey } from "@shared/home-images";
@@ -508,7 +509,7 @@ function TrainingEditor({ training }: { training: Training }) {
   const { toast } = useToast();
   const [vals, setVals] = useState<LocalTraining>(() => toLocalTraining(training));
 
-  const trainingHash = [training.id, training.title, training.price, training.cpfPrice, training.description].join("|");
+  const trainingHash = JSON.stringify(toLocalTraining(training));
   useEffect(() => { setVals(toLocalTraining(training)); }, [trainingHash]);
 
   const orig = toLocalTraining(training);
@@ -531,6 +532,7 @@ function TrainingEditor({ training }: { training: Training }) {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trainings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/trainings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/trainings", training.slug] });
       toast({ title: "Formation mise à jour ✓", description: vals.title });
     },
@@ -541,7 +543,7 @@ function TrainingEditor({ training }: { training: Training }) {
     <Card className="border-0 shadow-sm">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base leading-snug">{training.title}</CardTitle>
+          <CardTitle className="text-base leading-snug">{training.title}{!training.isActive && <Badge variant="secondary" className="ml-2 align-middle text-xs">Brouillon</Badge>}</CardTitle>
           {isDirty && <Badge variant="secondary" className="text-xs shrink-0 ml-2">Modifié</Badge>}
         </div>
       </CardHeader>
@@ -590,6 +592,7 @@ function TrainingEditor({ training }: { training: Training }) {
             </Button>
           </div>
         )}
+        <TrainingPublication training={training} dirty={isDirty} />
       </CardContent>
     </Card>
   );
@@ -597,7 +600,7 @@ function TrainingEditor({ training }: { training: Training }) {
 
 export function AdminContentTab() {
   const { data: spaces, isLoading: spacesLoading } = useQuery<Space[]>({ queryKey: ["/api/spaces"] });
-  const { data: trainings, isLoading: trainingsLoading } = useQuery<Training[]>({ queryKey: ["/api/trainings"] });
+  const { data: trainings, isLoading: trainingsLoading } = useQuery<Training[]>({ queryKey: ["/api/admin/trainings"] });
 
   return (
     <Tabs defaultValue="textes" className="space-y-6">
@@ -804,8 +807,10 @@ export function AdminContentTab() {
       {/* ── FORMATIONS ──────────────────────────────────────────────────── */}
       <TabsContent value="formations" className="mt-0 space-y-4">
         <p className="text-sm text-muted-foreground">
-          Modifiez le titre, la description, la durée, le public cible, le programme et les prix de chaque formation.
+          Modifiez le titre, la description, la durée, le public cible, le programme et les prix de chaque formation. Une formation en brouillon n’apparaît nulle part sur le site.
         </p>
+        <AdminParcours />
+        <NewTraining />
         {trainingsLoading ? (
           <div className="space-y-4">
             {[1, 2, 3].map(i => <Skeleton key={i} className="h-48" />)}

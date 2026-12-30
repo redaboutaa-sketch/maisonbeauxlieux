@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { legacySpaceSlugs } from "@shared/space-slugs";
 import { storage } from "./storage";
-import { pageSeo, PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, normalizePath, safeJson, contentValue } from "../shared/seo";
+import { pageSeo, PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, publicPaths, normalizePath, safeJson, contentValue } from "../shared/seo";
 import { yyyyMm, monthKey, calendarFilterKeys, shortSpaceName } from "../shared/agenda";
 import { publicSessions } from "./agenda/sessions";
 import { validLocal } from "./agenda/rooms";
@@ -9,7 +9,9 @@ import { reviewApiKey, reviewPageLocation } from "../shared/reviews";
 import { publicReviews } from "./reviews/service";
 import type { SeoData } from "../shared/seo";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
+import { PARCOURS_PATH } from "@shared/parcours";
 import { currentOffer, withoutOffer } from "./offer";
+import { currentParcours } from "./parcours";
 import { llmsTxt } from "./llms";
 import { sendHtml } from "./compress";
 import { siteMenu } from "./public-site";
@@ -37,9 +39,9 @@ export function registerSeoRoutes(app: Express) {
   app.get("/index.html", (_req, res) => res.redirect(308, "/"));
   app.get("/sitemap.xml", async (_req, res, next) => {
     try {
-      const [spaces, trainings, content, seo] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo()]);
+      const [spaces, trainings, content, seo, parcours] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo(), currentParcours()]);
       const launchHidden = launchOfferHidden(content.find(c => c.section === LAUNCH_OFFER_KEY.section && c.key === LAUNCH_OFFER_KEY.key)?.value);
-      const paths = [...Object.keys(PUBLIC_PAGES).filter(p => !(launchHidden && p === "/offre-lancement")), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
+      const paths = [...publicPaths({ launch: launchHidden, parcours: !parcours }), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
         ...landingPages.filter(p => landingSpaces(p, spaces).length).map(p => p.path),
         ...(seo.articles.length ? ["/conseils", ...seo.articles.map(a => `/conseils/${a.slug}`)] : [])]
         .filter(p => !seo.pages.some(o => o.path === p && !o.indexable));
@@ -58,7 +60,7 @@ export function registerSeoRoutes(app: Express) {
   });
   app.get("/mcp-context.json", async (_req, res, next) => {
     try {
-      const [content, spaces, trainings] = await Promise.all([storage.getSiteContent(), storage.getSpaces(), storage.getTrainings()]);
+      const [content, spaces, trainings, parcours] = await Promise.all([storage.getSiteContent(), storage.getSpaces(), storage.getTrainings(), currentParcours()]);
       const data = { content };
       res.set("Cache-Control", "no-cache").json({
         name: "Maison Beaux Lieux", url: SITE_URL, language: "fr",
@@ -67,7 +69,7 @@ export function registerSeoRoutes(app: Express) {
         contact: { phone: contentValue(data, "contact", "phone", "03.20.16.09.15"), email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com") },
         spaces: spaces.map(s => ({ name: shortSpaceName(s.name), url: `${SITE_URL}/espaces/${s.slug}` })),
         trainings: trainings.map(t => ({ title: t.title, url: `${SITE_URL}/formations/${t.slug}` })),
-        importantPages: Object.entries(PUBLIC_PAGES).map(([path, page]) => ({ path, label: page.label })),
+        importantPages: Object.entries(PUBLIC_PAGES).filter(([path]) => parcours || path !== PARCOURS_PATH).map(([path, page]) => ({ path, label: page.label })),
         note: "Document descriptif public, pas un serveur MCP. Consulter les fiches actuelles et confirmer les conditions de financement auprès de l’équipe.",
       });
     } catch (error) { next(error); }
@@ -120,6 +122,11 @@ export async function respondWithPage(req: Request, res: Response, template: str
     // Les anciennes images enregistrées en base64 ne servent qu’à l’administration : jamais transmises dans les pages publiques.
     data.content = withoutOffer(await storage.getSiteContent()).filter(item => !item.value.startsWith("data:"));
     if (path === "/offre-lancement" && launchOfferHidden(contentValue(data, LAUNCH_OFFER_KEY.section, LAUNCH_OFFER_KEY.key, ""))) return res.redirect(302, "/tarifs");
+    if (path === PARCOURS_PATH || path === "/formations" || path === "/formations/pose-gel-capsules" || path === "/reconversion-esthetique-lille") {
+      const parcours = await currentParcours();
+      if (path === PARCOURS_PATH && !parcours) return res.redirect(302, "/formations?categorie=onglerie");
+      queries.push({ queryKey: ["/api/parcours"], data: parcours });
+    }
     data.seo = await publicSeo();
     queries.push({ queryKey: ["/api/seo"], data: data.seo });
     queries.push({ queryKey: ["/api/offer"], data: await currentOffer().catch(() => null) });
@@ -139,7 +146,7 @@ export async function respondWithPage(req: Request, res: Response, template: str
       data.tarifs = await publicTarifs().catch(() => null);
       if (data.tarifs) queries.push({ queryKey: ["/api/tarifs"], data: data.tarifs });
     }
-    if (path === "/formations" || path === "/" || path === "/tarifs" || path === "/calendrier" || landing || spaceSlug) {
+    if (path === "/formations" || path === "/" || path === "/tarifs" || path === "/calendrier" || path === "/reconversion-esthetique-lille" || landing || spaceSlug || trainingSlug) {
       data.trainings = await storage.getTrainings();
       queries.push({ queryKey: ["/api/trainings"], data: data.trainings });
     }

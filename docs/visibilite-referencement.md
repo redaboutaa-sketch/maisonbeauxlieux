@@ -42,3 +42,9 @@ Tables additives `geo_visits` (compteurs par jour, assistant et page, sans donn�
 `migrations/geo/0000_assistants.sql`, à appliquer avant l'image, comme `migrations/seo/`. Retour arrière : image précédente, tables conservées.
 
 Comparer deux versions sur la même base : `node script/compare-seo.mjs <avant> <après> <sortie.md>`.
+
+## Formations en brouillon et parcours onglerie
+
+- `migrations/seo/0001_materiel_formatrice.sql` : deux colonnes facultatives (matériel fourni, présentation de la formatrice), à appliquer avant l'image. Retour arrière : image précédente, colonnes conservées.
+- Administration › Contenu du site › Formations : création d'un brouillon (`trainings.is_active = false`), publication refusée tant que description, durée, public, programme ou tarif manque ; retrait refusé si une session à venir est publiée.
+- Parcours onglerie : `site_content` (`parcours` / `onglerie`), jamais servi par `/api/content`. `/formation-prothesiste-ongulaire-lille` renvoie vers les formations d'onglerie tant que le comparatif n'est pas publié. Un niveau lié à une formation reprend sa durée et son tarif.

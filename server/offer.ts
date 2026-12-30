@@ -3,6 +3,7 @@ import type { Express, RequestHandler } from "express";
 import { z } from "zod";
 import { parisLocal } from "@shared/agenda";
 import { OFFER_KEY, offerGaps, offerLive, publicOffer, readOffer, type PublicOffer } from "@shared/offer";
+import { PARCOURS_KEY } from "@shared/parcours";
 import { storage } from "./storage";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v), "Date invalide.").or(z.literal(""));
@@ -20,8 +21,9 @@ export const offerInput = z.object({
 
 const today = () => parisLocal(new Date()).slice(0, 10);
 const settings = async () => readOffer((await storage.getSiteContent()).find(i => i.section === OFFER_KEY.section && i.key === OFFER_KEY.key)?.value);
-/** Les réglages (offre en préparation comprise) ne sortent jamais dans les contenus publics. */
-export const withoutOffer = <T extends { section: string }>(content: T[]) => content.filter(i => i.section !== OFFER_KEY.section);
+/** Réglages ayant leur propre formulaire (offre, parcours) : jamais dans les contenus publics, même en préparation. */
+export const ownForm: string[] = [OFFER_KEY.section, PARCOURS_KEY.section];
+export const withoutOffer = <T extends { section: string }>(content: T[]) => content.filter(i => !ownForm.includes(i.section));
 export async function currentOffer(): Promise<PublicOffer | null> {
   const o = await settings();
   return offerLive(o, today()) ? publicOffer(o, today(), await storage.getTrainings()) : null;

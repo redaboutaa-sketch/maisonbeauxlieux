@@ -44,6 +44,7 @@ export function buildLlmsTxt(spaces: SpaceRef[]): string {
     "",
     link("Formations", "/formations", `catalogue des formations esthétiques, avec l’accès au programme de chacune. Catégories : ${Object.values(trainingCategories).join(", ")}.`),
     link("Calendrier des formations", "/calendrier", "prochaines sessions publiées et leur disponibilité."),
+    link("Reconversion esthétique", "/reconversion-esthetique-lille", "étapes d’une reconversion : spécialité, obligations, financement, formation et installation."),
     "",
     "## Informations pratiques",
     "",

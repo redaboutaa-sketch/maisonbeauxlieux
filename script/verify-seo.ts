@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { PUBLIC_PAGES, PRIVATE_PAGES, SITE_URL, pageSeo } from "../shared/seo";
+import { PUBLIC_PAGES, PRIVATE_PAGES, publicPaths, SITE_URL, pageSeo } from "../shared/seo";
 import { landingPages, landingSpaces } from "../shared/landing-pages";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
 import { trainingSearchNames, type PublicSeo } from "../shared/visibility";
@@ -29,7 +29,7 @@ const [spaces, trainings, content] = await Promise.all([
 ]);
 const seo = await json<PublicSeo>("/api/seo");
 const launchHidden = launchOfferHidden(content.find(c => c.section === LAUNCH_OFFER_KEY.section && c.key === LAUNCH_OFFER_KEY.key)?.value);
-const routes = [...Object.keys(PUBLIC_PAGES).filter(p => !(launchHidden && p === "/offre-lancement")), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
+const routes = [...publicPaths({ launch: launchHidden, parcours: !(await json<unknown>("/api/parcours")) }), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
   ...landingPages.filter(p => landingSpaces(p, spaces).length).map(p => p.path), ...(seo.articles.length ? ["/conseils", ...seo.articles.map(a => `/conseils/${a.slug}`)] : [])]
   .filter(p => !seo.pages.some(o => o.path === p && !o.indexable));
 const sitemap = await (await request("/sitemap.xml")).text();

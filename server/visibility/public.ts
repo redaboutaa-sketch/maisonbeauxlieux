@@ -2,7 +2,7 @@
 // l'affichage du site : dans ce cas, les textes du code s'appliquent.
 import type { Express } from "express";
 import { and, desc, eq } from "drizzle-orm";
-import { seoArticles, seoFiles, seoPages, seoRedirects, seoTrainingDetails } from "@shared/schema";
+import { seoArticles, seoFiles, seoPages, seoRedirects, seoTrainingDetails, trainings } from "@shared/schema";
 import type { ArticleCard, PublicArticle, PublicSeo, PublicTrainingDetails } from "@shared/visibility";
 import { db } from "../db";
 
@@ -31,10 +31,13 @@ export const publicArticle = (slug: string) => safe<PublicArticle | null>(async 
 }, null);
 
 export const publicTrainingDetails = (trainingId: number) => safe<PublicTrainingDetails | null>(async () => {
-  const [row] = await db.select().from(seoTrainingDetails).where(and(eq(seoTrainingDetails.trainingId, trainingId), eq(seoTrainingDetails.published, true)));
-  if (!row) return null;
-  const { heading, objectives, prerequisites, methods, evaluation, access, accessibility, faq, programFileId } = row;
-  return { heading, objectives, prerequisites, methods, evaluation, access, accessibility, faq, programUrl: programFileId ? `/media/programmes/${programFileId}.pdf` : null };
+  // Une formation en brouillon ne montre rien, même si sa fiche est déjà cochée « validée ».
+  const [found] = await db.select({ row: seoTrainingDetails }).from(seoTrainingDetails).innerJoin(trainings, and(eq(trainings.id, seoTrainingDetails.trainingId), eq(trainings.isActive, true)))
+    .where(and(eq(seoTrainingDetails.trainingId, trainingId), eq(seoTrainingDetails.published, true)));
+  if (!found) return null;
+  const { row } = found;
+  const { heading, objectives, prerequisites, methods, evaluation, access, accessibility, faq, programFileId, materials, trainer } = row;
+  return { heading, objectives, prerequisites, methods, evaluation, access, accessibility, materials: materials ?? "", trainer: trainer ?? "", faq, programUrl: programFileId ? `/media/programmes/${programFileId}.pdf` : null };
 }, null);
 
 export const redirectTarget = (path: string) => safe<string | null>(async () => {
@@ -58,7 +61,7 @@ export function registerPublicVisibility(app: Express) {
     if (!id) return res.status(404).end();
     try {
       const [file] = await db.select({ name: seoFiles.name, bytes: seoFiles.bytes }).from(seoFiles)
-        .innerJoin(seoTrainingDetails, eq(seoTrainingDetails.programFileId, seoFiles.id)).where(and(eq(seoFiles.id, id), eq(seoTrainingDetails.published, true)));
+        .innerJoin(seoTrainingDetails, eq(seoTrainingDetails.programFileId, seoFiles.id)).innerJoin(trainings, and(eq(trainings.id, seoTrainingDetails.trainingId), eq(trainings.isActive, true))).where(and(eq(seoFiles.id, id), eq(seoTrainingDetails.published, true)));
       if (!file) return res.status(404).end();
       res.set({ "Content-Type": "application/pdf", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex",
         "Content-Disposition": `inline; filename="${file.name.replace(/[^A-Za-z0-9._-]+/g, "-")}"` }).send(file.bytes);

@@ -6,7 +6,8 @@ import { z } from "zod";
 import { seoArticles, seoFiles, seoGoals, seoImports, seoMetrics, seoPages, seoRedirects, seoTrainingDetails, trainings } from "@shared/schema";
 import { articleInput, defaultGoals, detailsInput, goalInput, pageInput, pagePole, periodInput, redirectInput, type MetricRow, type Performance, type Pole, type Totals } from "@shared/visibility";
 import { landingPages } from "@shared/landing-pages";
-import { pageSeo, PRIVATE_PAGES, PUBLIC_PAGES, SITE_URL } from "@shared/seo";
+import { pageSeo, PRIVATE_PAGES, PUBLIC_PAGES, publicPaths, SITE_URL } from "@shared/seo";
+import { currentParcours } from "../parcours";
 import { db } from "../db";
 import { storage } from "../storage";
 import { indicatorTotals } from "../indicators";
@@ -44,8 +45,9 @@ async function trainingId(req: Request) {
 
 /** Adresses publiques réelles, avec leurs textes effectifs (ce que Google reçoit). */
 export async function livePages() {
+  const parcours = await currentParcours();
   const [spaces, trainingList, content, seo, rows] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo(), db.select().from(seoPages)]);
-  const paths = [...Object.keys(PUBLIC_PAGES), ...landingPages.map(p => p.path), "/conseils", ...spaces.map(s => `/espaces/${s.slug}`), ...trainingList.map(t => `/formations/${t.slug}`), ...seo.articles.map(a => `/conseils/${a.slug}`)];
+  const paths = [...publicPaths({ launch: false, parcours: !parcours }), ...landingPages.map(p => p.path), "/conseils", ...spaces.map(s => `/espaces/${s.slug}`), ...trainingList.map(t => `/formations/${t.slug}`), ...seo.articles.map(a => `/conseils/${a.slug}`)];
   return paths.map(path => {
     const article = seo.articles.find(a => path === `/conseils/${a.slug}`);
     const data = { content, seo, spaces, trainings: trainingList, space: spaces.find(s => path === `/espaces/${s.slug}`), training: trainingList.find(t => path === `/formations/${t.slug}`), article: article ? { ...article, body: "", seoTitle: "" } : undefined };
@@ -170,8 +172,8 @@ export function registerVisibilityAdmin(app: Express) {
   }));
 
   app.get(`${root}/formations`, handle(async () => {
-    const [list, details, files] = await Promise.all([storage.getTrainings(), db.select().from(seoTrainingDetails), db.select({ id: seoFiles.id, name: seoFiles.name }).from(seoFiles)]);
-    return list.map(t => { const d = details.find(x => x.trainingId === t.id); return { id: t.id, title: t.title, slug: t.slug, details: d ?? null, program: files.find(f => f.id === d?.programFileId) ?? null }; });
+    const [list, details, files] = await Promise.all([db.select().from(trainings).orderBy(trainings.id), db.select().from(seoTrainingDetails), db.select({ id: seoFiles.id, name: seoFiles.name }).from(seoFiles)]);
+    return list.map(t => { const d = details.find(x => x.trainingId === t.id); return { id: t.id, title: t.title, slug: t.slug, isActive: t.isActive, details: d ?? null, program: files.find(f => f.id === d?.programFileId) ?? null }; });
   }));
   app.put(`${root}/formations/:id`, handle(async (req, actor) => {
     const id = await trainingId(req), set = { ...detailsInput.parse(req.body), updatedBy: actor, updatedAt: new Date() };

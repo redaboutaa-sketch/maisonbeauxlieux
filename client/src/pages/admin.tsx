@@ -638,7 +638,7 @@ export default function Admin() {
   });
 
   const { data: trainings = [] } = useQuery<Training[]>({
-    queryKey: ["/api/trainings"],
+    queryKey: ["/api/admin/trainings"],
     enabled: user?.role === "admin",
   });
 
@@ -824,8 +824,8 @@ export default function Admin() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-primary">{t.price}€</span>
-                    <Badge variant={t.isActive ? "default" : "destructive"}>
-                      {t.isActive ? "Active" : "Inactive"}
+                    <Badge variant={t.isActive ? "default" : "secondary"}>
+                      {t.isActive ? "Publiée" : "Brouillon"}
                     </Badge>
                   </div>
                 </CardContent>

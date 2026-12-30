@@ -8,6 +8,13 @@
       "when": 1798286996251,
       "tag": "0000_visibilite",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798630000000,
+      "tag": "0001_materiel_formatrice",
+      "breakpoints": true
     }
   ]
 }

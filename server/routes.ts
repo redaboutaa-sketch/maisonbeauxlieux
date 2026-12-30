@@ -20,8 +20,8 @@ import { registerSpacePhotoRoutes } from "./space-photos";
 import { registerSiteImageRoutes } from "./site-images";
 import { registerPublicVisibility } from "./visibility/public";
 import { registerPublicSite } from "./public-site";
-import { registerOffer, withoutOffer } from "./offer";
-import { OFFER_KEY } from "@shared/offer";
+import { ownForm, registerOffer, withoutOffer } from "./offer";
+import { registerParcours } from "./parcours";
 import { registerVisibilityAdmin } from "./visibility/admin";
 import { isHomeImageKey } from "@shared/home-images";
 import { isAppHost, nativeOrigins } from "./coworking/host";
@@ -866,6 +866,7 @@ export async function registerRoutes(
   });
 
   registerOffer(app, requireAdmin);
+  registerParcours(app, requireAdmin);
 
   // ── Site content (public) ──────────────────────────────────────────────
   app.get("/api/content", async (_req, res) => {
@@ -881,7 +882,7 @@ export async function registerRoutes(
     try {
       const { section, key, value, label } = req.body;
       if (!section || !key) return res.status(400).json({ message: "section et key requis" });
-      if (section === OFFER_KEY.section) return res.status(400).json({ message: "Cette offre se règle dans son propre formulaire." });
+      if (ownForm.includes(section)) return res.status(400).json({ message: "Ce contenu se règle dans son propre formulaire." });
       const result = await storage.upsertSiteContent(section, key, value ?? "", label ?? key);
       res.json(result);
     } catch (err: any) {

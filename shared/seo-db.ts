@@ -51,6 +51,9 @@ export const seoTrainingDetails = pgTable("seo_training_details", {
   access: text("access").notNull().default(""),
   accessibility: text("accessibility").notNull().default(""),
   faq: jsonb("faq").$type<{ question: string; answer: string }[]>().notNull().default([]),
+  /** Ajouts du 30/12/2026 (0001_materiel_formatrice.sql) ; null = non renseigné. */
+  materials: text("materials"),
+  trainer: text("trainer"),
   programFileId: uuid("program_file_id"),
   published: boolean("published").notNull().default(false),
   updatedBy: integer("updated_by").references(() => users.id),

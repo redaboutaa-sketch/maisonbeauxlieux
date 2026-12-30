@@ -8,7 +8,7 @@ export type PublicSeo = {
 export type ArticleCard = { slug: string; title: string; excerpt: string; imageUrl: string; imageAlt: string; publishedAt: string | null; updatedAt: string };
 export type PublicArticle = ArticleCard & { body: string; seoTitle: string };
 export type PublicTrainingDetails = {
-  heading: string; objectives: string; prerequisites: string; methods: string; evaluation: string; access: string; accessibility: string;
+  heading: string; objectives: string; prerequisites: string; methods: string; evaluation: string; access: string; accessibility: string; materials: string; trainer: string;
   faq: { question: string; answer: string }[]; programUrl: string | null;
 };
 
@@ -19,6 +19,8 @@ export const trainingSearchNames: Record<string, string> = {
   "blanchiment-dentaire": "blanchiment dentaire cosmétique", "maderotherapie-visage-corps": "madérothérapie visage et corps",
   "pose-gel-capsules": "onglerie : pose de gel et capsules", "maquillage-permanent": "maquillage permanent", "head-spa": "Head Spa",
   "drainage-lymphatique": "drainage lymphatique", "pack-signature-corps": "madérothérapie et drainage lymphatique",
+  "lash-lift-coreen": "Lash Lift coréen", "epilation-au-fil": "épilation au fil", "restructuration-sourcils-henne": "restructuration des sourcils au henné",
+  "perfectionnement-maquillage-permanent": "perfectionnement maquillage permanent", "nail-art": "Nail Art",
 };
 /** Adresses courtes : 301 vers la fiche existante, déjà connue de Google. Jamais une seconde page pour la même formation. */
 export const trainingAliases: Record<string, string> = {
@@ -45,7 +47,7 @@ export const defaultGoals: Record<string, number> = { "2027-01": 120, "2027-02":
 
 export type Pole = "formation" | "coworking" | "commun";
 export function pagePole(path: string): Pole {
-  if (/^\/(formations|calendrier|inscription-formation)(\/|$)/.test(path)) return "formation";
+  if (/^\/(formations|calendrier|inscription-formation|formation-prothesiste-ongulaire-lille|reconversion-esthetique-lille)(\/|$)/.test(path)) return "formation";
   if (/^\/(espaces|coworking-|location-|reservation-espace|offre-lancement)/.test(path)) return "coworking";
   return "commun";
 }
@@ -60,7 +62,7 @@ export const pageInput = z.object({ path: sitePath, title: line(120), descriptio
 export const redirectInput = z.object({ fromPath: sitePath, toPath: sitePath }).strict().refine(v => v.fromPath !== v.toPath, "Les deux adresses sont identiques.");
 export const articleInput = z.object({ slug: slugField, title: line(160).pipe(z.string().min(5)), excerpt: prose(400), body: prose(40_000), seoTitle: line(120), imageUrl: localImage, imageAlt: line(300), status: z.enum(["draft", "published"]) }).strict()
   .refine(v => v.status === "draft" || (v.excerpt.length >= 40 && v.body.length >= 300), "Pour publier : un résumé d’au moins 40 caractères et un texte d’au moins 300 caractères.");
-export const detailsInput = z.object({ heading: line(140), objectives: prose(4000), prerequisites: prose(2000), methods: prose(3000), evaluation: prose(3000), access: prose(2000), accessibility: prose(2000),
+export const detailsInput = z.object({ heading: line(140), objectives: prose(4000), prerequisites: prose(2000), methods: prose(3000), evaluation: prose(3000), access: prose(2000), accessibility: prose(2000), materials: prose(2000).default(""), trainer: prose(2000).default(""),
   faq: z.array(z.object({ question: line(200).pipe(z.string().min(5)), answer: prose(1200).pipe(z.string().min(5)) }).strict()).max(10), published: z.boolean() }).strict();
 export const goalInput = z.object({ month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/), clicks: z.number().int().min(0).max(1_000_000) }).strict();
 export const periodInput = z.coerce.number().refine((v): v is 7 | 28 | 90 => [7, 28, 90].includes(v), "Période : 7, 28 ou 90 jours.");
