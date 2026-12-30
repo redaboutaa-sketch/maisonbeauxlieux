@@ -17,7 +17,7 @@ export default function RendezVousModele() {
   // Le code reste après le « # » : il n'est jamais transmis dans l'adresse au serveur ni à la mesure d'audience.
   useEffect(() => {
     const read = () => { const m = /^#([0-9a-f-]{36})\.([\w-]{20,100})$/.exec(window.location.hash); const next = m ? { id: m[1], token: m[2] } : null; setLink(next); setShown(undefined); if (next) act.mutate({ to: "", ...next }, { onSuccess: setShown }); };
-    read(); window.addEventListener("hashchange", read); return () => window.removeEventListener("hashchange", read);
+    window.scrollTo(0, 0); read(); window.addEventListener("hashchange", read); return () => window.removeEventListener("hashchange", read);
   }, []);
   const run = (to: string) => link && act.mutate({ to, ...link }, { onSuccess: setShown });
   const a = shown, live = a && !a.past && ["confirmed", "review", "offered", "waitlist"].includes(a.status);

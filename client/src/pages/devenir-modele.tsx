@@ -55,16 +55,16 @@ export default function DevenirModele() {
       </div>}
       <p role="status" className="mt-6 text-center text-sm text-mbl-body">{isLoading ? "Chargement des rendez-vous…" : isError ? "Les rendez-vous sont momentanément indisponibles. Réessayez dans quelques instants." : !slots.length ? "Aucun rendez-vous n’est ouvert pour le moment. Les prochaines dates seront affichées ici." : !shown.length ? "Aucun rendez-vous ne correspond à votre choix." : `${shown.length} rendez-vous`}</p>
       {filtered && !shown.length && slots.length > 0 && <p className="mt-4 text-center"><button type="button" className={secondaryButton} onClick={() => navigate("/devenir-modele", { replace: true })}>Voir tous les rendez-vous</button></p>}
-      <div className="mt-6 space-y-9">{days.map(day => <section key={day} aria-labelledby={`jour-${day}`}>
-        <h3 id={`jour-${day}`} className="border-b border-mbl-beige pb-2 font-serif text-2xl first-letter:uppercase">{modelDay(`${day}T12:00:00Z`)}</h3>
-        <ul className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{shown.filter(s => parisLocal(s.startAt).startsWith(day)).map(s => <li key={s.id} className={`${panel} flex flex-col p-5`} data-testid="model-slot">
-          <div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-[.14em] text-mbl-gold-dark">{trainingCategories[s.technique]}</p>{s.lastMinutePrice && <span className="shrink-0 rounded bg-mbl-brown px-2 py-1 text-xs font-semibold text-mbl-ivory">Dernière minute</span>}</div>
+      <div className="mx-auto mt-6 max-w-6xl">{days.map(day => <section key={day} aria-labelledby={`jour-${day}`} className="border-t border-mbl-beige py-6 lg:grid lg:grid-cols-[13rem_1fr] lg:gap-8">
+        <h3 id={`jour-${day}`} className="font-serif text-2xl leading-tight first-letter:uppercase">{modelDay(`${day}T12:00:00Z`)}</h3>
+        <ul className="mt-4 grid gap-4 lg:mt-0">{shown.filter(s => parisLocal(s.startAt).startsWith(day)).map(s => <li key={s.id} className={`${panel} flex flex-col p-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8`} data-testid="model-slot"><div className="min-w-0">
+          <div className="flex items-start justify-between gap-3 lg:justify-start"><p className="text-xs font-semibold uppercase tracking-[.14em] text-mbl-gold-dark">{trainingCategories[s.technique]}</p>{s.lastMinutePrice && <span className="shrink-0 rounded bg-mbl-brown px-2 py-1 text-xs font-semibold text-mbl-ivory">Dernière minute</span>}</div>
           <h4 className="mt-2 font-serif text-2xl leading-tight">{s.title}</h4>
           {s.description && <p className="mt-2 text-sm leading-relaxed text-mbl-body">{s.description}</p>}
-          <ul className="mt-3 space-y-1.5 text-sm text-mbl-body"><li className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-mbl-gold-dark" aria-hidden />{modelTime(s.startAt)}, environ {s.duration} min</li>
+          <ul className="mt-3 space-y-1.5 text-sm text-mbl-body lg:flex lg:gap-6 lg:space-y-0"><li className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-mbl-gold-dark" aria-hidden />{modelTime(s.startAt)}, environ {s.duration} min</li>
             <li className="flex items-center gap-2"><Users className="h-4 w-4 shrink-0 text-mbl-gold-dark" aria-hidden />{s.places ? `${s.places} place${s.places > 1 ? "s" : ""} disponible${s.places > 1 ? "s" : ""}` : "Complet"}</li></ul>
           {s.conditions && <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-mbl-body">{s.conditions}</p>}
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5"><p><ModelPrice slot={s} /></p>
+          </div><div className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-3 pt-5 lg:mt-0 lg:gap-6 lg:pt-0"><p><ModelPrice slot={s} /></p>
             <button type="button" className={`${s.places ? primaryButton : secondaryButton} !px-4 !text-base`} onClick={() => setBooking(s)} aria-label={`${s.places ? "Réserver" : "Rejoindre la liste d’attente"} : ${s.title}, ${modelDay(s.startAt)} à ${modelTime(s.startAt)}`}>{s.places ? "Réserver" : "Liste d’attente"}</button></div>
         </li>)}</ul></section>)}</div>
       {data?.practical && <div className={`${panel} mx-auto mt-10 max-w-3xl p-6`}><h3 className="font-serif text-2xl">Avant de venir</h3><p className="mt-2 whitespace-pre-line text-mbl-body">{data.practical}</p></div>}
