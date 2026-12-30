@@ -125,6 +125,18 @@ try {
   assert.ok((await offerText("/")).includes('"hours":12'));
   assert.equal(publicOffer(full, day(40), [{ slug: "pose-gel-capsules", title: "x" }]), null, "Offre terminée : masquée sans intervention");
   await call("/api/admin/content", "PUT", { section: "offre", key: "formation_2027", value: "{}" }, 400);
+  const F = "/api/offer/fenetre", site = { "Content-Type": "application/json", "X-Site-Request": "1" }, hit = (action: string, headers: Record<string, string> = site) => fetch(origin + F, { method: "POST", headers, body: JSON.stringify({ action }) }).then(r => r.status);
+  await call(O, "PUT", full); const popup = (await call("/api/offer")).data.popupContent;
+  assert.deepEqual([popup.href, popup.image, popup.note], ["/formations", "/images/lieu-equilibre.webp", "20 h à utiliser dans un délai d’un mois."]);
+  assert.deepEqual(await Promise.all(["views", "views", "views", "clicks", "autre"].map(a => hit(a))), [204, 204, 204, 204, 400]); assert.equal(await hit("views", { "Content-Type": "application/json" }), 400);
+  assert.deepEqual([(await call(O)).data.counts.views, (await call(O)).data.counts.clicks], [3, 1]);
+  for (let i = 0; i < 17; i++) assert.equal(await hit("views"), 204); assert.equal(await hit("views"), 429);
+  assert.ok(!JSON.stringify((await call("/api/content", "GET", undefined, 200, false)).data).includes("fenetre_compteurs"));
+  for (const patch of [{ href: "https://site.test" }, { href: "//site.test" }, { image: "https://site.test/a.jpg" }, { button: "" }]) await call(O, "PUT", { ...full, popupContent: { ...popup, ...patch } }, 400);
+  await call(`${O}/photo`, "POST", { imageData: "data:image/png;base64,iVBORw0KGgo=" }, 401, false); await call(`${O}/photo`, "POST", { imageData: "data:image/png;base64,PHN2Zz4=" }, 415);
+  const { image } = (await call(`${O}/photo`, "POST", { imageData: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" })).data;
+  await call(O, "PUT", { ...full, popupContent: { ...popup, image } }); assert.equal((await call("/api/offer")).data.popupContent.image, image); assert.equal((await fetch(origin + image)).status, 200);
+  assert.equal((await import("../shared/offer")).readOffer('{"hours":20}').popupContent.href, "/formations", "réglages déjà enregistrés : fenêtre par défaut");
   await call(O, "PUT", { ...full, enabled: false });
   assert.equal((await call("/api/offer", "GET", undefined, 200, false)).data, null); assert.ok(!(await offerText("/")).includes("Offre exclusive 2027"));
   assert.ok((await offerText("/lancez-votre-activite-beaute")).includes("index, follow") && (await call("/sitemap.xml")).text.includes("/lancez-votre-activite-beaute<"));

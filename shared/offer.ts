@@ -2,6 +2,23 @@
 // Sans bibliothèque de validation : ce fichier est chargé par les pages publiques.
 export const OFFER_KEY = { section: "offre", key: "formation_2027" } as const;
 
+/** Fenêtre promotionnelle : textes, photo réelle et destination du bouton. */
+export interface OfferPopupContent {
+  eyebrow: string; highlight: string; subtitle: string; line: string; slogan: string; button: string;
+  /** Vide : phrase construite avec les heures et la durée de validité de l'offre. */
+  note: string;
+  /** Page du site ouverte par le bouton. */
+  href: string; image: string; imageAlt: string;
+}
+export const defaultPopup: OfferPopupContent = {
+  eyebrow: "Offre 2027", highlight: "offertes", subtitle: "de coworking beauté", line: "Pour toute inscription en formation.", slogan: "Formez-vous. Lancez votre activité.",
+  button: "Je m’inscris", note: "", href: "/formations", image: "/images/lieu-equilibre.webp", imageAlt: "Espace Équilibre de Maison Beaux Lieux à Vendeville",
+};
+export const popupNote = (o: Pick<OfferSettings, "hours" | "validityDays">) => `${o.hours} h à utiliser dans un délai ${o.validityDays === 30 ? "d’un mois" : `de ${o.validityDays} jour${o.validityDays > 1 ? "s" : ""}`}.`;
+/** Affichages et clics de la fenêtre par jour : totaux seulement, sans cookie ni information sur le visiteur. */
+export const POPUP_COUNTS_KEY = "fenetre_compteurs";
+export type PopupCounts = { views: number; clicks: number; since: string | null };
+
 export type OfferScope = "poste" | "salle";
 export interface OfferSettings {
   enabled: boolean; popup: boolean; banner: boolean;
@@ -13,23 +30,24 @@ export interface OfferSettings {
   scope: OfferScope | "";
   /** Inscriptions financées par le CPF comprises : à n'autoriser qu'après vérification des règles applicables. */
   cpf: boolean;
+  popupContent: OfferPopupContent;
 }
 export const defaultOffer: OfferSettings = {
   enabled: false, popup: true, banner: true,
   eyebrow: "Offre exclusive 2027", title: "Votre formation, votre espace, votre avenir.", button: "Je profite de l’offre", conditions: "",
-  hours: 20, validityDays: 30, startDate: "", endDate: "", trainings: [], scope: "", cpf: false,
+  hours: 20, validityDays: 30, startDate: "", endDate: "", trainings: [], scope: "", cpf: false, popupContent: defaultPopup,
 };
 export const offerPoints = ["Espaces professionnels équipés", "Accueil de vos premières clientes", "Aucun bail commercial"];
 
 /** Ce que reçoit le visiteur : uniquement une offre active, complète et dans ses dates. */
 export interface PublicOffer extends Pick<OfferSettings, "popup" | "banner" | "eyebrow" | "title" | "button" | "hours" | "validityDays" | "startDate" | "endDate"> {
-  trainings: { slug: string; title: string }[]; conditions: string[];
+  trainings: { slug: string; title: string }[]; conditions: string[]; cpf: boolean; popupContent: OfferPopupContent;
 }
 
 export function readOffer(value?: string | null): OfferSettings {
   try {
     const data = JSON.parse(value || "{}");
-    return data && typeof data === "object" && !Array.isArray(data) ? { ...defaultOffer, ...data } : defaultOffer;
+    return data && typeof data === "object" && !Array.isArray(data) ? { ...defaultOffer, ...data, popupContent: { ...defaultPopup, ...data.popupContent } } : defaultOffer;
   } catch { return defaultOffer; }
 }
 /** Décisions manquantes avant de pouvoir afficher l'offre. */
@@ -47,8 +65,9 @@ export function publicOffer(o: OfferSettings, today: string, catalogue: { slug: 
   if (!offerLive(o, today)) return null;
   const trainings = catalogue.filter(t => o.trainings.includes(t.slug)).map(({ slug, title }) => ({ slug, title }));
   if (!trainings.length) return null;
-  const { popup, banner, eyebrow, title, button, hours, validityDays, startDate, endDate } = o;
-  return { popup, banner, eyebrow, title, button, hours, validityDays, startDate, endDate, trainings, conditions: [
+  const { popup, banner, eyebrow, title, button, hours, validityDays, startDate, endDate, cpf } = o;
+  const popupContent = { ...o.popupContent, note: o.popupContent.note || popupNote(o) };
+  return { popup, banner, eyebrow, title, button, hours, validityDays, startDate, endDate, cpf, popupContent, trainings, conditions: [
     `Offre valable pour une inscription du ${day(startDate)} au ${day(endDate)}, aux formations indiquées.`,
     `Heures à utiliser dans les ${validityDays} jours qui suivent la fin de la formation, sur réservation et selon les disponibilités.`,
     o.scope === "poste" ? "Dans les espaces Élégance et Signature, les heures offertes donnent accès à un poste." : "Les heures offertes donnent accès à la salle entière.",

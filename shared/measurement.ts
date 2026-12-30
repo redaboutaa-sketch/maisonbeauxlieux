@@ -23,7 +23,7 @@ export const measureNames = [
   "page_view", "view_formation", "view_espace", "view_calendar", "select_session",
   "start_training_application", "start_space_request", "submit_training_application", "submit_training_date_interest",
   "submit_space_request", "submit_contact", "send_first_message", "click_phone", "click_email", "click_directions", "click_whatsapp",
-  "download_program", "request_financing", "use_simulator",
+  "download_program", "request_financing", "use_simulator", "click_offer",
 ] as const;
 export type MeasureName = typeof measureNames[number];
 export const conversionReceipts = z.enum(["submit_training_application", "submit_training_date_interest", "submit_space_request", "submit_contact", "send_first_message"]);
