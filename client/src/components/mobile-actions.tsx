@@ -16,7 +16,7 @@ export function MobileActions() {
   const { data: training } = useQuery<Training>({ queryKey: ["/api/trainings", trainingSlug], enabled: !!trainingSlug });
   const { data: space } = useQuery<Space>({ queryKey: ["/api/spaces", spaceSlug], enabled: !!spaceSlug });
   const route = measureRoute(location);
-  if (!route || ["enrollment", "rental", "contact"].includes(route)) return null;
+  if (!route || ["enrollment", "rental", "contact", "models"].includes(route)) return null;
   const phone = c("contact", "phone", "03.20.16.09.15"), whatsapp = whatsappHref(c("contact", "whatsapp", ""));
   const learn = pagePole(location) === "formation";
   const cell = "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold";

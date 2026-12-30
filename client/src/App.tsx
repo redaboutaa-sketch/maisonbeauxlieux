@@ -15,6 +15,7 @@ import { landingPage, landingPages } from "@shared/landing-pages";
 const Connexion = lazy(() => import("@/pages/connexion"));
 const InscriptionFormation = lazy(() => import("@/pages/inscription-formation"));
 const ReservationEspace = lazy(() => import("@/pages/reservation-espace"));
+const RendezVousModele = lazy(() => import("@/pages/rendez-vous-modele"));
 const DonnerUnAvis = lazy(() => import("@/pages/donner-un-avis"));
 const Reservation = lazy(() => import("@/pages/reservation"));
 const MonCompte = lazy(() => import("@/pages/mon-compte"));
@@ -45,10 +46,11 @@ const Landing = pageModule(path => !!landingPage(path), () => import("@/pages/la
 const Parcours = pageModule(at("/formation-prothesiste-ongulaire-lille"), () => import("@/pages/parcours-onglerie"));
 const Reconversion = pageModule(at("/reconversion-esthetique-lille"), () => import("@/pages/reconversion"));
 const LancerActivite = pageModule(at("/lancez-votre-activite-beaute"), () => import("@/pages/lancer-activite"));
+const DevenirModele = pageModule(at("/devenir-modele"), () => import("@/pages/devenir-modele"));
 const Conseils = pageModule(at("/conseils"), () => import("@/pages/conseils"));
 const Conseil = pageModule(under("/conseils/"), () => import("@/pages/conseils").then(m => ({ default: m.Conseil })));
 
-const pagesWithHero = ["/", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement", "/calendrier", "/lancez-votre-activite-beaute", "/formation-prothesiste-ongulaire-lille", "/reconversion-esthetique-lille"];
+const pagesWithHero = ["/", "/devenir-modele", "/espaces", "/formations", "/tarifs", "/a-propos", "/contact", "/offre-lancement", "/calendrier", "/lancez-votre-activite-beaute", "/formation-prothesiste-ongulaire-lille", "/reconversion-esthetique-lille"];
 
 function Router() {
   return (
@@ -66,6 +68,8 @@ function Router() {
       <Route path="/lancez-votre-activite-beaute" component={LancerActivite} />
       <Route path="/formation-prothesiste-ongulaire-lille" component={Parcours} />
       <Route path="/reconversion-esthetique-lille" component={Reconversion} />
+      <Route path="/devenir-modele" component={DevenirModele} />
+      <Route path="/rendez-vous-modele" component={RendezVousModele} />
       <Route path="/temoignages" component={Temoignages} />
       <Route path="/conseils" component={Conseils} />
       <Route path="/conseils/:slug" component={Conseil} />

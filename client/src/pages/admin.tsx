@@ -24,6 +24,7 @@ import { AdminDocumentsTab } from "@/components/admin-documents-tab";
 import { TeamInbox } from "@/components/support/team-inbox";
 import { SessionsAdmin } from "@/components/agenda/admin-sessions";
 import { AdminReviews } from "@/components/reviews/admin-reviews";
+import { AdminModeles } from "@/components/planning/modeles";
 import { AdminShell, useSection } from "@/components/planning/shell";
 import { Payments } from "@/components/planning/payments";
 import { Packs } from "@/components/planning/packs";
@@ -709,12 +710,12 @@ export default function Admin() {
 
   if (!user || !allowed || !me) return null;
   const admin = user.role === "admin";
-  const tabs = { reservations: ["bookings", "cancellations", "planning"], formations: ["sessions", "trainings"], espaces: ["spaces"],
+  const tabs = { reservations: ["bookings", "cancellations", "planning"], formations: ["sessions", "modeles", "trainings"], espaces: ["spaces"],
     clients: ["users", "messages", "documents", "signatures"], plus: ["equipe", "contenu", "reviews", "indicators", "visibilite", "overview", "inbox"] } as Record<string, string[]>;
   const legacyTab = (() => {
     const list = tabs[section];
     if (!list) return null;
-    if (sub && list.includes(sub)) return admin || ["sessions", "equipe"].includes(sub) ? sub : null;
+    if (sub && list.includes(sub)) return admin || ["sessions", "modeles", "equipe"].includes(sub) ? sub : null;
     if (section === "formations") return "sessions";
     if (section === "plus") return "equipe";
     if (section === "clients" && admin) return "users";
@@ -746,6 +747,7 @@ export default function Admin() {
           )}
         </TabsContent>
 
+        <TabsContent value="modeles"><AdminModeles /></TabsContent>
         <TabsContent value="indicators"><AdminIndicators /></TabsContent>
         <TabsContent value="visibilite"><AdminVisibility /></TabsContent>
 

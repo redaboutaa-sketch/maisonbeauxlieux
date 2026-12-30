@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
+import { ANSWERS_DAYS } from "@shared/modeles";
 import { useSiteContent } from "@/lib/site-content";
 import { openAudiencePreferences } from "@/components/audience-preferences";
 
 export default function Confidentialite() {
   const { c } = useSiteContent();
+  const { data: menu } = useQuery<{ models?: boolean }>({ queryKey: ["/api/navigation"], staleTime: 5 * 60 * 1000 });
   const email = c("contact", "email", "maison.beauxlieux@gmail.com");
   const address = c("contact", "address", "21 Bis Rue de Faches, 59175 Vendeville");
   return (
@@ -26,6 +29,11 @@ export default function Confidentialite() {
         <h2 className="font-serif text-xl font-bold">Avis sur les expériences terminées</h2>
         <p>Après une formation ou une location réalisée, vous pouvez recevoir une invitation facultative à donner votre avis. Votre adresse sert à l’envoi de l’invitation ; elle n’est pas affichée avec le témoignage.</p>
         <p>Sans votre autorisation, la note et le commentaire restent internes. Avec votre autorisation, l’équipe peut publier votre avis, votre nom d’affichage, votre activité si vous l’avez renseignée, et le contexte de l’expérience. Vous pouvez retirer cette autorisation dans le dossier correspondant, dans Mon compte → Mes messages, ou nous contacter pour exercer vos droits.</p>
+        {menu?.models && <>
+          <h2 className="scroll-mt-24 font-serif text-xl font-bold" id="modeles">Rendez-vous de modèles</h2>
+          <p>Votre nom, votre e-mail et votre téléphone servent à organiser le rendez-vous et à vous envoyer la confirmation, le rappel et les changements éventuels.</p>
+          <p>Le questionnaire peut contenir des informations sur votre santé. Elles sont recueillies avec votre accord, uniquement pour vérifier que la prestation vous convient. Seuls la direction, le responsable du planning et, par leur intermédiaire, la formatrice y ont accès. Vos réponses sont effacées {ANSWERS_DAYS} jours après le rendez-vous, ou dès son annulation. Vous pouvez retirer votre accord à tout moment en annulant le rendez-vous ou en nous contactant.</p>
+        </>}
         <h2 className="font-serif text-xl font-bold" id="application">Application de réservation d’espaces</h2>
         <p>L’application (app.maisonbeauxlieux.com, et ses versions iPhone et Android) utilise le même compte que le site. Elle traite : vos nom, prénom, e-mail et téléphone ; votre mot de passe, enregistré sous forme chiffrée irréversible ; vos demandes de location (espace, date, horaire, format, nombre de personnes, activité prévue, besoins indiqués, souhait de régler avec un forfait), les échanges avec l’équipe et le suivi de vos réservations ; vos forfaits d’heures (solde, échéance, utilisations) ; les espaces que vous ajoutez en favoris.</p>
         <p>Paiement en ligne (réservations confirmées, packs d’heures) : il se fait sur la page sécurisée de Stripe, ouverte dans le navigateur de votre appareil. Vos données de carte sont saisies chez Stripe et ne sont jamais reçues ni conservées par Maison Beaux Lieux ; nous conservons la référence, le montant, la date et le statut du paiement et des éventuels remboursements, pour le suivi de votre réservation et nos obligations comptables.</p>

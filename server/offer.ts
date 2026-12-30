@@ -4,6 +4,7 @@ import { z } from "zod";
 import { parisLocal } from "@shared/agenda";
 import { POPUP_COUNTS_KEY, type PopupCounts, OFFER_KEY, offerGaps, offerLive, publicOffer, readOffer, type PublicOffer } from "@shared/offer";
 import { PARCOURS_KEY } from "@shared/parcours";
+import { MODELES_KEY } from "@shared/modeles";
 import { randomUUID, createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { mediaSiteImages } from "@shared/schema";
@@ -34,7 +35,7 @@ export const offerInput = z.object({
 const today = () => parisLocal(new Date()).slice(0, 10);
 const settings = async () => readOffer((await storage.getSiteContent()).find(i => i.section === OFFER_KEY.section && i.key === OFFER_KEY.key)?.value);
 /** Réglages ayant leur propre formulaire (offre, parcours) : jamais dans les contenus publics, même en préparation. */
-export const ownForm: string[] = [OFFER_KEY.section, PARCOURS_KEY.section];
+export const ownForm: string[] = [OFFER_KEY.section, PARCOURS_KEY.section, MODELES_KEY.section];
 export const withoutOffer = <T extends { section: string }>(content: T[]) => content.filter(i => !ownForm.includes(i.section));
 export async function currentOffer(): Promise<PublicOffer | null> {
   const o = await settings();

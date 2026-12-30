@@ -12,6 +12,8 @@ import { LAUNCH_OFFER_KEY, launchOfferHidden } from "../shared/tarif";
 import { PARCOURS_PATH } from "@shared/parcours";
 import { currentOffer, withoutOffer } from "./offer";
 import { currentParcours } from "./parcours";
+import { MODELES_PATH } from "@shared/modeles";
+import { modelesPublished, publicModeles } from "./modeles/service";
 import { llmsTxt } from "./llms";
 import { sendHtml } from "./compress";
 import { siteMenu } from "./public-site";
@@ -39,9 +41,9 @@ export function registerSeoRoutes(app: Express) {
   app.get("/index.html", (_req, res) => res.redirect(308, "/"));
   app.get("/sitemap.xml", async (_req, res, next) => {
     try {
-      const [spaces, trainings, content, seo, parcours] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo(), currentParcours()]);
+      const [spaces, trainings, content, seo, parcours, models] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo(), currentParcours(), modelesPublished()]);
       const launchHidden = launchOfferHidden(content.find(c => c.section === LAUNCH_OFFER_KEY.section && c.key === LAUNCH_OFFER_KEY.key)?.value);
-      const paths = [...publicPaths({ launch: launchHidden, parcours: !parcours }), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
+      const paths = [...publicPaths({ launch: launchHidden, parcours: !parcours, models: !models }), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
         ...landingPages.filter(p => landingSpaces(p, spaces).length).map(p => p.path),
         ...(seo.articles.length ? ["/conseils", ...seo.articles.map(a => `/conseils/${a.slug}`)] : [])]
         .filter(p => !seo.pages.some(o => o.path === p && !o.indexable));
@@ -60,7 +62,7 @@ export function registerSeoRoutes(app: Express) {
   });
   app.get("/mcp-context.json", async (_req, res, next) => {
     try {
-      const [content, spaces, trainings, parcours] = await Promise.all([storage.getSiteContent(), storage.getSpaces(), storage.getTrainings(), currentParcours()]);
+      const [content, spaces, trainings, parcours, models] = await Promise.all([storage.getSiteContent(), storage.getSpaces(), storage.getTrainings(), currentParcours(), modelesPublished()]);
       const data = { content };
       res.set("Cache-Control", "no-cache").json({
         name: "Maison Beaux Lieux", url: SITE_URL, language: "fr",
@@ -69,7 +71,7 @@ export function registerSeoRoutes(app: Express) {
         contact: { phone: contentValue(data, "contact", "phone", "03.20.16.09.15"), email: contentValue(data, "contact", "email", "maison.beauxlieux@gmail.com") },
         spaces: spaces.map(s => ({ name: shortSpaceName(s.name), url: `${SITE_URL}/espaces/${s.slug}` })),
         trainings: trainings.map(t => ({ title: t.title, url: `${SITE_URL}/formations/${t.slug}` })),
-        importantPages: Object.entries(PUBLIC_PAGES).filter(([path]) => parcours || path !== PARCOURS_PATH).map(([path, page]) => ({ path, label: page.label })),
+        importantPages: Object.entries(PUBLIC_PAGES).filter(([path]) => (parcours || path !== PARCOURS_PATH) && (models || path !== MODELES_PATH)).map(([path, page]) => ({ path, label: page.label })),
         note: "Document descriptif public, pas un serveur MCP. Consulter les fiches actuelles et confirmer les conditions de financement auprès de l’équipe.",
       });
     } catch (error) { next(error); }
@@ -126,6 +128,11 @@ export async function respondWithPage(req: Request, res: Response, template: str
       const parcours = await currentParcours();
       if (path === PARCOURS_PATH && !parcours) return res.redirect(302, "/formations?categorie=onglerie");
       queries.push({ queryKey: ["/api/parcours"], data: parcours });
+    }
+    if (path === MODELES_PATH) {
+      const models = await publicModeles();
+      if (!models) return res.redirect(302, "/formations");
+      queries.push({ queryKey: ["/api/modeles"], data: models });
     }
     data.seo = await publicSeo();
     queries.push({ queryKey: ["/api/seo"], data: data.seo });

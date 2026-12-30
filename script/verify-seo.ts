@@ -29,7 +29,7 @@ const [spaces, trainings, content] = await Promise.all([
 ]);
 const seo = await json<PublicSeo>("/api/seo");
 const launchHidden = launchOfferHidden(content.find(c => c.section === LAUNCH_OFFER_KEY.section && c.key === LAUNCH_OFFER_KEY.key)?.value);
-const routes = [...publicPaths({ launch: launchHidden, parcours: !(await json<unknown>("/api/parcours")) }), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
+const routes = [...publicPaths({ launch: launchHidden, parcours: !(await json<unknown>("/api/parcours")), models: !(await json<unknown>("/api/modeles")) }), ...spaces.map(s => `/espaces/${s.slug}`), ...trainings.map(t => `/formations/${t.slug}`),
   ...landingPages.filter(p => landingSpaces(p, spaces).length).map(p => p.path), ...(seo.articles.length ? ["/conseils", ...seo.articles.map(a => `/conseils/${a.slug}`)] : [])]
   .filter(p => !seo.pages.some(o => o.path === p && !o.indexable));
 const sitemap = await (await request("/sitemap.xml")).text();
