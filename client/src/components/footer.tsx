@@ -11,6 +11,7 @@ import { openAudiencePreferences } from "@/components/audience-preferences";
 
 export function Footer() {
   const { c } = useSiteContent();
+  const { data: menu } = useQuery<{ models?: boolean }>({ queryKey: ["/api/navigation"], staleTime: 5 * 60 * 1000 });
   const { data: seo } = useQuery<PublicSeo>({ queryKey: ["/api/seo"], staleTime: 5 * 60 * 1000 });
 
   return (
@@ -57,6 +58,7 @@ export function Footer() {
                 { href: "/calendrier", label: "Calendrier des formations" },
                 { href: "/reconversion-esthetique-lille", label: "Reconversion esthétique" },
                 { href: "/lancez-votre-activite-beaute", label: "Lancer mon activité" },
+                ...(menu?.models ? [{ href: "/devenir-modele", label: "Devenir modèle" }] : []),
                 { href: "/temoignages", label: "Témoignages" },
                 ...(seo?.articles.length ? [{ href: "/conseils", label: "Conseils et actualités" }] : []),
                 { href: "/mon-compte?vue=messages", label: "Suivre ma demande" },

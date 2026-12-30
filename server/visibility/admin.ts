@@ -8,6 +8,7 @@ import { articleInput, defaultGoals, detailsInput, goalInput, pageInput, pagePol
 import { landingPages } from "@shared/landing-pages";
 import { pageSeo, PRIVATE_PAGES, PUBLIC_PAGES, publicPaths, SITE_URL } from "@shared/seo";
 import { currentParcours } from "../parcours";
+import { modelesPublished } from "../modeles/service";
 import { db } from "../db";
 import { storage } from "../storage";
 import { indicatorTotals } from "../indicators";
@@ -47,7 +48,7 @@ async function trainingId(req: Request) {
 export async function livePages() {
   const parcours = await currentParcours();
   const [spaces, trainingList, content, seo, rows] = await Promise.all([storage.getSpaces(), storage.getTrainings(), storage.getSiteContent(), publicSeo(), db.select().from(seoPages)]);
-  const paths = [...publicPaths({ launch: false, parcours: !parcours }), ...landingPages.map(p => p.path), "/conseils", ...spaces.map(s => `/espaces/${s.slug}`), ...trainingList.map(t => `/formations/${t.slug}`), ...seo.articles.map(a => `/conseils/${a.slug}`)];
+  const paths = [...publicPaths({ launch: false, parcours: !parcours, models: !(await modelesPublished()) }), ...landingPages.map(p => p.path), "/conseils", ...spaces.map(s => `/espaces/${s.slug}`), ...trainingList.map(t => `/formations/${t.slug}`), ...seo.articles.map(a => `/conseils/${a.slug}`)];
   return paths.map(path => {
     const article = seo.articles.find(a => path === `/conseils/${a.slug}`);
     const data = { content, seo, spaces, trainings: trainingList, space: spaces.find(s => path === `/espaces/${s.slug}`), training: trainingList.find(t => path === `/formations/${t.slug}`), article: article ? { ...article, body: "", seoTitle: "" } : undefined };

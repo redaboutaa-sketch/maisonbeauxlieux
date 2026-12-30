@@ -3,11 +3,12 @@ import type { Express } from "express";
 import { shortSpaceName } from "@shared/agenda";
 import { simulate, simulationInput } from "@shared/simulator";
 import { storage } from "./storage";
+import { modelesPublished } from "./modeles/service";
 
-export type SiteMenu = { trainings: { slug: string; title: string }[]; spaces: { slug: string; name: string }[] };
+export type SiteMenu = { trainings: { slug: string; title: string }[]; spaces: { slug: string; name: string }[]; models: boolean };
 export async function siteMenu(): Promise<SiteMenu> {
-  const [trainings, spaces] = await Promise.all([storage.getTrainings(), storage.getSpaces()]);
-  return { trainings: trainings.filter(t => t.isActive).map(t => ({ slug: t.slug, title: t.title })), spaces: spaces.filter(s => s.isActive).map(s => ({ slug: s.slug, name: shortSpaceName(s.name) })) };
+  const [trainings, spaces, models] = await Promise.all([storage.getTrainings(), storage.getSpaces(), modelesPublished()]);
+  return { trainings: trainings.filter(t => t.isActive).map(t => ({ slug: t.slug, title: t.title })), spaces: spaces.filter(s => s.isActive).map(s => ({ slug: s.slug, name: shortSpaceName(s.name) })), models };
 }
 
 export function registerPublicSite(app: Express) {

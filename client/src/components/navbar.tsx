@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, MessageSquareText, UserRound } from "lucide-react";
+import { Menu, MessageSquareText, Sparkles, UserRound } from "lucide-react";
 import { rentalHref } from "@shared/agenda";
+import { MODELES_PATH } from "@shared/modeles";
 import { LAUNCH_OFFER_KEY, launchOfferHidden } from "@shared/tarif";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { useSiteContent } from "@/lib/site-content";
 
-type SiteMenu = { trainings: { slug: string; title: string }[]; spaces: { slug: string; name: string }[] };
+type SiteMenu = { trainings: { slug: string; title: string }[]; spaces: { slug: string; name: string }[]; models?: boolean };
 type Item = { href: string; label: string; children?: { href: string; label: string }[] };
 const followHref = "/mon-compte?vue=messages";
 const outline = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mbl-gold-dark";
@@ -29,7 +30,7 @@ export function Navbar() {
   const { data: menu } = useQuery<SiteMenu>({ queryKey: ["/api/navigation"], staleTime: 5 * 60 * 1000 });
   const items: Item[] = [
     { href: "/", label: "Accueil" },
-    { href: "/formations", label: "Formations", children: menu?.trainings.map(t => ({ href: `/formations/${t.slug}`, label: t.title })) },
+    { href: "/formations", label: "Formations", children: menu && [...menu.trainings.map(t => ({ href: `/formations/${t.slug}`, label: t.title })), ...(menu.models ? [{ href: MODELES_PATH, label: "Devenir modèle" }] : [])] },
     { href: "/espaces", label: "Espaces coworking", children: menu?.spaces.map(s => ({ href: `/espaces/${s.slug}`, label: s.name })) },
     { href: "/calendrier", label: "Calendrier" },
     { href: "/lancez-votre-activite-beaute", label: "Se lancer" },
@@ -80,6 +81,7 @@ export function Navbar() {
                 </div>)}
               </nav>
               <div className="mt-4 grid gap-1">
+                {menu?.models && <Link href={MODELES_PATH} onClick={() => setOpen(false)} data-testid="link-mobile-modeles" className="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-mbl-ink"><Sparkles className="h-4 w-4 text-mbl-gold-dark" aria-hidden />Devenir modèle</Link>}
                 <Link href={followHref} onClick={() => setOpen(false)} data-testid="link-mobile-follow" className="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-mbl-ink"><MessageSquareText className="h-4 w-4 text-mbl-gold-dark" aria-hidden />Suivre ma demande</Link>
                 <Link href={account.href} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2.5 text-sm font-semibold text-mbl-ink"><UserRound className="h-4 w-4 text-mbl-gold-dark" aria-hidden />{account.label}</Link>
                 <Link href={rentalHref()} onClick={() => setOpen(false)} data-testid="button-reserve-mobile" className="mt-2 inline-flex min-h-12 items-center justify-center rounded-md bg-mbl-button font-serif text-lg font-semibold text-white">Réserver</Link>

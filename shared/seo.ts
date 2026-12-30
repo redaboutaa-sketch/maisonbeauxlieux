@@ -5,6 +5,7 @@ import { optimizedImageSource, placeImage, placeNames, trainingPhoto } from "./i
 import { shortSpaceName } from "./agenda";
 import { landingPage, landingSpaces } from "./landing-pages";
 import { PARCOURS_PATH } from "./parcours";
+import { MODELES_PATH, RENDEZVOUS_PATH } from "./modeles";
 import { APP_URL, servedTowns, socialProfiles, trainingSearchNames, type PublicArticle, type PublicSeo, type PublicTrainingDetails } from "./visibility";
 import { durationText, taxNotice, type PublicTarifs, type TarifFormat } from "./tarif";
 
@@ -82,6 +83,12 @@ export const PUBLIC_PAGES = {
     label: "Reconversion",
     image: "/images/lieu-signature.webp",
   },
+  [MODELES_PATH]: {
+    title: "Devenir modèle beauté près de Lille | Maison Beaux Lieux",
+    description: "Devenez modèle beauté à Vendeville, près de Lille : des prestations à tarif modèle, réalisées par nos stagiaires sous la supervision des formatrices.",
+    label: "Devenir modèle",
+    image: "/images/lieu-equilibre.webp",
+  },
   "/offre-lancement": {
     title: "Offre de lancement des espaces beauté | Maison Beaux Lieux",
     description: "Découvrez l’offre de lancement de Maison Beaux Lieux et ses conditions pour louer un espace professionnel beauté à Vendeville, près de Lille.",
@@ -91,13 +98,14 @@ export const PUBLIC_PAGES = {
 } as const;
 
 /** Page du parcours ongulaire : absente du site tant que la direction n’a pas publié le comparatif. */
-export const publicPaths = (hidden: { launch: boolean; parcours: boolean }) => Object.keys(PUBLIC_PAGES).filter(p => !(hidden.launch && p === "/offre-lancement") && !(hidden.parcours && p === PARCOURS_PATH));
+export const publicPaths = (hidden: { launch: boolean; parcours: boolean; models: boolean }) => Object.keys(PUBLIC_PAGES).filter(p => !(hidden.launch && p === "/offre-lancement") && !(hidden.parcours && p === PARCOURS_PATH) && !(hidden.models && p === MODELES_PATH));
 
 export const PRIVATE_PAGES: Record<string, string> = {
   "/connexion": "Connexion",
   "/reservation": "Réservation",
   "/inscription-formation": "Demande d’inscription",
   "/reservation-espace": "Demande de location",
+  [RENDEZVOUS_PATH]: "Mon rendez-vous modèle",
   "/donner-un-avis": "Donner votre avis",
   "/paiement": "Paiement",
   "/paiement-succes": "Confirmation du paiement",
@@ -197,6 +205,12 @@ export function pageFaq(path: string, data: SeoData): FaqAnswer[] {
       { question: "Quand faut-il payer ?", answer: "Après la confirmation de votre créneau par l’équipe. Aucun paiement n’est demandé à l’envoi de la demande." },
     ];
   }
+  if (path === MODELES_PATH) return [
+    { question: "Qui réalise la prestation ?", answer: "Une personne en formation chez Maison Beaux Lieux, sous la supervision de la formatrice. Le rendez-vous peut donc durer plus longtemps qu’en institut." },
+    { question: "Pourquoi un questionnaire avant le rendez-vous ?", answer: "Pour vérifier que la prestation vous convient. Selon vos réponses, la formatrice les relit avant de confirmer votre rendez-vous." },
+    { question: "Que se passe-t-il si le rendez-vous est complet ?", answer: "Vous pouvez rejoindre la liste d’attente. Si une place se libère, vous recevez un e-mail pour l’accepter." },
+    { question: "Comment annuler mon rendez-vous ?", answer: "Avec le lien personnel reçu par e-mail, sans créer de compte." },
+  ];
   if (path === "/" || path === "/espaces") {
     const price = lowestHourSentence(data.tarifs);
     return [

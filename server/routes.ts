@@ -22,6 +22,7 @@ import { registerPublicVisibility } from "./visibility/public";
 import { registerPublicSite } from "./public-site";
 import { ownForm, registerOffer, withoutOffer } from "./offer";
 import { registerParcours } from "./parcours";
+import { registerModeles } from "./modeles/routes";
 import { registerVisibilityAdmin } from "./visibility/admin";
 import { isHomeImageKey } from "@shared/home-images";
 import { isAppHost, nativeOrigins } from "./coworking/host";
@@ -867,6 +868,7 @@ export async function registerRoutes(
 
   registerOffer(app, requireAdmin);
   registerParcours(app, requireAdmin);
+  registerModeles(app);
 
   // ── Site content (public) ──────────────────────────────────────────────
   app.get("/api/content", async (_req, res) => {

@@ -44,7 +44,7 @@ type Mail = { to: string; subject: string; text: string; messageId: string };
 const maxAttempts = 4;
 const timeoutToUncertain = 15 * 60_000;
 
-function failure(error: unknown) {
+export function failure(error: unknown) {
   const { code, responseCode } = (error ?? {}) as { code?: string; responseCode?: number };
   if (responseCode && responseCode >= 400 && responseCode < 500) return { reason: "smtp_temporary", retry: true };
   if (responseCode && responseCode >= 500) return { reason: "smtp_rejected", retry: false };

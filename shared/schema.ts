@@ -231,3 +231,4 @@ export * from "./tarif-db";
 export * from "./payment-db";
 export * from "./seo-db";
 export * from "./geo-db";
+export * from "./modeles-db";

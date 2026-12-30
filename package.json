@@ -28,6 +28,8 @@
     "tarifs:grille": "tsx script/tarif-grid.ts",
     "db:seo": "tsx script/sync-support-dev.ts seo",
     "db:geo": "tsx script/sync-support-dev.ts geo",
+    "db:modeles": "tsx script/sync-support-dev.ts modeles",
+    "modeles:check": "bash script/verify-support-isolated.sh --modeles",
     "visibilite:check": "bash script/verify-support-isolated.sh --visibilite",
     "db:payment": "tsx script/sync-support-dev.ts payment",
     "payments:check": "bash script/verify-support-isolated.sh --payments && bash script/verify-support-isolated.sh --settlement && bash script/verify-support-isolated.sh --packs",
