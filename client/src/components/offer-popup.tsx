@@ -9,7 +9,7 @@ import { primaryButton } from "@/components/premium";
 import { emitAudience } from "@/lib/audience";
 
 /** Total anonyme (aucun identifiant) ; un échec ne gêne jamais le visiteur. */
-const count = (action: "views" | "clicks") => void fetch("/api/offer/fenetre", { method: "POST", keepalive: true, credentials: "omit", headers: { "Content-Type": "application/json", "X-Site-Request": "1" }, body: JSON.stringify({ action }) }).catch(() => {});
+const count = (action: "views" | "clicks") => void fetch("/api/offer/fenetre", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Site-Request": "1" }, body: JSON.stringify({ action }) }).catch(() => {});
 
 export default function OfferDialog({ offer, onClose, preview = false }: { offer: Pick<PublicOffer, "hours" | "cpf" | "popupContent">; onClose: () => void; preview?: boolean }) {
   const p = offer.popupContent;
@@ -19,16 +19,16 @@ export default function OfferDialog({ offer, onClose, preview = false }: { offer
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-[70] bg-mbl-brown/55 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500" />
       <div className="pointer-events-none fixed inset-0 z-[71] grid place-items-center p-4 sm:p-8">
-        <Dialog.Content data-testid="offer-popup" className="pointer-events-auto relative flex max-h-full w-full max-w-[25rem] flex-col overflow-y-auto overflow-x-hidden rounded-2xl bg-mbl-ivory text-mbl-ink shadow-[0_24px_60px_-20px_rgba(64,54,47,.5)] focus:outline-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 md:grid md:min-h-[33rem] md:max-w-[62rem] md:grid-cols-[45fr_55fr]">
-          <div className="order-2 flex flex-col items-center px-6 pb-6 pt-2 text-center md:order-1 md:justify-center md:py-10 md:pl-10 md:pr-4">
-            <p className="font-serif text-base font-semibold uppercase tracking-[.2em] md:text-lg">Maison Beaux Lieux</p>
+        <Dialog.Content data-testid="offer-popup" onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} className="pointer-events-auto relative flex max-h-full w-full max-w-[25rem] flex-col overflow-y-auto overflow-x-hidden rounded-2xl bg-mbl-ivory text-mbl-ink shadow-[0_24px_60px_-20px_rgba(64,54,47,.5)] focus:outline-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 md:grid md:min-h-[33rem] md:max-w-[62rem] md:grid-cols-[45fr_55fr]">
+          <div className="order-2 flex flex-col items-center px-6 pb-6 pt-2 text-center md:order-1 md:justify-center md:py-10 md:pl-6 md:pr-0 lg:pl-10 lg:pr-4">
+            <p className="font-serif text-base font-semibold uppercase tracking-[.2em] md:text-[.95rem] md:tracking-[.14em] lg:text-lg lg:tracking-[.2em]">Maison Beaux Lieux</p>
             <p className="mt-1 text-xs font-semibold uppercase tracking-[.24em] text-mbl-gold-dark md:mt-3">{p.eyebrow}</p>
             <Dialog.Title className="mt-2 font-serif font-medium md:mt-4">
               <span className="block whitespace-nowrap leading-[.8]"><span className="text-[6.5rem] tracking-tight md:text-[9.5rem]">{offer.hours}</span><span className="ml-2 text-5xl md:text-7xl">H</span></span>
               <span className="mt-2 block text-2xl font-semibold uppercase tracking-[.22em] text-mbl-gold-dark md:mt-4 md:text-3xl">{p.highlight}</span>
               <span className="mt-1 block text-xl italic md:text-2xl">{p.subtitle}</span>
             </Dialog.Title>
-            <Dialog.Description className="mt-3 text-mbl-body md:mt-5">{p.line}<span className="mt-0.5 block font-semibold text-mbl-ink">{p.slogan}</span></Dialog.Description>
+            <Dialog.Description className="mt-3 text-mbl-body md:mt-5 md:text-sm lg:text-base">{p.line}<span className="mt-0.5 block font-semibold text-mbl-ink">{p.slogan}</span></Dialog.Description>
             <Link href={p.href} onClick={go(true)} className={`${primaryButton} mt-4 w-full uppercase tracking-[.08em] md:mt-6 md:max-w-[17rem]`} data-testid="button-offer-popup">{p.button}</Link>
             <p className="mt-3 text-xs leading-relaxed text-mbl-body md:mt-5">{p.note}<span className="block">{!offer.cpf && "Hors financement CPF. "}<Link href="/#offre-2027" onClick={go(false)} className="inline-block py-1 underline underline-offset-2">Voir les conditions</Link></span></p>
           </div>
