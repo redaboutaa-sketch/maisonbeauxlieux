@@ -23,6 +23,8 @@ import { registerPublicSite } from "./public-site";
 import { ownForm, registerOffer, withoutOffer } from "./offer";
 import { registerParcours } from "./parcours";
 import { registerModeles } from "./modeles/routes";
+import { registerCommercial } from "./commercial/routes";
+import { registerElearning } from "./elearning/routes";
 import { registerVisibilityAdmin } from "./visibility/admin";
 import { isHomeImageKey } from "@shared/home-images";
 import { isAppHost, nativeOrigins } from "./coworking/host";
@@ -869,6 +871,8 @@ export async function registerRoutes(
   registerOffer(app, requireAdmin);
   registerParcours(app, requireAdmin);
   registerModeles(app);
+  registerCommercial(app);
+  registerElearning(app);
 
   // ── Site content (public) ──────────────────────────────────────────────
   app.get("/api/content", async (_req, res) => {

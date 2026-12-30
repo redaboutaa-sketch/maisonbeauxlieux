@@ -25,6 +25,8 @@ import { TeamInbox } from "@/components/support/team-inbox";
 import { SessionsAdmin } from "@/components/agenda/admin-sessions";
 import { AdminReviews } from "@/components/reviews/admin-reviews";
 import { AdminModeles } from "@/components/planning/modeles";
+import { AdminElearning } from "@/components/planning/elearning";
+import { SuiviCommercial } from "@/components/planning/suivi-commercial";
 import { AdminShell, useSection } from "@/components/planning/shell";
 import { Payments } from "@/components/planning/payments";
 import { Packs } from "@/components/planning/packs";
@@ -710,12 +712,12 @@ export default function Admin() {
 
   if (!user || !allowed || !me) return null;
   const admin = user.role === "admin";
-  const tabs = { reservations: ["bookings", "cancellations", "planning"], formations: ["sessions", "modeles", "trainings"], espaces: ["spaces"],
+  const tabs = { reservations: ["bookings", "cancellations", "planning"], formations: ["sessions", "modeles", "elearning", "trainings"], espaces: ["spaces"],
     clients: ["users", "messages", "documents", "signatures"], plus: ["equipe", "contenu", "reviews", "indicators", "visibilite", "overview", "inbox"] } as Record<string, string[]>;
   const legacyTab = (() => {
     const list = tabs[section];
     if (!list) return null;
-    if (sub && list.includes(sub)) return admin || ["sessions", "modeles", "equipe"].includes(sub) ? sub : null;
+    if (sub && list.includes(sub)) return admin || ["sessions", "modeles", "elearning", "equipe"].includes(sub) ? sub : null;
     if (section === "formations") return "sessions";
     if (section === "plus") return "equipe";
     if (section === "clients" && admin) return "users";
@@ -732,6 +734,7 @@ export default function Admin() {
       {section === "demandes" && <RequestsView rooms={roomList.length ? roomList : []} />}
       {section === "reservations" && !legacyTab && <Reservations amounts={Boolean(me.permissions.amounts)} open={id => setLocation(`/admin?section=demandes&filtre=all&fiche=t:${id}`)} />}
       {section === "espaces" && !legacyTab && <Spaces overview={overview} />}
+      {section === "commercial" && <SuiviCommercial permissions={me.permissions} />}
       {section === "paiements" && <Payments />}
       {section === "packs" && <Packs />}
       {section === "clients" && !admin && <p>Section réservée à la direction.</p>}
@@ -748,6 +751,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="modeles"><AdminModeles /></TabsContent>
+        <TabsContent value="elearning"><AdminElearning /></TabsContent>
         <TabsContent value="indicators"><AdminIndicators /></TabsContent>
         <TabsContent value="visibilite"><AdminVisibility /></TabsContent>
 

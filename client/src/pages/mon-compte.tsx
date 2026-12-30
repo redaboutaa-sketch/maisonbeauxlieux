@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/lib/auth";
+import { LEARNING_PATH } from "@shared/elearning";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -512,6 +513,7 @@ export default function MonCompte() {
   const requestedThread = new URLSearchParams(search).get("fil");
   const initialThread = requestedThread && /^[0-9a-f-]{36}$/i.test(requestedThread) ? requestedThread : null;
   const { user, isLoading: authLoading, logout } = useAuth();
+  const { data: learning } = useQuery<{ modules: unknown[] }>({ queryKey: ["/api/elearning"], enabled: !!user, retry: false });
   const { toast } = useToast();
   const [editingProfile, setEditingProfile] = useState(false);
   const [slotModalForfait, setSlotModalForfait] = useState<any | null>(null);
@@ -793,6 +795,7 @@ export default function MonCompte() {
 
         {/* Formations */}
         <TabsContent value="trainings">
+          {!!learning?.modules.length && <Link href={LEARNING_PATH} className="mb-4 inline-flex min-h-11 items-center rounded-md border px-4 font-medium" data-testid="link-learning">Ouvrir mon espace formation</Link>}
           {bookingsLoading ? (
             <div className="space-y-4">
               {[1, 2].map(i => <Skeleton key={i} className="h-20 rounded-lg" />)}

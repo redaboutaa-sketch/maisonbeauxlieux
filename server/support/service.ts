@@ -4,9 +4,10 @@ import { z } from "zod";
 import { db } from "../db";
 import {
   spaces, trainings, users, supportAgents, supportClaims, supportHistory, supportLimits,
-  supportMail, supportMessages, supportNotifications, supportThreads, planningRoles,
+  supportMail, supportMessages, supportNotifications, supportThreads, planningRoles, commercialSuivi,
 } from "@shared/schema";
 import { shortSpaceName } from "@shared/agenda";
+import type { Source } from "@shared/commercial";
 import { contactRequest } from "@shared/contact-request";
 import { categories, type RequestKind, type SupportCategory, type SupportContext, type SupportStatus } from "@shared/support";
 
@@ -88,6 +89,8 @@ export async function createSupportThread(tx: Tx, input: {
   silent?: boolean;
   /** Demande déposée par un compte connecté (application coworking) : rattachée à ce compte dès sa création. */
   clientId?: number;
+  /** Provenance déclarée par le demandeur (facultative). */
+  source?: Source;
 }) {
   const [thread] = await tx.insert(supportThreads).values({
     id: randomUUID(), submissionKey: input.key, submissionHash: input.fingerprint,
@@ -105,6 +108,7 @@ export async function createSupportThread(tx: Tx, input: {
   }
   await tx.insert(supportMessages).values({ threadId: thread.id, key: input.key, author: input.enteredBy ? "note" : "client",
     authorId: input.enteredBy ?? null, body: input.message });
+  if (input.source) await tx.insert(commercialSuivi).values({ threadId: thread.id, source: input.source });
   await tx.insert(supportHistory).values({ threadId: thread.id, action: "created", toValue: "new", actorId: input.enteredBy ?? null });
   await notifyTeam(tx, thread, "created", `new:${thread.id}`);
   await queueSupportMail(tx, thread.id, "team", `team:new:${thread.id}`);

@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import {
-  agendaDossiers, paymentAttempts, planningRoles, supportAgents, paymentOrders, reviewEntries, reviewInvites, supportMessages, supportNotifications, supportThreads, users,
+  agendaDossiers, commercialActions, elearningAccess, elearningVisits, paymentAttempts, planningRoles, supportAgents, paymentOrders, reviewEntries, reviewInvites, supportMessages, supportNotifications, supportThreads, users,
 } from "@shared/schema";
 import { db } from "../db";
 import { SupportError } from "../support/service";
@@ -60,10 +60,15 @@ export async function deleteOwnAccount(userId: number, password: string) {
       await tx.update(supportMessages).set({ body: "[Message supprimé avec le compte]" }).where(and(inArray(supportMessages.threadId, ids), eq(supportMessages.author, "client")));
       await tx.update(agendaDossiers).set({ form: sql`${agendaDossiers.form} - 'organisation' - 'needs' - 'firstName' - 'lastName' - 'email' - 'phone'` })
         .where(inArray(agendaDossiers.threadId, ids));
+      // Notes de relance : texte libre de l'équipe, effacé avec le compte.
+      await tx.update(commercialActions).set({ note: "" }).where(inArray(commercialActions.threadId, ids));
       // Avis publiés : conservés sans nom (contenu public déjà consenti) ; non publiés : retirés.
       const invites = await tx.select({ id: reviewInvites.id }).from(reviewInvites).where(inArray(reviewInvites.threadId, ids));
       if (invites.length) await tx.update(reviewEntries).set({ displayName: "Avis anonyme", profession: "" }).where(inArray(reviewEntries.inviteId, invites.map(i => i.id)));
     }
+    // E-learning : accès fermé, historique de connexion et attestation effacés.
+    const learning = await tx.update(elearningAccess).set({ revokedAt: new Date(), certificateName: null, certificateData: null }).where(eq(elearningAccess.userId, userId)).returning({ id: elearningAccess.id });
+    if (learning.length) await tx.delete(elearningVisits).where(inArray(elearningVisits.accessId, learning.map(a => a.id)));
     await tx.delete(supportNotifications).where(eq(supportNotifications.recipientId, userId));
     // Toutes les sessions du compte (autres appareils compris).
     await tx.execute(sql`delete from session where (sess::jsonb ->> 'userId') = ${String(userId)}`);

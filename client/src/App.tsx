@@ -15,6 +15,7 @@ import { landingPage, landingPages } from "@shared/landing-pages";
 const Connexion = lazy(() => import("@/pages/connexion"));
 const InscriptionFormation = lazy(() => import("@/pages/inscription-formation"));
 const ReservationEspace = lazy(() => import("@/pages/reservation-espace"));
+const EspaceFormation = lazy(() => import("@/pages/espace-formation"));
 const RendezVousModele = lazy(() => import("@/pages/rendez-vous-modele"));
 const DonnerUnAvis = lazy(() => import("@/pages/donner-un-avis"));
 const Reservation = lazy(() => import("@/pages/reservation"));
@@ -83,6 +84,7 @@ function Router() {
       <Route path="/paiement" component={ONLINE_PAYMENTS_ENABLED ? Paiement : OnlineBookingUnavailable} />
       <Route path="/paiement-succes" component={ONLINE_PAYMENTS_ENABLED ? PaiementSucces : OnlineBookingUnavailable} />
       <Route path="/reinitialiser-mot-de-passe" component={ReinitialiserMotDePasse} />
+      <Route path="/mon-espace-formation" component={EspaceFormation} />
       <Route path="/mon-compte" component={MonCompte} />
       <Route path="/admin" component={Admin} />
       <Route path="/offre-lancement" component={OffreLancement} />

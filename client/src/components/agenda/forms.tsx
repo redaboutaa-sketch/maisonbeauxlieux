@@ -9,10 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supportApi, supportError } from "@/lib/support-api";
 import { emitAudience } from "@/lib/audience";
+import { sources } from "@shared/commercial";
 import { formatParis, parisLocal, priceEUR, type AgendaQuote, type Slot } from "@shared/agenda";
 
 export const selectClass = "block h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm focus-visible:outline focus-visible:outline-primary";
-export const blankPerson = { firstName: "", lastName: "", email: "", phone: "", organisation: "", message: "", website: "" };
+export const blankPerson = { firstName: "", lastName: "", email: "", phone: "", organisation: "", message: "", source: "", website: "" };
 export type Person = typeof blankPerson;
 export type Receipt = { reference: string; created: boolean; emailEnabled: boolean; audienceTicket?: string };
 export function Choice({ id, label, value, change, items, placeholder, required }: {
@@ -54,6 +55,7 @@ export function Coordinates({ data, setData, children }: { data: Person; setData
     <Field id="agenda-organisation" label="Structure (facultatif)" value={data.organisation} change={change("organisation")} maxLength={140} autoComplete="organization" />
     {children}
     <Area id="agenda-message" label="Message (facultatif)" value={data.message} change={change("message")} />
+    <Choice id="agenda-source" label="Comment nous avez-vous connus ? (facultatif)" value={data.source} change={change("source")} items={Object.entries(sources)} placeholder="Choisir" />
     <input hidden aria-hidden tabIndex={-1} autoComplete="off" value={data.website} onChange={e => change("website")(e.target.value)} />
   </>;
 }
