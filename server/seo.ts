@@ -17,6 +17,7 @@ import { modelesPublished, publicModeles } from "./modeles/service";
 import { llmsTxt } from "./llms";
 import { sendHtml } from "./compress";
 import { siteMenu } from "./public-site";
+import { publicConfig, reviewsInMemory } from "./google-reviews/service";
 import { countAssistantVisit } from "./visibility/assistants";
 import { landingPage, landingPages, landingSpaces } from "@shared/landing-pages";
 import { trainingAliases } from "@shared/visibility";
@@ -139,6 +140,12 @@ export async function respondWithPage(req: Request, res: Response, template: str
     queries.push({ queryKey: ["/api/offer"], data: await currentOffer().catch(() => null) });
     queries.push({ queryKey: ["/api/navigation"], data: await siteMenu() });
     queries.push({ queryKey: ["/api/content"], data: data.content });
+    // Avis Google : liens et réglages toujours ; textes seulement s'ils sont déjà en mémoire (jamais d'appel à Google pendant le rendu).
+    const google = await publicConfig().catch(() => null);
+    queries.push({ queryKey: ["/api/avis-google/config"], data: google });
+    const googleReviews = google && reviewsInMemory();
+    if (googleReviews) queries.push({ queryKey: ["/api/avis-google"], data: { data: googleReviews } });
+    if (google) data.mapUrl = google.links.profile;
     if (path === "/espaces" || path === "/tarifs" || path === "/" || landing || spaceSlug || trainingSlug) {
       data.spaces = await storage.getSpaces();
       queries.push({ queryKey: ["/api/spaces"], data: data.spaces });

@@ -1,3 +1,4 @@
+import { GoogleReviews } from "@/components/google-reviews";
 import { OfferStrip } from "@/components/offer";
 import { TrainingPrice } from "@/components/training-price";
 import { useQuery } from "@tanstack/react-query";
@@ -76,6 +77,7 @@ export default function TrainingDetail() {
           {details?.programUrl ? <a href={details.programUrl} target="_blank" rel="noopener" className={secondaryButton} data-testid="link-training-program" onClick={() => emitAudience("download_program", { trainingId: training.id })}>Télécharger le programme</a>
             : <a href="#programme" className={secondaryButton}>Voir le programme</a>}
         </div>
+        <GoogleReviews variant="compact" page="fiches" className="mt-4" />
       </Banner>
       <OfferStrip />
       {training.slug === "pose-gel-capsules" && <ParcoursStrip />}

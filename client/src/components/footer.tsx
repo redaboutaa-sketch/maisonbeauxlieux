@@ -1,3 +1,4 @@
+import { GoogleReviews } from "@/components/google-reviews";
 import { ONLINE_PAYMENTS_ENABLED } from "@shared/payment-policy";
 import { Link } from "wouter";
 import { MapPin, Phone, Mail, Clock, ExternalLink } from "lucide-react";
@@ -43,6 +44,7 @@ export function Footer() {
               <ExternalLink className="h-3 w-3 text-mbl-gold group-hover:text-mbl-sand transition-colors" />
             </a>
             <p className="mt-2 text-xs text-mbl-sand">{c("contact", "certificate_note", "Titulaire du certificat : TECH FORMATION NORD — actions de formation.")}</p>
+            <GoogleReviews variant="minimal" page="pied" />
           </div>
 
           <div>

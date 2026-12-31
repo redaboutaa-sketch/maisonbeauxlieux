@@ -1,3 +1,4 @@
+import { GoogleReviews } from "@/components/google-reviews";
 import { usePaymentConfig } from "@/components/payment";
 import { requestPaymentText } from "@shared/payment-text";
 import { useQuery } from "@tanstack/react-query";
@@ -82,6 +83,7 @@ export default function SpaceDetail() {
           <Link href={rentalHref(space.id)} className={primaryButton} data-testid="button-reserve-space-top">Demander un créneau</Link>
           <a href="#simulateur" className={secondaryButton}>Estimer mon coût</a>
         </div>
+        <GoogleReviews variant="compact" page="espaces" className="mt-4" />
       </Banner>
 
       <section className="border-t border-mbl-line bg-white py-14 sm:py-16">

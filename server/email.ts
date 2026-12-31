@@ -18,7 +18,7 @@ export function smtpConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_FROM);
 }
 
-export async function sendSupportEmail(mail: { to: string; subject: string; text: string; messageId: string }) {
+export async function sendSupportEmail(mail: { to: string; subject: string; text: string; messageId: string; html?: string; headers?: Record<string, string> }) {
   const result = await transporter.sendMail({ ...mail, from: process.env.SMTP_FROM });
   if (result.accepted.length === 0) throw Object.assign(new Error("Recipient rejected"), { code: "EENVELOPE" });
 }

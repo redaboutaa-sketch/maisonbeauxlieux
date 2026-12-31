@@ -1,3 +1,4 @@
+import { registerGoogleReviews } from "./google-reviews/routes";
 import type { Express, Request } from "express";
 import { legacySpaceSlugs } from "@shared/space-slugs";
 import { createServer, type Server } from "http";
@@ -387,6 +388,7 @@ export async function registerRoutes(
   registerPublicSite(app);
   registerPublicVisibility(app);
   registerVisibilityAdmin(app);
+  registerGoogleReviews(app);
   // Grille publique commune (site et application) : prix TTC, durées des formules, horaires, version servie.
   app.get("/api/tarifs", async (_req, res) => {
     try {

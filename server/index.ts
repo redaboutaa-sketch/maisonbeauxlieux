@@ -7,6 +7,7 @@ import { registerSeoRoutes } from "./seo";
 import { startSupportMail } from "./support/mail";
 import { startProposalDeadlines } from "./planning/deadlines";
 import { startModeles } from "./modeles/mail";
+import { startReviewRequests } from "./google-reviews/requests";
 import { startForfaitNotices } from "./planning/notices";
 import { registerCoworkingHost } from "./coworking/host";
 import path from "node:path";
@@ -86,6 +87,7 @@ async function initStripe() {
   startProposalDeadlines(); // inactif sauf PLANNING_PROPOSAL_DEADLINES=enabled (préproduction)
   startForfaitNotices(); // inactif sauf FORFAIT_EXPIRY_NOTICES=enabled (préproduction, Mailpit)
   startModeles(); // rappels, liste d’attente et e-mails des modèles
+  startReviewRequests(); // demandes d’avis Google : inactif sauf GOOGLE_REVIEW_REQUESTS_MODE=enabled et activation dans l’administration
   registerSeoRoutes(app);
   app.use("/api", (_req, res) => {
     res.status(404).set("X-Robots-Tag", "noindex").json({ message: "Route API non trouvée" });
