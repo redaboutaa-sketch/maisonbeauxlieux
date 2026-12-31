@@ -98,7 +98,6 @@ export async function currentReviews(force = false): Promise<Fetched | null> {
 /** Pour le rendu de la page : uniquement ce qui est déjà en mémoire, sans jamais attendre Google. */
 export function reviewsInMemory(): GoogleReviewsData | null {
   const source = activeSource();
-  if (source === "demo") return signPhotos(demoReviews().data);
   if (source !== "business") return null;
   const now = remembered();
   if ((!now || Date.now() - now.at > refreshAfter) && Date.now() - attempted > retryAfter) refreshBusiness().catch(() => undefined);
