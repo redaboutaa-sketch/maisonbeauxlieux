@@ -40,7 +40,7 @@ function Card({ review, links }: { review: GoogleReview; links: ReviewLinks }) {
   const [open, setOpen] = useState(false), [broken, setBroken] = useState(false);
   const long = review.text.length > 230;
   const initial = review.author.trim().charAt(0).toUpperCase() || "?";
-  return <article className="flex h-full flex-col rounded-2xl border border-mbl-line bg-white p-6 shadow-[0_10px_30px_-18px_rgba(63,44,34,.35)] transition-shadow duration-300 hover:shadow-[0_16px_38px_-18px_rgba(63,44,34,.45)] sm:p-7" data-testid="google-review">
+  return <article className="relative flex h-full flex-col rounded-2xl border border-mbl-line bg-white p-6 shadow-[0_10px_30px_-18px_rgba(63,44,34,.35)] transition-shadow duration-300 hover:shadow-[0_16px_38px_-18px_rgba(63,44,34,.45)] sm:p-7" data-testid="google-review">
     <div className="flex items-start justify-between gap-3"><Stars value={review.rating} className="h-[18px]" /><span aria-hidden className="-mt-2 h-9 font-serif text-[4.2rem] leading-none text-mbl-gold/50">”</span></div>
     {review.text ? <blockquote className="mt-4 flex-1"><p className={`whitespace-pre-line break-words font-serif text-[1.18rem] leading-relaxed text-mbl-ink ${long && !open ? "line-clamp-6" : ""}`}>{review.text}</p>
       {long && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`mt-2 min-h-11 text-sm font-semibold text-mbl-ink ${textLink}`}>{open ? "Réduire" : "Lire la suite"}<span className="sr-only"> de l’avis de {review.author}</span></button>}</blockquote>
@@ -64,7 +64,7 @@ function Carousel({ reviews, links }: { reviews: GoogleReview[]; links: ReviewLi
   const arrow = "hidden h-12 w-12 items-center justify-center rounded-full border border-mbl-taupe bg-white text-mbl-ink transition-colors hover:border-mbl-gold-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mbl-gold-dark disabled:opacity-35 sm:inline-flex";
   return <div role="group" aria-roledescription="carrousel" aria-label="Avis Google">
     <ul ref={track} tabIndex={0} aria-label="Avis, défilement avec les flèches du clavier" onScroll={measure} onKeyDown={e => { if (e.target !== e.currentTarget) return; const move = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (move) { e.preventDefault(); go(Math.max(0, Math.min(stops - 1, at + move))); } }}
-      className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-5 overflow-x-auto overscroll-x-contain px-5 pb-8 pt-2 [scrollbar-width:none] focus-visible:outline focus-visible:outline-2 focus-visible:outline-mbl-gold-dark sm:mx-0 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+      className="relative -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-5 overflow-x-auto overscroll-x-contain px-5 pb-8 pt-2 [scrollbar-width:none] focus-visible:outline focus-visible:outline-2 focus-visible:outline-mbl-gold-dark sm:mx-0 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
       {reviews.map(r => <li key={r.id} className="w-full shrink-0 snap-start md:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)]"><Card review={r} links={links} /></li>)}
     </ul>
     {stops > 1 && <div className="flex items-center justify-center gap-4">
