@@ -1,3 +1,4 @@
+import { GoogleReviews } from "@/components/google-reviews";
 import { OfferStrip } from "@/components/offer";
 import { ParcoursStrip } from "@/components/parcours-strip";
 import { useQuery } from "@tanstack/react-query";
@@ -106,6 +107,7 @@ export default function Formations() {
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">À Vendeville, découvrez les programmes, publics, durées, tarifs et prochaines sessions de nos formations professionnelles en esthétique, en petits groupes de {trainingGroupMax} participants maximum.</p>
         <p className="mt-3 text-sm text-mbl-body">Vous changez de métier ? <Link href="/reconversion-esthetique-lille" className="font-semibold text-mbl-ink underline decoration-mbl-gold underline-offset-4">Les étapes d’une reconversion</Link></p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/calendrier" className={primaryButton}>Calendrier des formations</Link><Link href={questionHref({ category: "financement" })} className={secondaryButton}>Étudier mon financement</Link></div>
+        <GoogleReviews variant="compact" page="formations" className="mt-4" />
       </Banner>
       <OfferStrip />
       <ParcoursStrip />

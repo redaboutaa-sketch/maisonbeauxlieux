@@ -1,3 +1,4 @@
+import { GoogleReviews } from "@/components/google-reviews";
 import { placeAlt } from "@shared/images";
 import { Banner, CenteredTitle } from "@/components/premium";
 import { PageBreadcrumbs } from "@/lib/page-seo";
@@ -81,6 +82,7 @@ export default function APropos() {
           </div>
         </div>
       </section>
+      <GoogleReviews variant="full" page="apropos" extract />
     </div>
   );
 }

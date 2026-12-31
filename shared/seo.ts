@@ -132,6 +132,8 @@ export interface SeoData {
   seo?: PublicSeo | null;
   article?: PublicArticle | null;
   details?: PublicTrainingDetails | null;
+  /** Fiche Google Maps officielle de l’établissement (hasMap). Aucune note ni aucun avis n’est balisé. */
+  mapUrl?: string;
 }
 
 const eur = (v: string) => `${Number(v).toLocaleString("fr-FR")} €`;
@@ -342,6 +344,7 @@ export function pageSeo(pathname: string, data: SeoData = {}) {
       name: "Maison Beaux Lieux", url: `${SITE_URL}/`,
       description: "Coworking beauté et formations esthétiques à Vendeville, près de Lille.",
       logo: `${SITE_URL}/favicon.png`, image: `${SITE_URL}/images/lieu-accueil.webp`,
+      ...(data.mapUrl && { hasMap: data.mapUrl }),
       sameAs: socialProfiles, areaServed: servedTowns.map(name => ({ "@type": "City", name })),
       ...(hours.length && { openingHoursSpecification: hours }),
       telephone: contentValue(data, "contact", "phone", "03.20.16.09.15"),

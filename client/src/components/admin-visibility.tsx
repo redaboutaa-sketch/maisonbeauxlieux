@@ -9,11 +9,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AdminGoogleReviews } from "@/components/admin-google-reviews";
 import { FollowUpView } from "@/components/admin-visibility-follow-up";
 import { ArticleText } from "@/lib/article-text";
 
 const root = "/api/admin/visibilite";
-const tabs = { performances: "Performances", suivi: "Suivi et assistants IA", pages: "Pages", formations: "Fiches formation", articles: "Articles", redirections: "Redirections" } as const;
+const tabs = { performances: "Performances", suivi: "Suivi et assistants IA", pages: "Pages", formations: "Fiches formation", articles: "Articles", redirections: "Redirections", avis: "Avis Google" } as const;
 type Tab = keyof typeof tabs;
 const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
@@ -194,7 +195,7 @@ function Redirections() {
 
 export function AdminVisibility() {
   const [tab, setTab] = useState<Tab>("performances");
-  const View = { performances: Performances, suivi: FollowUpView, pages: Pages, formations: Trainings, articles: Articles, redirections: Redirections }[tab];
+  const View = { performances: Performances, suivi: FollowUpView, pages: Pages, formations: Trainings, articles: Articles, redirections: Redirections, avis: AdminGoogleReviews }[tab];
   return <div className="space-y-6" data-testid="admin-visibility"><h1 className="font-serif text-2xl font-bold">Visibilité et référencement</h1>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Rubriques">{(Object.keys(tabs) as Tab[]).map(k => <Button key={k} size="sm" variant={k === tab ? "default" : "outline"} aria-pressed={k === tab} onClick={() => setTab(k)} data-testid={`visibility-${k}`}>{tabs[k]}</Button>)}</div><View /></div>;
 }

@@ -46,6 +46,7 @@ npm run db:tarif
 npm run db:payment
 npm run db:seo
 npm run db:geo
+npm run db:google
 npm run db:modeles
 npm run db:commercial
 npm run db:elearning
@@ -84,6 +85,9 @@ elif [[ "${1:-}" == "--packs" ]]; then
 elif [[ "${1:-}" == "--visibilite" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-visibilite.ts "$@"
+elif [[ "${1:-}" == "--avis-google" ]]; then
+  shift
+  MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-google-reviews.ts "$@"
 elif [[ "${1:-}" == "--modeles" ]]; then
   shift
   MAISON_FIXTURE_DIR="$root" ./node_modules/.bin/tsx script/verify-modeles.ts "$@"

@@ -1,3 +1,4 @@
+import { GoogleReviews } from "@/components/google-reviews";
 import { OfferStrip } from "@/components/offer";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -84,6 +85,7 @@ export default function Espaces() {
       <Banner image="/images/lieu-equilibre.webp" alt={placeAlt("equilibre")} titleTestId="text-spaces-title" title="Cabines beauté près de Lille" above={<PageBreadcrumbs />}>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-mbl-body">À Vendeville, des cabines et espaces pré-équipés pour les professionnels de la beauté et du bien-être. Consultez les équipements et tarifs de chaque espace.</p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href={rentalHref()} className={primaryButton}>Demander un créneau</Link><a href="#comparer" className={secondaryButton}>Comparer les espaces</a></div>
+        <GoogleReviews variant="compact" page="espaces" className="mt-4" />
       </Banner>
       <OfferStrip />
 

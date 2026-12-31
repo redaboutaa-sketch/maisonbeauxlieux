@@ -12,6 +12,7 @@ import * as tarif from "../shared/tarif-db";
 import * as payment from "../shared/payment-db";
 import * as seo from "../shared/seo-db";
 import * as geo from "../shared/geo-db";
+import * as google from "../shared/google-db";
 import * as modeles from "../shared/modeles-db";
 import * as commercial from "../shared/commercial-db";
 import * as elearning from "../shared/elearning-db";
@@ -32,13 +33,14 @@ const modules = {
   payment: { tables: payment, file: "payment/0000_payment.sql" },
   seo: { tables: seo, file: "seo/0000_visibilite.sql", additions: ["seo/0001_materiel_formatrice.sql"] },
   geo: { tables: geo, file: "geo/0000_assistants.sql" },
+  google: { tables: google, file: "google/0000_avis_google.sql" },
   modeles: { tables: modeles, file: "modeles/0000_modeles.sql" },
   commercial: { tables: commercial, file: "commercial/0000_commercial.sql" },
   elearning: { tables: elearning, file: "elearning/0000_elearning.sql" },
 };
 const module = process.argv[2] ?? "support";
 const addColumn = /^ALTER TABLE "([a-z_]+)" ADD COLUMN "([a-z_]+)" [a-z ]+;?$/;
-if (module !== "agenda" && module !== "review" && module !== "support" && module !== "planning" && module !== "credit" && module !== "coworking" && module !== "media" && module !== "tarif" && module !== "payment" && module !== "seo" && module !== "geo" && module !== "modeles" && module !== "commercial" && module !== "elearning") throw new Error("Module inconnu.");
+if (module !== "agenda" && module !== "review" && module !== "support" && module !== "planning" && module !== "credit" && module !== "coworking" && module !== "media" && module !== "tarif" && module !== "payment" && module !== "seo" && module !== "geo" && module !== "google" && module !== "modeles" && module !== "commercial" && module !== "elearning") throw new Error("Module inconnu.");
 try {
   const config = modules[module];
   const migration = await readFile(new URL(`../migrations/${config.file}`, import.meta.url), "utf8");

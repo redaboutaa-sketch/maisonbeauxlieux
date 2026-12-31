@@ -1,5 +1,6 @@
 // Accueil premium 2027 (maquette docs/maquettes/refonte-premium-2027.webp).
 // Photos : uniquement des photos réelles des locaux. Chiffres, tarifs et dates : servis par le serveur ; rien n'est écrit en dur ici.
+import { GoogleReviews } from "@/components/google-reviews";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ArrowRight, Clock3, DoorOpen, Mail, MapPin, Phone } from "lucide-react";
@@ -89,6 +90,7 @@ export default function Home() {
           <Link href="/espaces" className={secondaryButton} data-testid="button-hero-espaces">Réserver un espace</Link>
           <Link href={financingHref} className={secondaryButton} data-testid="button-hero-financement">Étudier mon financement</Link>
         </div>
+        <GoogleReviews variant="compact" page="accueil" className="mt-4" />
       </Banner>
 
       {figures.length > 0 && <section className="border-y border-mbl-line bg-mbl-cream" aria-label="Maison Beaux Lieux en chiffres" data-testid="section-figures">
@@ -220,6 +222,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <GoogleReviews variant="full" page="accueil" />
 
       <PageFaq />
 
