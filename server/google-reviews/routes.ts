@@ -13,14 +13,14 @@ import { currentReviews, currentSettings, monthlyCap, publicConfig, saveSettings
 import { optOut, requestsHostEnabled } from "./requests";
 import { requireDirection } from "../space-photos";
 
-// Garde-fou contre les appels en rafale : 12 lectures par minute et par adresse, gardées en mémoire seulement.
+// Garde-fou contre les appels en rafale : 30 lectures par minute et par adresse, gardées en mémoire seulement.
 const hits = new Map<string, { n: number; until: number }>();
 function tooMany(ip: string) {
   const now = Date.now();
   if (hits.size > 5000) hits.clear();
   const hit = hits.get(ip);
   if (!hit || hit.until < now) { hits.set(ip, { n: 1, until: now + 60_000 }); return false; }
-  return ++hit.n > 12;
+  return ++hit.n > 30;
 }
 
 async function dashboard(check = false): Promise<GoogleReviewsDashboard> {
